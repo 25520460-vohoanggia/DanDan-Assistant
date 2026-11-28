@@ -49,29 +49,18 @@ npm --prefix backend install
 npm --prefix web install
 ```
 
-### 4. Cấu hình môi trường (`backend/.env`)
-Nếu chưa có file `backend/.env`, copy từ file mẫu:
-```powershell
-Copy-Item backend\.env.example backend\.env
-```
+### 4. Cấu hình Database (Đã cài sẵn Supabase Cloud trên GitHub!)
+Project trên GitHub đã cấu hình sẵn kết nối tới **Supabase (`troly-canhan-ai`)** bằng **Supabase Auth + Publishable Key + Row Level Security (RLS)** (an toàn công khai, **không cần nhập mật khẩu Database**!).
 
-Bạn có thể chọn **1 trong 2 chế độ Database**:
+- **Mặc định (Chạy thẳng lên Supabase Cloud — khuyên dùng):**
+  Không cần chỉnh gì thêm! Khi chạy `npm run dev`, hệ thống tự nối tới `https://kozcrlzkipndwdxffqpn.supabase.co` (`[db=supabase-api]`).
+  > *Mẹo:* Khi tạo tài khoản mới trên Supabase, mặc định Supabase sẽ gửi email xác nhận. Nếu muốn đăng ký xong vào dùng ngay không cần bấm link email, hãy vào [Supabase Auth → Email Provider](https://supabase.com/dashboard/project/kozcrlzkipndwdxffqpn/auth/providers) và tắt mục **Confirm email**.
 
-#### Chế độ A: Chạy nhanh hoàn toàn Local (SQLite)
-- Giữ nguyên `DATABASE_URL=` trống trong `backend/.env`.
-- Dữ liệu sẽ lưu vào file `backend/data/life_os.db` ngay trên máy tính.
+- **Nếu muốn chạy offline cục bộ (SQLite):**
+  Đặt `USE_LOCAL_SQLITE=true` trong `backend/.env`.
 
-#### Chế độ B: Chạy Backend Local nhưng lưu dữ liệu trên Supabase Cloud
-1. Mở project Supabase đã khởi tạo (`troly-canhan-ai` / ref `kozcrlzkipndwdxffqpn`):
-   `https://supabase.com/dashboard/project/kozcrlzkipndwdxffqpn`
-2. Bấm nút **Connect** (thanh trên cùng) → tab **Connection String** → **Type: URI** → **Method: Session pooler**.
-   *(Nếu chưa đặt mật khẩu DB, vào **Project Settings → Database → Reset database password** và nên dùng mật khẩu chữ + số để tránh lỗi ký tự đặc biệt như `@`, `#`).*
-3. **Copy nguyên văn chuỗi URI** mà Supabase hiển thị (chú ý host có thể là `aws-0-...` hoặc `aws-1-...`, không tự gõ tay!) rồi thay `[YOUR-PASSWORD]` và dán vào `backend/.env`:
-   ```env
-   PORT=4000
-   JWT_SECRET=life-os-dev-secret-change-in-prod
-   DATABASE_URL=postgresql://postgres.kozcrlzkipndwdxffqpn:[YOUR-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres
-   ```
+- **Tùy chọn nâng cao (Kết nối trực tiếp PostgreSQL):**
+  Nếu muốn dùng `DATABASE_URL`, lấy URI **Session pooler** tại nút **Connect** trên [Supabase Dashboard](https://supabase.com/dashboard/project/kozcrlzkipndwdxffqpn) và dán vào `DATABASE_URL=` trong `backend/.env`.
 
 ### 5. Khởi chạy Backend & Web Dashboard ở Local
 

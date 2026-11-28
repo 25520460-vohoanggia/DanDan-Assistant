@@ -17,7 +17,14 @@ describe('Life OS Stage 1 Backend API', () => {
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'life-os-test-'));
     dbPath = path.join(tempDir, 'test.db');
-    const { app, db } = await createApp({ databaseUrl: '', dbPath, jwtSecret: 'test-secret-key' });
+    const { app, db } = await createApp({
+      databaseUrl: '',
+      supabaseUrl: '',
+      supabaseKey: '',
+      useLocalSqlite: true,
+      dbPath,
+      jwtSecret: 'test-secret-key'
+    });
     dbInstance = db;
     await new Promise((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {

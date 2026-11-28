@@ -1,10 +1,11 @@
 import jwt from 'jsonwebtoken';
 
 /**
- * Verifies the Bearer JWT token and attaches req.user = { id, email }.
+ * Verifies the Bearer token against either Supabase Auth (when store.mode === 'supabase-api')
+ * or local JWT secret (for Direct Postgres / SQLite modes).
  */
-export function createAuthMiddleware(jwtSecret) {
-  return function requireAuth(req, res, next) {
+export function createAuthMiddleware(store, jwtSecret) {
+  return async function requireAuth(req, res, next) {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : null;
 
@@ -13,6 +14,15 @@ export function createAuthMiddleware(jwtSecret) {
     }
 
     try {
+      if (store.mode === 'supabase-api') {
+        const verified = await store.verifyBearerToken(token);
+        if (!verified) {
+          return res.status(401).json({ error: 'Phiên đăng nhập Supabase hết hạn hoặc không hợp lệ.' });
+        }
+        req.user = verified;
+        return next();
+      }
+
       const payload = jwt.verify(token, jwtSecret);
       req.user = { id: payload.sub, email: payload.email };
       return next();

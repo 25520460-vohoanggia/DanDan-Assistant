@@ -1,28 +1,11 @@
 import express from 'express';
 import { getWeatherForLocation } from '../services/weatherService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { mapSchedule } from '../store.js';
 
 const VALID_CATEGORIES = new Set(['work', 'personal', 'health', 'reminder']);
 
-function mapSchedule(row) {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    title: row.title,
-    description: row.description,
-    startTime: row.start_time,
-    endTime: row.end_time,
-    category: row.category,
-    isCompleted: Boolean(row.is_completed),
-    reminderMinutes: row.reminder_minutes,
-    source: row.source,
-    externalId: row.external_id,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at
-  };
-}
-
-export function createSchedulesRouter(db, requireAuth) {
+export function createSchedulesRouter(store, requireAuth) {
   const router = express.Router();
 
   router.get(
@@ -30,28 +13,12 @@ export function createSchedulesRouter(db, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const { category, completed, from, to } = req.query;
-      let sql = 'SELECT * FROM schedules WHERE user_id = ?';
-      const params = [req.user.id];
-
-      if (category && VALID_CATEGORIES.has(String(category))) {
-        sql += ' AND category = ?';
-        params.push(String(category));
-      }
-      if (completed === 'true' || completed === 'false') {
-        sql += ' AND is_completed = ?';
-        params.push(completed === 'true' ? 1 : 0);
-      }
-      if (from) {
-        sql += ' AND start_time >= ?';
-        params.push(String(from));
-      }
-      if (to) {
-        sql += ' AND start_time <= ?';
-        params.push(String(to));
-      }
-
-      sql += ' ORDER BY is_completed ASC, start_time ASC';
-      const rows = await db.all(sql, params);
+      const rows = await store.listSchedules(req.user, {
+        category: category && VALID_CATEGORIES.has(String(category)) ? String(category) : undefined,
+        completed: completed === 'true' || completed === 'false' ? completed : undefined,
+        from: from ? String(from) : undefined,
+        to: to ? String(to) : undefined
+      });
       return res.json({ schedules: rows.map(mapSchedule) });
     })
   );
@@ -60,25 +27,9 @@ export function createSchedulesRouter(db, requireAuth) {
     '/widget-summary',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const user = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
-      const upcoming = (
-        await db.all(
-          `SELECT * FROM schedules
-           WHERE user_id = ? AND is_completed = 0
-           ORDER BY start_time ASC
-           LIMIT 3`,
-          [req.user.id]
-        )
-      ).map(mapSchedule);
-
-      const activeTimer = await db.get(
-        `SELECT * FROM timers
-         WHERE user_id = ? AND status = 'running'
-         ORDER BY target_time ASC
-         LIMIT 1`,
-        [req.user.id]
-      );
-
+      const user = await store.getUserById(req.user);
+      const upcoming = (await store.listUpcomingSchedules(req.user, 3)).map(mapSchedule);
+      const activeTimer = await store.getActiveTimer(req.user);
       const weather = await getWeatherForLocation(user);
 
       return res.json({
@@ -121,20 +72,14 @@ export function createSchedulesRouter(db, requireAuth) {
         return res.status(400).json({ error: 'Thời gian bắt đầu không hợp lệ (ISO string).' });
       }
 
-      const created = await db.get(
-        `INSERT INTO schedules (user_id, title, description, start_time, end_time, category, reminder_minutes, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'local')
-         RETURNING *`,
-        [
-          req.user.id,
-          title,
-          description,
-          new Date(startTime).toISOString(),
-          endTime ? new Date(endTime).toISOString() : null,
-          category,
-          reminderMinutes
-        ]
-      );
+      const created = await store.createSchedule(req.user, {
+        title,
+        description,
+        startTime: new Date(startTime).toISOString(),
+        endTime: endTime ? new Date(endTime).toISOString() : null,
+        category,
+        reminderMinutes
+      });
 
       return res.status(201).json({ schedule: mapSchedule(created) });
     })
@@ -145,40 +90,32 @@ export function createSchedulesRouter(db, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const id = Number(req.params.id);
-      const existing = await db.get('SELECT * FROM schedules WHERE id = ? AND user_id = ?', [id, req.user.id]);
+      const existing = await store.getScheduleById(req.user, id);
       if (!existing) {
         return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
       }
 
-      const title = req.body?.title !== undefined ? String(req.body.title).trim() : existing.title;
-      const description = req.body?.description !== undefined ? String(req.body.description).trim() : existing.description;
-      const startTime =
-        req.body?.startTime !== undefined ? new Date(req.body.startTime).toISOString() : existing.start_time;
-      const endTime =
-        req.body?.endTime !== undefined
-          ? req.body.endTime
-            ? new Date(req.body.endTime).toISOString()
-            : null
-          : existing.end_time;
-      const category =
-        req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)
-          ? req.body.category
-          : existing.category;
-      const isCompleted =
-        req.body?.isCompleted !== undefined ? (req.body.isCompleted ? 1 : 0) : existing.is_completed;
-      const reminderMinutes =
-        req.body?.reminderMinutes !== undefined
-          ? Math.max(0, Number(req.body.reminderMinutes))
-          : existing.reminder_minutes;
-
-      const updated = await db.get(
-        `UPDATE schedules
-         SET title = ?, description = ?, start_time = ?, end_time = ?, category = ?,
-             is_completed = ?, reminder_minutes = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND user_id = ?
-         RETURNING *`,
-        [title, description, startTime, endTime, category, isCompleted, reminderMinutes, id, req.user.id]
-      );
+      const updated = await store.updateSchedule(req.user, id, {
+        title: req.body?.title !== undefined ? String(req.body.title).trim() : existing.title,
+        description: req.body?.description !== undefined ? String(req.body.description).trim() : existing.description,
+        startTime:
+          req.body?.startTime !== undefined ? new Date(req.body.startTime).toISOString() : existing.start_time,
+        endTime:
+          req.body?.endTime !== undefined
+            ? req.body.endTime
+              ? new Date(req.body.endTime).toISOString()
+              : null
+            : existing.end_time,
+        category:
+          req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)
+            ? req.body.category
+            : existing.category,
+        isCompleted: req.body?.isCompleted !== undefined ? (req.body.isCompleted ? 1 : 0) : existing.is_completed,
+        reminderMinutes:
+          req.body?.reminderMinutes !== undefined
+            ? Math.max(0, Number(req.body.reminderMinutes))
+            : existing.reminder_minutes
+      });
 
       return res.json({ schedule: mapSchedule(updated) });
     })
@@ -189,8 +126,8 @@ export function createSchedulesRouter(db, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const id = Number(req.params.id);
-      const result = await db.run('DELETE FROM schedules WHERE id = ? AND user_id = ?', [id, req.user.id]);
-      if (result.changes === 0) {
+      const deleted = await store.deleteSchedule(req.user, id);
+      if (!deleted) {
         return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
       }
       return res.json({ deleted: true, id });

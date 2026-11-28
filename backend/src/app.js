@@ -7,14 +7,33 @@ import { createSchedulesRouter } from './routes/schedules.js';
 import { createTimersRouter } from './routes/timers.js';
 import { createWeatherRouter } from './routes/weather.js';
 import { createCalendarRouter } from './routes/calendar.js';
+import {
+  createSqlStore,
+  createSupabaseApiStore,
+  DEFAULT_SUPABASE_PUBLISHABLE_KEY,
+  DEFAULT_SUPABASE_URL
+} from './store.js';
 
 export async function createApp({
   databaseUrl = process.env.DATABASE_URL || '',
+  supabaseUrl = process.env.SUPABASE_URL ?? DEFAULT_SUPABASE_URL,
+  supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY,
+  useLocalSqlite = process.env.USE_LOCAL_SQLITE === 'true',
   dbPath = process.env.DB_PATH || './data/life_os.db',
   jwtSecret = process.env.JWT_SECRET || 'dev-secret-change-me'
 } = {}) {
-  const db = await initDatabase({ databaseUrl, dbPath });
-  const requireAuth = createAuthMiddleware(jwtSecret);
+  let store;
+  if (databaseUrl.trim()) {
+    const db = await initDatabase({ databaseUrl, dbPath });
+    store = createSqlStore(db);
+  } else if (!useLocalSqlite && supabaseUrl.trim() && supabaseKey.trim()) {
+    store = createSupabaseApiStore({ supabaseUrl: supabaseUrl.trim(), supabaseKey: supabaseKey.trim() });
+  } else {
+    const db = await initDatabase({ databaseUrl: '', dbPath });
+    store = createSqlStore(db);
+  }
+
+  const requireAuth = createAuthMiddleware(store, jwtSecret);
 
   const app = express();
   app.use(cors());
@@ -25,21 +44,21 @@ export async function createApp({
       ok: true,
       stage: 1,
       service: 'life-os-backend',
-      database: db.dialect,
+      database: store.mode,
       timestamp: new Date().toISOString()
     });
   });
 
-  app.use('/api/auth', createAuthRouter(db, jwtSecret, requireAuth));
-  app.use('/api/schedules', createSchedulesRouter(db, requireAuth));
-  app.use('/api/timers', createTimersRouter(db, requireAuth));
-  app.use('/api/weather', createWeatherRouter(db, requireAuth));
-  app.use('/api/calendar', createCalendarRouter(db, jwtSecret, requireAuth));
+  app.use('/api/auth', createAuthRouter(store, jwtSecret, requireAuth));
+  app.use('/api/schedules', createSchedulesRouter(store, requireAuth));
+  app.use('/api/timers', createTimersRouter(store, requireAuth));
+  app.use('/api/weather', createWeatherRouter(store, requireAuth));
+  app.use('/api/calendar', createCalendarRouter(store, jwtSecret, requireAuth));
 
   app.use((err, _req, res, _next) => {
     console.error('Unhandled error:', err);
-    res.status(500).json({ error: 'Lỗi hệ thống nội bộ.' });
+    res.status(500).json({ error: err.message || 'Lỗi hệ thống nội bộ.' });
   });
 
-  return { app, db };
+  return { app, db: store };
 }

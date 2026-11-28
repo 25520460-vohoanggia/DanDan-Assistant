@@ -19,16 +19,25 @@ export default function AuthView({ onAuthenticated }) {
   const [city, setCity] = useState('Ho Chi Minh City');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    setNotice('');
     setLoading(true);
     try {
       const data =
         mode === 'login'
           ? await api.login({ email, password })
           : await api.register({ email, password, fullName, city });
+
+      if (data.requiresEmailConfirmation) {
+        setNotice(data.message);
+        setMode('login');
+        return;
+      }
+
       setToken(data.token);
       onAuthenticated(data.user);
     } catch (err) {
@@ -71,6 +80,7 @@ export default function AuthView({ onAuthenticated }) {
         </div>
 
         {error && <div className="error-box">{error}</div>}
+        {notice && <div className="success-box">{notice}</div>}
 
         <form onSubmit={handleSubmit}>
           {mode === 'register' && (

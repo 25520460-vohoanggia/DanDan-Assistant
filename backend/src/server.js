@@ -6,7 +6,7 @@ const PORT = Number(process.env.PORT || 4000);
 try {
   const { app, db } = await createApp();
   app.listen(PORT, () => {
-    console.log(`Life OS Backend (Stage 1) listening on http://localhost:${PORT} [db=${db.dialect}]`);
+    console.log(`Life OS Backend (Stage 1) listening on http://localhost:${PORT} [db=${db.mode}]`);
   });
 } catch (err) {
   console.error('\n[Backend Startup Error]', err.message);

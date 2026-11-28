@@ -1,28 +1,15 @@
 import express from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { mapTimer } from '../store.js';
 
-function mapTimer(row) {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    label: row.label,
-    durationSeconds: row.duration_seconds,
-    targetTime: row.target_time,
-    status: row.status,
-    createdAt: row.created_at
-  };
-}
-
-export function createTimersRouter(db, requireAuth) {
+export function createTimersRouter(store, requireAuth) {
   const router = express.Router();
 
   router.get(
     '/',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const rows = await db.all('SELECT * FROM timers WHERE user_id = ? ORDER BY created_at DESC LIMIT 30', [
-        req.user.id
-      ]);
+      const rows = await store.listTimers(req.user);
       return res.json({ timers: rows.map(mapTimer) });
     })
   );
@@ -41,13 +28,7 @@ export function createTimersRouter(db, requireAuth) {
         return res.status(400).json({ error: 'Thời điểm hẹn giờ không hợp lệ.' });
       }
 
-      const created = await db.get(
-        `INSERT INTO timers (user_id, label, duration_seconds, target_time, status)
-         VALUES (?, ?, ?, ?, 'running')
-         RETURNING *`,
-        [req.user.id, label, durationSeconds, targetTime]
-      );
-
+      const created = await store.createTimer(req.user, { label, durationSeconds, targetTime });
       return res.status(201).json({ timer: mapTimer(created) });
     })
   );
@@ -57,7 +38,7 @@ export function createTimersRouter(db, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const id = Number(req.params.id);
-      const existing = await db.get('SELECT * FROM timers WHERE id = ? AND user_id = ?', [id, req.user.id]);
+      const existing = await store.getTimerById(req.user, id);
       if (!existing) {
         return res.status(404).json({ error: 'Không tìm thấy bộ hẹn giờ.' });
       }
@@ -65,10 +46,7 @@ export function createTimersRouter(db, requireAuth) {
       const validStatuses = new Set(['running', 'paused', 'completed']);
       const status = validStatuses.has(req.body?.status) ? req.body.status : existing.status;
 
-      const updated = await db.get(
-        'UPDATE timers SET status = ? WHERE id = ? AND user_id = ? RETURNING *',
-        [status, id, req.user.id]
-      );
+      const updated = await store.updateTimerStatus(req.user, id, status);
       return res.json({ timer: mapTimer(updated) });
     })
   );
@@ -78,8 +56,8 @@ export function createTimersRouter(db, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const id = Number(req.params.id);
-      const result = await db.run('DELETE FROM timers WHERE id = ? AND user_id = ?', [id, req.user.id]);
-      if (result.changes === 0) {
+      const deleted = await store.deleteTimer(req.user, id);
+      if (!deleted) {
         return res.status(404).json({ error: 'Không tìm thấy bộ hẹn giờ.' });
       }
       return res.json({ deleted: true, id });

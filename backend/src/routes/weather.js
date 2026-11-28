@@ -2,7 +2,7 @@ import express from 'express';
 import { getWeatherForLocation, VIETNAM_CITIES } from '../services/weatherService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
-export function createWeatherRouter(db, requireAuth) {
+export function createWeatherRouter(store, requireAuth) {
   const router = express.Router();
 
   router.get('/cities', (_req, res) => {
@@ -13,7 +13,7 @@ export function createWeatherRouter(db, requireAuth) {
     '/',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const user = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+      const user = await store.getUserById(req.user);
       if (!user) {
         return res.status(404).json({ error: 'Không tìm thấy người dùng.' });
       }

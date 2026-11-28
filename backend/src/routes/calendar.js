@@ -12,17 +12,15 @@ import {
   refreshGoogleAccessToken
 } from '../services/googleCalendarService.js';
 
-export function createCalendarRouter(db, jwtSecret, requireAuth) {
+export function createCalendarRouter(store, jwtSecret, requireAuth) {
   const router = express.Router();
 
   router.get(
     '/status',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const user = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
-      const logs = await db.all('SELECT * FROM sync_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10', [
-        req.user.id
-      ]);
+      const user = await store.getUserById(req.user);
+      const logs = await store.listSyncLogs(req.user);
 
       res.json({
         googleOAuthConfigured: isGoogleOAuthConfigured(),
@@ -58,16 +56,11 @@ export function createCalendarRouter(db, jwtSecret, requireAuth) {
         const tokens = await exchangeCodeForTokens(String(code));
         const expiryMs = Date.now() + Number(tokens.expires_in || 3600) * 1000;
 
-        await db.run(
-          `UPDATE users
-           SET google_calendar_connected = 1,
-               google_access_token = ?,
-               google_refresh_token = COALESCE(?, google_refresh_token),
-               google_token_expiry = ?,
-               updated_at = CURRENT_TIMESTAMP
-           WHERE id = ?`,
-          [tokens.access_token, tokens.refresh_token || null, expiryMs, decoded.sub]
-        );
+        await store.saveGoogleTokens(decoded.sub, {
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token,
+          expiryMs
+        });
 
         return res.redirect(`${frontendUrl}/?gcal=connected`);
       } catch {
@@ -80,7 +73,7 @@ export function createCalendarRouter(db, jwtSecret, requireAuth) {
     '/google/sync',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const user = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+      const user = await store.getUserById(req.user);
       if (!user?.google_calendar_connected || !user.google_access_token) {
         return res.status(400).json({ error: 'Chưa kết nối Google Calendar.' });
       }
@@ -95,65 +88,53 @@ export function createCalendarRouter(db, jwtSecret, requireAuth) {
           const refreshed = await refreshGoogleAccessToken(user.google_refresh_token);
           accessToken = refreshed.access_token;
           const expiryMs = Date.now() + Number(refreshed.expires_in || 3600) * 1000;
-          await db.run('UPDATE users SET google_access_token = ?, google_token_expiry = ? WHERE id = ?', [
-            accessToken,
-            expiryMs,
-            user.id
-          ]);
+          await store.updateGoogleAccessToken(user.id, accessToken, expiryMs, req.user.sb);
         }
 
         const remoteEvents = await fetchGoogleCalendarEvents(accessToken, user.google_calendar_id || 'primary');
         let importedCount = 0;
 
-        const upsertSql = `
-          INSERT INTO schedules (user_id, title, description, start_time, end_time, category, source, external_id)
-          VALUES (?, ?, ?, ?, ?, 'work', 'google_calendar', ?)
-          ON CONFLICT(user_id, source, external_id) WHERE external_id IS NOT NULL
-          DO UPDATE SET title = excluded.title, description = excluded.description, start_time = excluded.start_time, end_time = excluded.end_time, updated_at = CURRENT_TIMESTAMP
-        `;
-
         for (const ev of remoteEvents) {
           const startRaw = ev.start?.dateTime || (ev.start?.date ? `${ev.start.date}T09:00:00Z` : null);
           if (!startRaw || !ev.summary) continue;
           const endRaw = ev.end?.dateTime || (ev.end?.date ? `${ev.end.date}T10:00:00Z` : null);
-          await db.run(upsertSql, [
-            user.id,
-            ev.summary,
-            ev.description || '',
-            new Date(startRaw).toISOString(),
-            endRaw ? new Date(endRaw).toISOString() : null,
-            ev.id
-          ]);
+          await store.upsertExternalSchedule(req.user, {
+            title: ev.summary,
+            description: ev.description || '',
+            startTime: new Date(startRaw).toISOString(),
+            endTime: endRaw ? new Date(endRaw).toISOString() : null,
+            category: 'work',
+            externalId: ev.id
+          });
           importedCount += 1;
         }
 
-        const localOnly = await db.all(
-          "SELECT * FROM schedules WHERE user_id = ? AND source = 'local' AND external_id IS NULL",
-          [user.id]
-        );
+        const localOnly = await store.listLocalUnsyncedSchedules(req.user);
         let pushedCount = 0;
 
         for (const item of localOnly) {
           const created = await pushScheduleToGoogleCalendar(accessToken, item, user.google_calendar_id || 'primary');
           if (created?.id) {
-            await db.run('UPDATE schedules SET external_id = ? WHERE id = ?', [created.id, item.id]);
+            await store.markScheduleExternalId(req.user, item.id, created.id);
             pushedCount += 1;
           }
         }
 
-        await db.run(
-          `INSERT INTO sync_logs (user_id, provider, status, synced_count, message)
-           VALUES (?, 'google_calendar', 'success', ?, ?)`,
-          [user.id, importedCount + pushedCount, `Kéo về ${importedCount} lịch, đẩy lên ${pushedCount} lịch.`]
-        );
+        await store.addSyncLog(req.user, {
+          provider: 'google_calendar',
+          status: 'success',
+          syncedCount: importedCount + pushedCount,
+          message: `Kéo về ${importedCount} lịch, đẩy lên ${pushedCount} lịch.`
+        });
 
         return res.json({ importedCount, pushedCount });
       } catch (err) {
-        await db.run(
-          `INSERT INTO sync_logs (user_id, provider, status, synced_count, message)
-           VALUES (?, 'google_calendar', 'error', 0, ?)`,
-          [user.id, err.message]
-        );
+        await store.addSyncLog(req.user, {
+          provider: 'google_calendar',
+          status: 'error',
+          syncedCount: 0,
+          message: err.message
+        });
         return res.status(502).json({ error: `Lỗi đồng bộ Google Calendar: ${err.message}` });
       }
     })
@@ -163,12 +144,7 @@ export function createCalendarRouter(db, jwtSecret, requireAuth) {
     '/google/disconnect',
     requireAuth,
     asyncHandler(async (req, res) => {
-      await db.run(
-        `UPDATE users
-         SET google_calendar_connected = 0, google_access_token = NULL, google_refresh_token = NULL, google_token_expiry = NULL
-         WHERE id = ?`,
-        [req.user.id]
-      );
+      await store.disconnectGoogle(req.user);
       return res.json({ connected: false });
     })
   );
@@ -177,9 +153,7 @@ export function createCalendarRouter(db, jwtSecret, requireAuth) {
     '/ics/export',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const schedules = await db.all('SELECT * FROM schedules WHERE user_id = ? ORDER BY start_time ASC', [
-        req.user.id
-      ]);
+      const schedules = await store.listSchedules(req.user);
       const ics = exportSchedulesToIcs(schedules);
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
       res.setHeader('Content-Disposition', 'attachment; filename="life-os-schedule.ics"');
@@ -197,32 +171,27 @@ export function createCalendarRouter(db, jwtSecret, requireAuth) {
       }
 
       const events = parseIcsEvents(icsContent);
-      const upsertSql = `
-        INSERT INTO schedules (user_id, title, description, start_time, end_time, category, source, external_id)
-        VALUES (?, ?, ?, ?, ?, 'personal', 'google_calendar', ?)
-        ON CONFLICT(user_id, source, external_id) WHERE external_id IS NOT NULL
-        DO UPDATE SET title = excluded.title, description = excluded.description, start_time = excluded.start_time, end_time = excluded.end_time, updated_at = CURRENT_TIMESTAMP
-      `;
-
       let importedCount = 0;
+
       for (const ev of events) {
         const uid = ev.uid || `${ev.title}-${ev.startTime}`;
-        await db.run(upsertSql, [
-          req.user.id,
-          ev.title,
-          ev.description || '',
-          ev.startTime,
-          ev.endTime || null,
-          uid
-        ]);
+        await store.upsertExternalSchedule(req.user, {
+          title: ev.title,
+          description: ev.description || '',
+          startTime: ev.startTime,
+          endTime: ev.endTime || null,
+          category: 'personal',
+          externalId: uid
+        });
         importedCount += 1;
       }
 
-      await db.run(
-        `INSERT INTO sync_logs (user_id, provider, status, synced_count, message)
-         VALUES (?, 'ics_import', 'success', ?, ?)`,
-        [req.user.id, importedCount, `Đã nhập ${importedCount} sự kiện từ file .ics.`]
-      );
+      await store.addSyncLog(req.user, {
+        provider: 'ics_import',
+        status: 'success',
+        syncedCount: importedCount,
+        message: `Đã nhập ${importedCount} sự kiện từ file .ics.`
+      });
 
       return res.json({ importedCount });
     })

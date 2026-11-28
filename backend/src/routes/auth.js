@@ -3,23 +3,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { VIETNAM_CITIES } from '../services/weatherService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { sanitizeUser } from '../store.js';
 
-function sanitizeUser(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    email: row.email,
-    fullName: row.full_name,
-    city: row.city,
-    latitude: row.latitude,
-    longitude: row.longitude,
-    googleCalendarConnected: Boolean(row.google_calendar_connected),
-    googleCalendarId: row.google_calendar_id || 'primary',
-    createdAt: row.created_at
-  };
-}
-
-export function createAuthRouter(db, jwtSecret, requireAuth) {
+export function createAuthRouter(store, jwtSecret, requireAuth) {
   const router = express.Router();
 
   router.post(
@@ -40,21 +26,26 @@ export function createAuthRouter(db, jwtSecret, requireAuth) {
         return res.status(400).json({ error: 'Vui lòng nhập họ tên.' });
       }
 
-      const existing = await db.get('SELECT id FROM users WHERE email = ?', [email]);
+      if (store.mode === 'supabase-api') {
+        try {
+          const result = await store.registerSupabase({ email, password, fullName, city: cityName });
+          if (result.requiresEmailConfirmation) {
+            return res.status(202).json(result);
+          }
+          return res.status(201).json(result);
+        } catch (err) {
+          return res.status(err.status || 400).json({ error: err.message });
+        }
+      }
+
+      const existing = await store.findUserByEmail(email);
       if (existing) {
         return res.status(409).json({ error: 'Email này đã được đăng ký.' });
       }
 
       const cityObj = VIETNAM_CITIES.find((c) => c.name === cityName) || VIETNAM_CITIES[0];
       const passwordHash = await bcrypt.hash(password, 10);
-
-      const user = await db.get(
-        `INSERT INTO users (email, password_hash, full_name, city, latitude, longitude)
-         VALUES (?, ?, ?, ?, ?, ?)
-         RETURNING *`,
-        [email, passwordHash, fullName, cityObj.name, cityObj.latitude, cityObj.longitude]
-      );
-
+      const user = await store.createLocalUser({ email, passwordHash, fullName, cityObj });
       const token = jwt.sign({ sub: user.id, email: user.email }, jwtSecret, { expiresIn: '30d' });
       return res.status(201).json({ token, user: sanitizeUser(user) });
     })
@@ -70,7 +61,16 @@ export function createAuthRouter(db, jwtSecret, requireAuth) {
         return res.status(400).json({ error: 'Vui lòng nhập email và mật khẩu.' });
       }
 
-      const user = await db.get('SELECT * FROM users WHERE email = ?', [email]);
+      if (store.mode === 'supabase-api') {
+        try {
+          const result = await store.loginSupabase({ email, password });
+          return res.json(result);
+        } catch (err) {
+          return res.status(err.status || 401).json({ error: err.message });
+        }
+      }
+
+      const user = await store.findUserByEmail(email);
       if (!user) {
         return res.status(401).json({ error: 'Sai email hoặc mật khẩu.' });
       }
@@ -89,7 +89,7 @@ export function createAuthRouter(db, jwtSecret, requireAuth) {
     '/me',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const user = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+      const user = await store.getUserById(req.user);
       if (!user) {
         return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
       }
@@ -101,7 +101,7 @@ export function createAuthRouter(db, jwtSecret, requireAuth) {
     '/me',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const current = await db.get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+      const current = await store.getUserById(req.user);
       if (!current) {
         return res.status(404).json({ error: 'Không tìm thấy tài khoản.' });
       }
@@ -128,14 +128,7 @@ export function createAuthRouter(db, jwtSecret, requireAuth) {
         longitude = Number(req.body.longitude);
       }
 
-      const updated = await db.get(
-        `UPDATE users
-         SET full_name = ?, city = ?, latitude = ?, longitude = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?
-         RETURNING *`,
-        [fullName, city, latitude, longitude, req.user.id]
-      );
-
+      const updated = await store.updateUserProfile(req.user, { fullName, city, latitude, longitude });
       return res.json({ user: sanitizeUser(updated) });
     })
   );
