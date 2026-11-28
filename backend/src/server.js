@@ -2,8 +2,14 @@ import 'dotenv/config';
 import { createApp } from './app.js';
 
 const PORT = Number(process.env.PORT || 4000);
-const { app, db } = await createApp();
 
-app.listen(PORT, () => {
-  console.log(`Life OS Backend (Stage 1) listening on http://localhost:${PORT} [db=${db.dialect}]`);
-});
+try {
+  const { app, db } = await createApp();
+  app.listen(PORT, () => {
+    console.log(`Life OS Backend (Stage 1) listening on http://localhost:${PORT} [db=${db.dialect}]`);
+  });
+} catch (err) {
+  console.error('\n[Backend Startup Error]', err.message);
+  console.error(err);
+  process.exit(1);
+}

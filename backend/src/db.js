@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -177,7 +176,15 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
       ssl: isLocalhost ? false : { rejectUnauthorized: false }
     });
 
-    await pool.query(POSTGRES_SCHEMA);
+    try {
+      await pool.query(POSTGRES_SCHEMA);
+    } catch (err) {
+      await pool.end().catch(() => {});
+      throw new Error(
+        `Không kết nối được Supabase/PostgreSQL (${err.message}). ` +
+          'Hãy kiểm tra lại DATABASE_URL trong backend/.env (nên dùng Session Pooler URI và mã hóa ký tự đặc biệt trong mật khẩu nếu có).'
+      );
+    }
 
     return {
       dialect: 'postgres',
@@ -200,6 +207,16 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
         await pool.end();
       }
     };
+  }
+
+  let DatabaseSync;
+  try {
+    ({ DatabaseSync } = await import('node:sqlite'));
+  } catch {
+    throw new Error(
+      `Phiên bản Node.js hiện tại (${process.version}) chưa hỗ trợ node:sqlite. ` +
+        'Hãy dùng Node.js >= 22.5 hoặc điền DATABASE_URL (Supabase) vào backend/.env.'
+    );
   }
 
   if (dbPath !== ':memory:') {
