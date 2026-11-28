@@ -4,6 +4,7 @@
   "private": true,
   "description": "Personal Virtual Assistant (Stage 1): Backend API, Desktop Web Dashboard, and Android APK App",
   "scripts": {
+    "dev": "node scripts/dev-local.mjs",
     "dev:backend": "npm --prefix backend run dev",
     "start:backend": "npm --prefix backend start",
     "dev:web": "npm --prefix web run dev",

@@ -75,13 +75,20 @@ Bạn có thể chọn **1 trong 2 chế độ Database**:
 
 ### 5. Khởi chạy Backend & Web Dashboard ở Local
 
-Mở **2 cửa sổ PowerShell** tại thư mục gốc dự án:
+#### Cách nhanh nhất (1 lệnh chạy cả Backend + Web cùng lúc):
+Tại thư mục gốc dự án, chạy:
+```powershell
+npm run dev
+```
+Lệnh này tự động tạo `backend/.env` nếu chưa có, đồng thời bật cả **Backend (`:4000`)** và **Web (`:5173`)**.
+
+#### Hoặc mở 2 cửa sổ PowerShell chạy riêng:
 
 **Terminal 1 — Chạy Backend (`http://localhost:4000`):**
 ```powershell
 npm run start:backend
 ```
-*(Hoặc `npm run dev:backend` để tự restart khi sửa code).*
+*(Bắt buộc phải chạy Backend trước khi đăng nhập/đăng ký trên Web, nếu không Vite sẽ báo lỗi `ECONNREFUSED` ở `/api/auth/register`).*
 
 Kiểm tra Backend đang chạy và đang dùng DB nào bằng cách mở trình duyệt vào:
 - `http://localhost:4000/api/health`
