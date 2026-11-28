@@ -180,10 +180,11 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
       await pool.query(POSTGRES_SCHEMA);
     } catch (err) {
       await pool.end().catch(() => {});
-      throw new Error(
-        `Không kết nối được Supabase/PostgreSQL (${err.message}). ` +
-          'Hãy kiểm tra lại DATABASE_URL trong backend/.env (nên dùng Session Pooler URI và mã hóa ký tự đặc biệt trong mật khẩu nếu có).'
-      );
+      const isTenantNotFound = String(err.message || '').toLowerCase().includes('tenant');
+      const hint = isTenantNotFound
+        ? 'Lỗi "tenant/user not found" thường do sai cụm host Pooler (ví dụ ghi nhầm aws-0 thay vì aws-1). Hãy vào Supabase Dashboard -> Connect -> Session pooler và copy NGUYÊN VĂN chuỗi URI của project.'
+        : 'Hãy kiểm tra lại DATABASE_URL trong backend/.env (nên dùng Session Pooler URI và mã hóa ký tự đặc biệt trong mật khẩu nếu có).';
+      throw new Error(`Không kết nối được Supabase/PostgreSQL (${err.message}). ${hint}`);
     }
 
     return {

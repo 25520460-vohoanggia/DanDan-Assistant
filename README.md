@@ -64,13 +64,13 @@ Bạn có thể chọn **1 trong 2 chế độ Database**:
 #### Chế độ B: Chạy Backend Local nhưng lưu dữ liệu trên Supabase Cloud
 1. Mở project Supabase đã khởi tạo (`troly-canhan-ai` / ref `kozcrlzkipndwdxffqpn`):
    `https://supabase.com/dashboard/project/kozcrlzkipndwdxffqpn`
-2. Vào **Connect** (thanh trên cùng) → **Connection String** → chọn **Method: Session pooler** (URI).
-   *(Nếu chưa đặt mật khẩu DB, vào **Project Settings → Database → Reset database password**).*
-3. Dán chuỗi URI vào `backend/.env`:
+2. Bấm nút **Connect** (thanh trên cùng) → tab **Connection String** → **Type: URI** → **Method: Session pooler**.
+   *(Nếu chưa đặt mật khẩu DB, vào **Project Settings → Database → Reset database password** và nên dùng mật khẩu chữ + số để tránh lỗi ký tự đặc biệt như `@`, `#`).*
+3. **Copy nguyên văn chuỗi URI** mà Supabase hiển thị (chú ý host có thể là `aws-0-...` hoặc `aws-1-...`, không tự gõ tay!) rồi thay `[YOUR-PASSWORD]` và dán vào `backend/.env`:
    ```env
    PORT=4000
    JWT_SECRET=life-os-dev-secret-change-in-prod
-   DATABASE_URL=postgresql://postgres.kozcrlzkipndwdxffqpn:[MAT_KHAU]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+   DATABASE_URL=postgresql://postgres.kozcrlzkipndwdxffqpn:[YOUR-PASSWORD]@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres
    ```
 
 ### 5. Khởi chạy Backend & Web Dashboard ở Local
