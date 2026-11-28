@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Menu,
+  X,
   LayoutDashboard,
   Calendar,
   Timer,
@@ -9,7 +11,9 @@ import {
   Smartphone,
   Sparkles,
   Newspaper,
-  Mail
+  Mail,
+  ChevronRight,
+  BellRing
 } from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import AuthView from './components/AuthView';
@@ -20,10 +24,62 @@ import CalendarSyncSection from './components/CalendarSyncSection';
 import NewsDigestSection from './components/NewsDigestSection';
 import EmailTriageSection from './components/EmailTriageSection';
 
+const SECTION_META = {
+  dashboard: {
+    navLabel: 'Tổng quan',
+    crumb: 'Tổng quan',
+    subtitle: 'Toàn cảnh thời tiết, lịch trình, tin tức AI 4 giờ/lần và email chờ xác nhận trên một màn hình.'
+  },
+  schedules: {
+    navLabel: 'Lịch hẹn',
+    crumb: 'Lịch hẹn & Nhắc nhở',
+    title: 'Quản lý Lịch hẹn & Nhắc nhở',
+    subtitle: 'Tạo, theo dõi và đồng bộ lịch hẹn cá nhân theo thời gian thực với ứng dụng Android APK.'
+  },
+  timers: {
+    navLabel: 'Hẹn giờ',
+    crumb: 'Hẹn giờ & Đếm ngược',
+    title: 'Bộ đếm giờ & Hẹn giờ',
+    subtitle: 'Tạo nhanh các phiên tập trung Pomodoro và đồng bộ trạng thái đếm ngược lên Widget.'
+  },
+  news: {
+    navLabel: 'Tin tức AI',
+    crumb: 'Tin tức AI tổng hợp',
+    title: 'Bản tin AI tổng hợp (4 giờ / lần)',
+    subtitle: 'Tóm tắt tin tức tự động mỗi 4 giờ — tin chưa lưu tự xóa lúc 00:00, tin đã lưu giữ tối đa 7 ngày.'
+  },
+  emails: {
+    navLabel: 'Email & Lịch',
+    crumb: 'Email & Đề xuất Lịch',
+    title: 'Phân loại Email & Đề xuất Lịch hẹn',
+    subtitle: 'Tự động phân loại hộp thư và trích xuất lịch hẹn tiếng Việt để bạn duyệt trước khi thêm vào Lịch.'
+  },
+  calendar: {
+    navLabel: 'Google Calendar',
+    crumb: 'Google Calendar',
+    title: 'Đồng bộ Google Calendar',
+    subtitle: 'Kết nối Google Calendar OAuth 2.0 hoặc nhập/xuất nhanh tệp chuẩn .ics.'
+  },
+  account: {
+    navLabel: 'Tài khoản & Widget',
+    crumb: 'Tài khoản & Widget',
+    title: 'Tài khoản Cloud & Xem trước Widget APK',
+    subtitle: 'Cấu hình thông tin đồng bộ Cloud, thành phố thời tiết và xem trước màn hình Widget.'
+  }
+};
+
+function getInitials(name) {
+  if (!name) return 'U';
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [cities, setCities] = useState([]);
   const [tab, setTab] = useState('dashboard');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [weather, setWeather] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
@@ -32,36 +88,42 @@ export default function App() {
   const [newsCount, setNewsCount] = useState(0);
   const [stage2Tick, setStage2Tick] = useState(0);
   const [booting, setBooting] = useState(true);
+  const [refreshingAll, setRefreshingAll] = useState(false);
   const [loadError, setLoadError] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoadError('');
-    const token = getToken();
-    const [meRes, weatherRes, schedRes, timerRes, widgetRes] = await Promise.all([
-      api.getMe(),
-      api.getWeather(),
-      api.getSchedules(),
-      api.getTimers(),
-      api.getWidgetSummary()
-    ]);
-    setUser(meRes.user);
-    setCities(meRes.cities || []);
-    setWeather(weatherRes.weather);
-    setSchedules(schedRes.schedules);
-    setTimers(timerRes.timers);
-    setWidgetPreview(widgetRes);
+    setRefreshingAll(true);
+    try {
+      const token = getToken();
+      const [meRes, weatherRes, schedRes, timerRes, widgetRes] = await Promise.all([
+        api.getMe(),
+        api.getWeather(),
+        api.getSchedules(),
+        api.getTimers(),
+        api.getWidgetSummary()
+      ]);
+      setUser(meRes.user);
+      setCities(meRes.cities || []);
+      setWeather(weatherRes.weather);
+      setSchedules(schedRes.schedules);
+      setTimers(timerRes.timers);
+      setWidgetPreview(widgetRes);
 
-    const [newsRes, emailsRes] = await Promise.allSettled([
-      api.fetchNews(token, {}),
-      api.fetchEmails(token, {})
-    ]);
-    if (newsRes.status === 'fulfilled') {
-      setNewsCount(newsRes.value.stats?.total ?? newsRes.value.items?.length ?? 0);
+      const [newsRes, emailsRes] = await Promise.allSettled([
+        api.fetchNews(token, {}),
+        api.fetchEmails(token, {})
+      ]);
+      if (newsRes.status === 'fulfilled') {
+        setNewsCount(newsRes.value.stats?.total ?? newsRes.value.items?.length ?? 0);
+      }
+      if (emailsRes.status === 'fulfilled') {
+        setPendingEmailCount(emailsRes.value.pendingEventCount ?? 0);
+      }
+      setStage2Tick((n) => n + 1);
+    } finally {
+      setRefreshingAll(false);
     }
-    if (emailsRes.status === 'fulfilled') {
-      setPendingEmailCount(emailsRes.value.pendingEventCount ?? 0);
-    }
-    setStage2Tick((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -77,7 +139,24 @@ export default function App() {
       .finally(() => setBooting(false));
   }, [loadAll]);
 
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    function onKeyDown(e) {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+
+  function selectTab(nextTab) {
+    setTab(nextTab);
+    setDrawerOpen(false);
+  }
+
   function handleLogout() {
+    setDrawerOpen(false);
     setToken(null);
     setUser(null);
   }
@@ -110,71 +189,161 @@ export default function App() {
     );
   }
 
+  const activeMeta = SECTION_META[tab] || SECTION_META.dashboard;
+  const activeSchedulesCount = schedules.filter((s) => !s.isCompleted).length;
+  const runningTimersCount = timers.filter((t) => t.status === 'running').length;
+
+  const navItems = [
+    { id: 'dashboard', label: SECTION_META.dashboard.navLabel, icon: LayoutDashboard },
+    { id: 'schedules', label: SECTION_META.schedules.navLabel, icon: Calendar, count: activeSchedulesCount },
+    { id: 'timers', label: SECTION_META.timers.navLabel, icon: Timer, count: runningTimersCount },
+    { id: 'news', label: SECTION_META.news.navLabel, icon: Newspaper, count: newsCount },
+    { id: 'emails', label: SECTION_META.emails.navLabel, icon: Mail, badge: pendingEmailCount },
+    { id: 'calendar', label: SECTION_META.calendar.navLabel, icon: RefreshCw },
+    { id: 'account', label: SECTION_META.account.navLabel, icon: User }
+  ];
+
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-badge">
-            <Sparkles size={20} />
+    <div className="app-shell">
+      <header className="app-header">
+        <div className="app-header-inner">
+          <div className="header-left">
+            <button
+              type="button"
+              className="hamburger-btn"
+              onClick={() => setDrawerOpen((open) => !open)}
+              aria-label="Mở menu điều hướng"
+              aria-expanded={drawerOpen}
+            >
+              <Menu size={20} />
+              {pendingEmailCount > 0 && <span className="hamburger-badge">{pendingEmailCount}</span>}
+            </button>
+
+            <div className="brand">
+              <div className="brand-badge">
+                <Sparkles size={18} />
+              </div>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15, letterSpacing: '-0.01em' }}>Life OS</div>
+                <div className="muted" style={{ fontSize: 11.5 }}>AI Personal Assistant</div>
+              </div>
+            </div>
+
+            <div className="header-divider" />
+
+            <div className="header-crumb">
+              <span className="muted" style={{ fontSize: 12.5 }}>Không gian làm việc</span>
+              <ChevronRight size={14} color="#64748b" />
+              <span>{activeMeta.crumb}</span>
+            </div>
           </div>
-          <div>
-            <div style={{ fontWeight: 700 }}>Life OS</div>
-            <div className="muted" style={{ fontSize: 12 }}>Giai đoạn 2 — AI Assistant</div>
+
+          <div className="header-right">
+            {pendingEmailCount > 0 && tab !== 'emails' && (
+              <button
+                type="button"
+                className="btn btn-warning-soft"
+                style={{ padding: '7px 12px', fontSize: 12.5 }}
+                onClick={() => selectTab('emails')}
+              >
+                <BellRing size={14} /> {pendingEmailCount} lịch chờ xác nhận
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '8px 13px', fontSize: 13 }}
+              disabled={refreshingAll}
+              onClick={() => loadAll().catch((err) => setLoadError(err.message))}
+            >
+              <RefreshCw size={14} className={refreshingAll ? 'spin' : ''} />
+              {refreshingAll ? 'Đang đồng bộ...' : 'Làm mới dữ liệu'}
+            </button>
           </div>
+        </div>
+      </header>
+
+      <div
+        className={`drawer-backdrop ${drawerOpen ? 'open' : ''}`}
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden={!drawerOpen}
+      />
+
+      <aside className={`drawer-panel ${drawerOpen ? 'open' : ''}`} aria-label="Menu điều hướng chính">
+        <div className="drawer-head">
+          <div className="brand">
+            <div className="brand-badge">
+              <Sparkles size={18} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>Life OS</div>
+              <div className="muted" style={{ fontSize: 11.5 }}>Giai đoạn 2 — AI Assistant</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="drawer-close-btn"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Đóng menu"
+          >
+            <X size={16} />
+          </button>
         </div>
 
         <nav className="nav-list">
-          <button className={`nav-btn ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => setTab('dashboard')}>
-            <LayoutDashboard size={17} /> Tổng quan
-          </button>
-          <button className={`nav-btn ${tab === 'schedules' ? 'active' : ''}`} onClick={() => setTab('schedules')}>
-            <Calendar size={17} /> Lịch hẹn ({schedules.filter((s) => !s.isCompleted).length})
-          </button>
-          <button className={`nav-btn ${tab === 'timers' ? 'active' : ''}`} onClick={() => setTab('timers')}>
-            <Timer size={17} /> Hẹn giờ ({timers.filter((t) => t.status === 'running').length})
-          </button>
-          <button className={`nav-btn ${tab === 'news' ? 'active' : ''}`} onClick={() => setTab('news')}>
-            <Newspaper size={17} /> Tin tức AI ({newsCount})
-          </button>
-          <button className={`nav-btn ${tab === 'emails' ? 'active' : ''}`} onClick={() => setTab('emails')}>
-            <Mail size={17} /> Email & Lịch
-            {pendingEmailCount > 0 && <span className="nav-badge">{pendingEmailCount}</span>}
-          </button>
-          <button className={`nav-btn ${tab === 'calendar' ? 'active' : ''}`} onClick={() => setTab('calendar')}>
-            <RefreshCw size={17} /> Google Calendar
-          </button>
-          <button className={`nav-btn ${tab === 'account' ? 'active' : ''}`} onClick={() => setTab('account')}>
-            <User size={17} /> Tài khoản & Widget
-          </button>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`nav-btn ${tab === item.id ? 'active' : ''}`}
+                onClick={() => selectTab(item.id)}
+              >
+                <Icon size={17} />
+                <span>{item.label}</span>
+                {typeof item.badge === 'number' && item.badge > 0 && (
+                  <span className="nav-badge">{item.badge}</span>
+                )}
+                {typeof item.count === 'number' && (
+                  <span className="nav-count">{item.count}</span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
-        <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>{user.fullName}</div>
-          <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{user.email}</div>
-          <button className="btn btn-secondary" style={{ width: '100%' }} onClick={handleLogout}>
+        <div className="drawer-footer">
+          <div className="drawer-user-card">
+            <div className="user-avatar">{getInitials(user.fullName)}</div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user.fullName}
+              </div>
+              <div className="muted" style={{ fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user.email}
+              </div>
+            </div>
+          </div>
+          <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={handleLogout}>
             <LogOut size={15} /> Đăng xuất
           </button>
         </div>
       </aside>
 
       <main className="main">
-        <div className="topbar">
+        <div className="page-intro">
           <div>
-            <h1 style={{ margin: 0, fontSize: 22 }}>
-              {tab === 'dashboard' && `Xin chào, ${user.fullName}`}
-              {tab === 'schedules' && 'Quản lý Lịch hẹn & Nhắc nhở'}
-              {tab === 'timers' && 'Bộ đếm giờ & Hẹn giờ'}
-              {tab === 'news' && 'Bản tin AI tổng hợp (4 giờ / lần)'}
-              {tab === 'emails' && 'Phân loại Email & Đề xuất Lịch hẹn'}
-              {tab === 'calendar' && 'Đồng bộ Google Calendar'}
-              {tab === 'account' && 'Tài khoản Cloud & Xem trước Widget APK'}
+            <div className="page-breadcrumb">
+              <span>Life OS</span>
+              <ChevronRight size={12} />
+              <span>{activeMeta.crumb}</span>
+            </div>
+            <h1 className="page-title">
+              {tab === 'dashboard' ? `Xin chào, ${user.fullName}` : activeMeta.title}
             </h1>
-            <div className="muted">Dữ liệu được lưu tập trung trên Database và đồng bộ tức thì với App Android APK</div>
+            <div className="page-subtitle">{activeMeta.subtitle}</div>
           </div>
-
-          <button className="btn btn-secondary" onClick={() => loadAll().catch((err) => setLoadError(err.message))}>
-            <RefreshCw size={15} /> Làm mới dữ liệu
-          </button>
         </div>
 
         {loadError && <div className="error-box">{loadError}</div>}
@@ -191,14 +360,14 @@ export default function App() {
                 compact
                 refreshTrigger={stage2Tick}
                 onStatsChange={(s) => setNewsCount(s?.total ?? 0)}
-                onOpenFull={() => setTab('news')}
+                onOpenFull={() => selectTab('news')}
               />
               <EmailTriageSection
                 compact
                 refreshTrigger={stage2Tick}
                 onPendingCountChange={setPendingEmailCount}
                 onScheduleCreated={loadAll}
-                onOpenFull={() => setTab('emails')}
+                onOpenFull={() => selectTab('emails')}
               />
             </div>
           </div>

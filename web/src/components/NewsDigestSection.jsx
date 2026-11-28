@@ -162,7 +162,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
   return (
     <div className="card">
       <div className="card-title">
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <Newspaper size={18} color="#38bdf8" />
           Tin tức AI tổng hợp (4 giờ / lần)
         </span>
@@ -170,17 +170,18 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
           <button
             type="button"
             className="btn btn-primary"
-            style={{ padding: '6px 12px', fontSize: 13 }}
+            style={{ padding: '7px 12px', fontSize: 12.5 }}
             onClick={handleRefreshNow}
             disabled={refreshing}
           >
-            <RefreshCw size={14} /> {refreshing ? 'Đang tóm tắt...' : 'Cập nhật tin ngay'}
+            <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
+            {refreshing ? 'Đang tóm tắt...' : 'Cập nhật tin ngay'}
           </button>
           {!compact && (
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: 13 }}
+              style={{ padding: '7px 12px', fontSize: 12.5 }}
               onClick={handleCleanup}
               disabled={cleaning}
             >
@@ -191,7 +192,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: 13 }}
+              style={{ padding: '7px 12px', fontSize: 12.5 }}
               onClick={onOpenFull}
             >
               Xem tất cả
@@ -201,14 +202,23 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
       </div>
 
       <div className="policy-banner">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, color: '#c7d2fe' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, color: '#e0e7ff' }}>
             <Sparkles size={14} color="#818cf8" />
-            Tổng hợp AI kế tiếp: {stats?.nextDigestAt ? `${formatCountdownUntil(stats.nextDigestAt)} (${formatDateTime(stats.nextDigestAt)})` : 'Mỗi 4 giờ'}
+            Tổng hợp AI kế tiếp:{' '}
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {stats?.nextDigestAt ? `${formatCountdownUntil(stats.nextDigestAt)} (${formatDateTime(stats.nextDigestAt)})` : 'Mỗi 4 giờ'}
+            </span>
           </div>
           <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <Clock size={13} color="#fcd34d" />
-            Tin chưa lưu tự xóa lúc 00:00 (còn {formatCountdownUntil(stats?.nextCleanupAt)}) • Tin đã lưu giữ tối đa 7 ngày
+            <span>
+              Tin chưa lưu tự xóa lúc 00:00 (còn{' '}
+              <strong style={{ color: '#fde68a', fontVariantNumeric: 'tabular-nums' }}>
+                {formatCountdownUntil(stats?.nextCleanupAt)}
+              </strong>
+              ) • Tin đã lưu giữ tối đa 7 ngày
+            </span>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -219,7 +229,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
       </div>
 
       {!compact && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
           <div className="filter-pills">
             <button
               type="button"
@@ -256,9 +266,9 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
       {message && <div className="success-box">{message}</div>}
 
       {loading ? (
-        <div className="muted">Đang tải bản tin AI...</div>
+        <div className="muted" style={{ padding: '12px 0' }}>Đang tải bản tin AI...</div>
       ) : shownItems.length === 0 ? (
-        <div className="muted" style={{ padding: '12px 0' }}>
+        <div className="muted" style={{ padding: '14px 0' }}>
           Chưa có tin tức phù hợp bộ lọc. Bấm &ldquo;Cập nhật tin ngay&rdquo; để AI tổng hợp bản tin mới nhất!
         </div>
       ) : (
@@ -274,7 +284,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
                   <div style={{ flex: 1, minWidth: 220 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 7 }}>
                       <span className="pill pill-work">{item.category || 'Tin tổng hợp'}</span>
                       <span className="muted" style={{ fontSize: 12 }}>{item.source || 'Nguồn RSS'}</span>
                       <span className="muted" style={{ fontSize: 12 }}>• {formatDateTime(item.fetchedAt || item.createdAt)}</span>
@@ -288,7 +298,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
                       </span>
                     </div>
 
-                    <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.4 }}>
+                    <div style={{ fontWeight: 700, fontSize: 15.5, lineHeight: 1.4, letterSpacing: '-0.01em' }}>
                       {isSafeUrl ? (
                         <a
                           href={item.url}
@@ -330,7 +340,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
                 </div>
 
                 {item.summary && (
-                  <div style={{ fontSize: 13.5, color: '#e2e8f0', lineHeight: 1.5 }}>
+                  <div style={{ fontSize: 13.5, color: '#e2e8f0', lineHeight: 1.55 }}>
                     {item.summary}
                   </div>
                 )}

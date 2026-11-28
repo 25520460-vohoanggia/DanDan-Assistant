@@ -222,7 +222,7 @@ export default function EmailTriageSection({
   return (
     <div className="card">
       <div className="card-title">
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <Mail size={18} color="#a5b4fc" />
           Phân loại Email & Đề xuất Lịch hẹn
         </span>
@@ -230,17 +230,18 @@ export default function EmailTriageSection({
           <button
             type="button"
             className="btn btn-primary"
-            style={{ padding: '6px 12px', fontSize: 13 }}
+            style={{ padding: '7px 12px', fontSize: 12.5 }}
             onClick={handleSync}
             disabled={syncing}
           >
-            <RefreshCw size={14} /> {syncing ? 'Đang quét...' : 'Quét hộp thư (Sync)'}
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            {syncing ? 'Đang quét...' : 'Quét hộp thư (Sync)'}
           </button>
           {!compact && (
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: 13 }}
+              style={{ padding: '7px 12px', fontSize: 12.5 }}
               onClick={() => setShowIngestForm((v) => !v)}
             >
               <Plus size={14} /> Thử Email tùy chỉnh {showIngestForm ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -250,7 +251,7 @@ export default function EmailTriageSection({
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ padding: '6px 12px', fontSize: 13 }}
+              style={{ padding: '7px 12px', fontSize: 12.5 }}
               onClick={onOpenFull}
             >
               Xem hộp thư
@@ -261,11 +262,11 @@ export default function EmailTriageSection({
 
       {pendingCount > 0 && (
         <div className="warning-banner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <AlertTriangle size={18} color="#fbbf24" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <AlertTriangle size={18} color="#fbbf24" style={{ flexShrink: 0 }} />
             <div>
               <strong>Phát hiện lịch hẹn từ Email — Chờ xác nhận</strong>
-              <div style={{ fontSize: 12, opacity: 0.9 }}>
+              <div style={{ fontSize: 12.5, opacity: 0.9, marginTop: 2 }}>
                 Có {pendingCount} email chứa thông tin lịch hẹn / hạn chót cần bạn duyệt trước khi đưa vào Lịch.
               </div>
             </div>
@@ -287,10 +288,10 @@ export default function EmailTriageSection({
         <form
           onSubmit={handleIngest}
           style={{
-            padding: 14,
-            borderRadius: 12,
+            padding: 16,
+            borderRadius: 13,
             background: 'rgba(255, 255, 255, 0.03)',
-            border: '1px solid var(--border)',
+            border: '1px solid var(--border-strong)',
             marginBottom: 16,
             display: 'grid',
             gap: 10
@@ -298,7 +299,7 @@ export default function EmailTriageSection({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <span style={{ fontWeight: 600, fontSize: 14 }}>Dán & kiểm thử phân loại Email tiếng Việt</span>
-            <button type="button" className="btn btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={handleFillSample}>
+            <button type="button" className="btn btn-secondary" style={{ padding: '5px 10px', fontSize: 12 }} onClick={handleFillSample}>
               Điền mẫu nhanh
             </button>
           </div>
@@ -337,7 +338,7 @@ export default function EmailTriageSection({
       )}
 
       {!compact && (
-        <div className="filter-pills" style={{ marginBottom: 14 }}>
+        <div className="filter-pills" style={{ marginBottom: 16 }}>
           {CATEGORIES.map((cat) => {
             const count = cat === 'Tất cả' ? undefined : countsByCategory[cat];
             return (
@@ -359,9 +360,9 @@ export default function EmailTriageSection({
       {message && <div className="success-box">{message}</div>}
 
       {loading ? (
-        <div className="muted">Đang tải hộp thư thông minh...</div>
+        <div className="muted" style={{ padding: '12px 0' }}>Đang tải hộp thư thông minh...</div>
       ) : shownEmails.length === 0 ? (
-        <div className="muted" style={{ padding: '12px 0' }}>
+        <div className="muted" style={{ padding: '14px 0' }}>
           Chưa có email nào trong mục này. Bấm &ldquo;Quét hộp thư (Sync)&rdquo; để kiểm tra email mới!
         </div>
       ) : (
@@ -379,21 +380,21 @@ export default function EmailTriageSection({
                 style={{
                   flexDirection: 'column',
                   alignItems: 'stretch',
-                  gap: 8,
-                  borderColor: isPending ? 'rgba(245, 158, 11, 0.4)' : undefined
+                  gap: 9,
+                  borderColor: isPending ? 'rgba(245, 158, 11, 0.42)' : undefined
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
                   <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 7 }}>
                       <span className={`pill ${catClass}`}>{email.category || 'Khác'}</span>
-                      <span className="muted" style={{ fontSize: 12, color: priorityMeta.color }}>
+                      <span className="muted" style={{ fontSize: 12, color: priorityMeta.color, fontWeight: 500 }}>
                         • {priorityMeta.label}
                       </span>
                       <span className="muted" style={{ fontSize: 12 }}>• {email.sender}</span>
                       <span className="muted" style={{ fontSize: 12 }}>• {formatDateTime(email.receivedAt || email.createdAt)}</span>
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: 15 }}>{email.subject}</div>
+                    <div style={{ fontWeight: 700, fontSize: 15.5, letterSpacing: '-0.01em' }}>{email.subject}</div>
                   </div>
 
                   {email.proposalStatus === 'confirmed' && (
@@ -406,14 +407,14 @@ export default function EmailTriageSection({
                   )}
                 </div>
 
-                <div className="muted" style={{ lineHeight: 1.5, color: '#cbd5e1' }}>
+                <div className="muted" style={{ lineHeight: 1.55, color: '#cbd5e1' }}>
                   {compact ? (email.snippet || email.body) : (email.body || email.snippet)}
                 </div>
 
                 {isPending && (
                   <div className="event-proposal-box">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                      <span style={{ fontWeight: 700, fontSize: 13.5, color: '#c7d2fe', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontWeight: 700, fontSize: 13.5, color: '#e0e7ff', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <CalendarPlus size={15} color="#818cf8" />
                         Đề xuất lịch hẹn trích xuất từ Email
                       </span>
