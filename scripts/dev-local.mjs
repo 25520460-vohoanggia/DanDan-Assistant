@@ -11,14 +11,11 @@ if (!fs.existsSync(envPath) && fs.existsSync(envExamplePath)) {
   console.log('[dev-local] Đã tự tạo backend/.env từ backend/.env.example (chế độ SQLite Local).');
 }
 
-const isWin = process.platform === 'win32';
-const npmCmd = isWin ? 'npm.cmd' : 'npm';
-
-function launch(name, args) {
-  const child = spawn(npmCmd, args, {
+function launch(name, command) {
+  const child = spawn(command, {
     cwd: root,
     stdio: 'inherit',
-    shell: isWin
+    shell: true
   });
   child.on('exit', (code) => {
     if (code !== null && code !== 0) {
@@ -29,8 +26,8 @@ function launch(name, args) {
 }
 
 console.log('[dev-local] Đang khởi động đồng thời Backend (:4000) và Web (:5173)...');
-const backend = launch('backend', ['--prefix', 'backend', 'run', 'dev']);
-const web = launch('web', ['--prefix', 'web', 'run', 'dev']);
+const backend = launch('backend', 'npm --prefix backend run dev');
+const web = launch('web', 'npm --prefix web run dev');
 
 function shutdown() {
   backend.kill();

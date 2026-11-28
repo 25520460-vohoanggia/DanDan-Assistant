@@ -20,19 +20,35 @@ async function request(path, options = {}) {
     ...(options.headers || {})
   };
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers
+    });
+  } catch {
+    throw new Error('Không kết nối được tới Backend (:4000). Hãy kiểm tra đã chạy npm run dev chưa.');
+  }
 
   if (options.rawText) {
     if (!res.ok) throw new Error('Không thể tải dữ liệu.');
     return res.text();
   }
 
-  const data = await res.json().catch(() => ({}));
+  const rawText = await res.text();
+  let data = {};
+  try {
+    data = rawText ? JSON.parse(rawText) : {};
+  } catch {
+    data = {};
+  }
   if (!res.ok) {
-    throw new Error(data.error || `Lỗi máy chủ (${res.status})`);
+    throw new Error(
+      data.error ||
+        (res.status >= 500
+          ? 'Backend (:4000) chưa chạy hoặc gặp lỗi. Hãy chạy npm run dev ở thư mục gốc.'
+          : `Lỗi máy chủ (${res.status})`)
+    );
   }
   return data;
 }

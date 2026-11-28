@@ -25,8 +25,10 @@ export default function App() {
   const [timers, setTimers] = useState([]);
   const [widgetPreview, setWidgetPreview] = useState(null);
   const [booting, setBooting] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const loadAll = useCallback(async () => {
+    setLoadError('');
     const [meRes, weatherRes, schedRes, timerRes, widgetRes] = await Promise.all([
       api.getMe(),
       api.getWeather(),
@@ -80,8 +82,9 @@ export default function App() {
   if (!user) {
     return (
       <AuthView
-        onAuthenticated={() => {
-          loadAll();
+        onAuthenticated={(loggedInUser) => {
+          setUser(loggedInUser);
+          loadAll().catch((err) => setLoadError(err.message || 'Không tải được dữ liệu máy chủ.'));
         }}
       />
     );
@@ -140,10 +143,12 @@ export default function App() {
             <div className="muted">Dữ liệu được lưu tập trung trên Database và đồng bộ tức thì với App Android APK</div>
           </div>
 
-          <button className="btn btn-secondary" onClick={loadAll}>
+          <button className="btn btn-secondary" onClick={() => loadAll().catch((err) => setLoadError(err.message))}>
             <RefreshCw size={15} /> Làm mới dữ liệu
           </button>
         </div>
+
+        {loadError && <div className="error-box">{loadError}</div>}
 
         {tab === 'dashboard' && (
           <div style={{ display: 'grid', gap: 20 }}>
