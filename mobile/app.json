@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Life OS Assistant",
+    "slug": "life-os-assistant",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "package": "com.lifeos.assistant",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0b1020"
+      },
+      "permissions": [
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-notifications",
+      "./android-widget/withAndroidScheduleWidget"
+    ],
+    "extra": {
+      "defaultApiUrl": "http://10.0.2.2:4000"
+    }
+  }
+}

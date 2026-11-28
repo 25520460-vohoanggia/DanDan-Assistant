@@ -1,0 +1,13 @@
+{
+  "name": "life-os-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal Virtual Assistant (Stage 1): Backend API, Desktop Web Dashboard, and Android APK App",
+  "scripts": {
+    "dev:backend": "npm --prefix backend run dev",
+    "start:backend": "npm --prefix backend start",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "test:backend": "npm --prefix backend test"
+  }
+}
