@@ -26,7 +26,7 @@ function launch(name, command) {
 }
 
 console.log('[dev-local] Đang khởi động đồng thời Backend (:4000) và Web (:5173)...');
-const backend = launch('backend', 'npm --prefix backend run dev');
+const backend = launch('backend', 'npm --prefix backend start');
 const web = launch('web', 'npm --prefix web run dev');
 
 function shutdown() {
