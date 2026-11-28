@@ -4,20 +4,32 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/app.js';
-import { parsePostgresConfig } from '../src/db.js';
+import { initDatabase, parsePostgresConfig } from '../src/db.js';
+import {
+  computeNextMidnightIso,
+  computeSavedExpiryIso,
+  createSqlStore,
+  mapEmailMessage,
+  mapNewsItem
+} from '../src/store.js';
+import { createStage2Scheduler } from '../src/services/schedulerService.js';
 
-describe('Life OS Stage 1 Backend API', () => {
+describe('Life OS Stage 1 & Stage 2 Backend API', () => {
   let server;
   let dbInstance;
+  let schedulerInstance;
   let baseUrl;
   let tempDir;
   let dbPath;
   let authToken;
+  let prevOfflineEnv;
 
   before(async () => {
+    prevOfflineEnv = process.env.NEWS_OFFLINE_FALLBACK;
+    process.env.NEWS_OFFLINE_FALLBACK = 'true';
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'life-os-test-'));
     dbPath = path.join(tempDir, 'test.db');
-    const { app, db } = await createApp({
+    const { app, db, scheduler } = await createApp({
       databaseUrl: '',
       supabaseUrl: '',
       supabaseKey: '',
@@ -26,6 +38,7 @@ describe('Life OS Stage 1 Backend API', () => {
       jwtSecret: 'test-secret-key'
     });
     dbInstance = db;
+    schedulerInstance = scheduler;
     await new Promise((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
         const addr = server.address();
@@ -36,6 +49,12 @@ describe('Life OS Stage 1 Backend API', () => {
   });
 
   after(async () => {
+    if (prevOfflineEnv === undefined) {
+      delete process.env.NEWS_OFFLINE_FALLBACK;
+    } else {
+      process.env.NEWS_OFFLINE_FALLBACK = prevOfflineEnv;
+    }
+    schedulerInstance?.stop?.();
     if (server) {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -188,6 +207,170 @@ describe('Life OS Stage 1 Backend API', () => {
     assert.equal(imported.importedCount, 1);
   });
 
+  it('refreshes AI news digest, saves for 7 days, and runs 00:00 + 7-day cleanup', async () => {
+    const refreshRes = await fetch(`${baseUrl}/api/news/refresh`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(refreshRes.status, 200);
+    const refreshed = await refreshRes.json();
+    assert.ok(refreshed.addedCount >= 4);
+    assert.ok(Array.isArray(refreshed.items[0].aiHighlights));
+    assert.equal(refreshed.items[0].isSaved, false);
+
+    // Deduplication on second refresh
+    const refreshAgain = await fetch(`${baseUrl}/api/news/refresh`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(refreshAgain.status, 200);
+    const refreshed2 = await refreshAgain.json();
+    assert.equal(refreshed2.addedCount, 0);
+
+    const listRes = await fetch(`${baseUrl}/api/news`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(listRes.status, 200);
+    const listBody = await listRes.json();
+    assert.equal(listBody.stats.total, refreshed.addedCount);
+    assert.equal(listBody.stats.savedCount, 0);
+    assert.ok(listBody.stats.nextDigestAt);
+    assert.ok(listBody.stats.nextCleanupAt);
+
+    // Save first item for 7 days, delete second item
+    const savedTarget = listBody.items[0];
+    const deleteTarget = listBody.items[1];
+
+    const saveRes = await fetch(`${baseUrl}/api/news/${savedTarget.id}/save`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ isSaved: true })
+    });
+    assert.equal(saveRes.status, 200);
+    const savedBody = await saveRes.json();
+    assert.equal(savedBody.item.isSaved, true);
+    assert.ok(Date.parse(savedBody.item.expiresAt) > Date.now() + 6 * 24 * 60 * 60 * 1000);
+
+    const delRes = await fetch(`${baseUrl}/api/news/${deleteTarget.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(delRes.status, 200);
+
+    // Simulate midnight Asia/Ho_Chi_Minh cleanup -> removes unsaved, keeps 7-day saved
+    const pastMidnightIso = new Date(Date.parse(computeNextMidnightIso(new Date())) + 1000).toISOString();
+    const cleanupMidnightRes = await fetch(`${baseUrl}/api/news/cleanup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ simulatePastIso: pastMidnightIso })
+    });
+    assert.equal(cleanupMidnightRes.status, 200);
+    const cleanupMidnight = await cleanupMidnightRes.json();
+    assert.ok(cleanupMidnight.deletedUnsaved >= 1);
+    assert.equal(cleanupMidnight.deletedExpiredSaved, 0);
+    assert.equal(cleanupMidnight.remainingCount, 1);
+
+    // Simulate 8 days later -> removes expired 7-day saved item
+    const past8DaysIso = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000).toISOString();
+    const cleanup8dRes = await fetch(`${baseUrl}/api/news/cleanup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ simulatePastIso: past8DaysIso })
+    });
+    assert.equal(cleanup8dRes.status, 200);
+    const cleanup8d = await cleanup8dRes.json();
+    assert.equal(cleanup8d.deletedExpiredSaved, 1);
+    assert.equal(cleanup8d.remainingCount, 0);
+  });
+
+  it('syncs/ingests emails, classifies them, and confirms/dismisses extracted events into schedules', async () => {
+    const syncRes = await fetch(`${baseUrl}/api/emails/sync`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(syncRes.status, 200);
+    const synced = await syncRes.json();
+    assert.equal(synced.addedCount, 4);
+    assert.equal(synced.source, 'sample-inbox');
+
+    // Second sync deduplicates cleanly
+    const syncAgain = await fetch(`${baseUrl}/api/emails/sync`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(syncAgain.status, 200);
+    assert.equal((await syncAgain.json()).addedCount, 0);
+
+    // Ingest custom Vietnamese email with schedule info
+    const ingestRes = await fetch(`${baseUrl}/api/emails/ingest`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        sender: 'hr@techcorp.vn',
+        subject: 'Lịch phỏng vấn kỹ thuật ngày mai lúc 9h30',
+        body: 'Xin mời bạn tham gia phỏng vấn ngày mai lúc 9h30 qua Google Meet.'
+      })
+    });
+    assert.equal(ingestRes.status, 201);
+    const ingested = await ingestRes.json();
+    assert.equal(ingested.addedCount, 1);
+    const customEmail = ingested.emails[0];
+    assert.equal(customEmail.proposalStatus, 'pending');
+    assert.ok(customEmail.extractedEvent?.startTime);
+
+    const listEmailsRes = await fetch(`${baseUrl}/api/emails?proposalStatus=pending`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(listEmailsRes.status, 200);
+    const emailList = await listEmailsRes.json();
+    assert.ok(emailList.pendingEventCount >= 3);
+    assert.ok(emailList.countsByCategory);
+
+    // Confirm event -> creates schedule & links it
+    const confirmRes = await fetch(`${baseUrl}/api/emails/${customEmail.id}/confirm-event`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ title: 'Phỏng vấn TechCorp (đã xác nhận)' })
+    });
+    assert.equal(confirmRes.status, 200);
+    const confirmed = await confirmRes.json();
+    assert.equal(confirmed.email.proposalStatus, 'confirmed');
+    assert.equal(confirmed.email.linkedScheduleId, confirmed.schedule.id);
+    assert.equal(confirmed.schedule.title, 'Phỏng vấn TechCorp (đã xác nhận)');
+
+    const schedulesRes = await fetch(`${baseUrl}/api/schedules`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    const schedulesBody = await schedulesRes.json();
+    assert.ok(schedulesBody.schedules.some((s) => s.id === confirmed.schedule.id));
+
+    // Dismiss another pending email
+    const otherPending = emailList.emails.find((e) => e.id !== customEmail.id && e.proposalStatus === 'pending');
+    assert.ok(otherPending);
+    const dismissRes = await fetch(`${baseUrl}/api/emails/${otherPending.id}/dismiss-event`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(dismissRes.status, 200);
+    const dismissed = await dismissRes.json();
+    assert.equal(dismissed.email.proposalStatus, 'dismissed');
+  });
+
   it('parses Supabase PostgreSQL URIs even with special characters in password', () => {
     const parsed = parsePostgresConfig(
       'postgresql://postgres.kozcrlzkipndwdxffqpn:Pa@ss#123?%!@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
@@ -197,5 +380,109 @@ describe('Life OS Stage 1 Backend API', () => {
     assert.equal(parsed.host, 'aws-1-ap-southeast-1.pooler.supabase.com');
     assert.equal(parsed.port, 5432);
     assert.equal(parsed.database, 'postgres');
+  });
+});
+
+describe('Life OS Stage 2 Store & Scheduler Unit Tests', () => {
+  it('computes Asia/Ho_Chi_Minh 00:00 and +7d retention boundaries accurately', () => {
+    const sample = new Date('2026-11-28T14:13:12.000Z'); // 21:13:12 +07:00
+    assert.equal(computeNextMidnightIso(sample), '2026-11-28T17:00:00.000Z');
+    assert.equal(computeSavedExpiryIso(sample), '2026-12-05T14:13:12.000Z');
+  });
+
+  it('persists news & emails in SQLite store with deduplication and retention cleanup', async () => {
+    const db = await initDatabase({ databaseUrl: '', dbPath: ':memory:' });
+    const store = createSqlStore(db);
+
+    try {
+      const user = await store.createLocalUser({
+        email: 'unit@example.com',
+        passwordHash: 'hash',
+        fullName: 'Unit Tester',
+        cityObj: { name: 'Ho Chi Minh City', latitude: 10.8231, longitude: 106.6297 }
+      });
+
+      const identities = await store.listAllUserIdentities();
+      assert.equal(identities.length, 1);
+      assert.equal(identities[0].email, 'unit@example.com');
+
+      const inserted = await store.createNewsBatch(user, [
+        {
+          title: 'Tin tức 1',
+          source: 'VnExpress',
+          url: 'https://example.com/1',
+          category: 'tech',
+          summary: 'Tóm tắt 1',
+          aiHighlights: ['Điểm 1', 'Điểm 2'],
+          fetchedAt: '2026-11-28T10:00:00.000Z'
+        },
+        {
+          title: 'Tin tức 1', // duplicate title
+          source: 'VnExpress',
+          url: 'https://example.com/other',
+          category: 'tech'
+        },
+        {
+          title: 'Tin tức 2',
+          source: 'Tuổi Trẻ',
+          url: 'https://example.com/2',
+          category: 'vietnam',
+          aiHighlights: ['Điểm A'],
+          fetchedAt: '2026-11-28T10:00:00.000Z'
+        }
+      ]);
+      assert.equal(inserted.length, 2);
+
+      const savedRow = await store.setNewsSaved(user, inserted[0].id, true);
+      const mappedSaved = mapNewsItem(savedRow);
+      assert.equal(mappedSaved.isSaved, true);
+      assert.deepEqual(mappedSaved.aiHighlights, ['Điểm 1', 'Điểm 2']);
+
+      // Cleanup right after midnight removes Tin tức 2 (unsaved), keeps Tin tức 1 (saved 7d)
+      const midnightCutoff = new Date(Date.parse(computeNextMidnightIso('2026-11-28T10:00:00.000Z')) + 1000).toISOString();
+      const midnightRes = await store.cleanupNewsRetention(null, midnightCutoff);
+      assert.equal(midnightRes.deletedUnsaved, 1);
+      assert.equal(midnightRes.deletedExpiredSaved, 0);
+
+      // Email storage & proposal status transition
+      const createdEmails = await store.createEmailMessages(user, [
+        {
+          externalId: 'msg-1',
+          sender: 'billing@evn.vn',
+          subject: 'Hóa đơn tiền điện',
+          body: 'Hạn thanh toán ngày 30/11',
+          category: 'Hóa đơn',
+          priority: 'high',
+          extractedEvent: { title: 'Thanh toán điện', startTime: '2026-11-30T02:00:00.000Z', category: 'reminder' }
+        }
+      ]);
+      assert.equal(createdEmails.length, 1);
+      const mappedEmail = mapEmailMessage(createdEmails[0]);
+      assert.equal(mappedEmail.proposalStatus, 'pending');
+      assert.equal(mappedEmail.extractedEvent.title, 'Thanh toán điện');
+
+      const sched = await store.createSchedule(user, {
+        title: 'Thanh toán điện',
+        description: '',
+        startTime: '2026-11-30T02:00:00.000Z',
+        endTime: null,
+        category: 'reminder',
+        reminderMinutes: 15
+      });
+      const confirmedEmail = await store.updateEmailProposalStatus(user, mappedEmail.id, 'confirmed', sched.id);
+      assert.equal(mapEmailMessage(confirmedEmail).linkedScheduleId, sched.id);
+
+      // Scheduler respects DISABLE_BACKGROUND_JOBS=true
+      const prevDisable = process.env.DISABLE_BACKGROUND_JOBS;
+      process.env.DISABLE_BACKGROUND_JOBS = 'true';
+      const scheduler = createStage2Scheduler({ store });
+      const status = scheduler.start();
+      assert.equal(status.running, false);
+      scheduler.stop();
+      if (prevDisable === undefined) delete process.env.DISABLE_BACKGROUND_JOBS;
+      else process.env.DISABLE_BACKGROUND_JOBS = prevDisable;
+    } finally {
+      await db.close();
+    }
   });
 });

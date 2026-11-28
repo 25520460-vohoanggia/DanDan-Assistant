@@ -60,6 +60,12 @@ async function request(path, options = {}) {
   return data;
 }
 
+function buildQuery(params = {}) {
+  const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '');
+  if (entries.length === 0) return '';
+  return '?' + entries.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&');
+}
+
 export const mobileApi = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
@@ -75,5 +81,35 @@ export const mobileApi = {
   updateTimer: (id, payload) => request(`/api/timers/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteTimer: (id) => request(`/api/timers/${id}`, { method: 'DELETE' }),
   getCalendarStatus: () => request('/api/calendar/status'),
-  syncGoogleCalendar: () => request('/api/calendar/google/sync', { method: 'POST' })
+  syncGoogleCalendar: () => request('/api/calendar/google/sync', { method: 'POST' }),
+
+  // Stage 2: AI News Digest & 00:00 / 7-day retention
+  fetchNews: ({ category, savedOnly } = {}) =>
+    request(`/api/news${buildQuery({ category, savedOnly: savedOnly ? 'true' : undefined })}`),
+  refreshNews: () => request('/api/news/refresh', { method: 'POST' }),
+  toggleSaveNews: (id, isSaved) =>
+    request(`/api/news/${id}/save`, { method: 'PATCH', body: JSON.stringify({ isSaved: Boolean(isSaved) }) }),
+  deleteNews: (id) => request(`/api/news/${id}`, { method: 'DELETE' }),
+  cleanupNews: (payload = {}) =>
+    request('/api/news/cleanup', { method: 'POST', body: JSON.stringify(payload) }),
+
+  // Stage 2: Email Triage & Schedule Extraction
+  fetchEmails: ({ category, proposalStatus } = {}) =>
+    request(`/api/emails${buildQuery({ category, proposalStatus })}`),
+  syncEmails: () => request('/api/emails/sync', { method: 'POST' }),
+  ingestEmail: (payload) => request('/api/emails/ingest', { method: 'POST', body: JSON.stringify(payload) }),
+  confirmEmailEvent: (id, overrides = {}) =>
+    request(`/api/emails/${id}/confirm-event`, { method: 'POST', body: JSON.stringify(overrides) }),
+  dismissEmailEvent: (id) => request(`/api/emails/${id}/dismiss-event`, { method: 'POST' })
 };
+
+export const fetchNews = (params) => mobileApi.fetchNews(params);
+export const refreshNews = () => mobileApi.refreshNews();
+export const toggleSaveNews = (id, isSaved) => mobileApi.toggleSaveNews(id, isSaved);
+export const deleteNews = (id) => mobileApi.deleteNews(id);
+export const cleanupNews = (payload) => mobileApi.cleanupNews(payload);
+export const fetchEmails = (params) => mobileApi.fetchEmails(params);
+export const syncEmails = () => mobileApi.syncEmails();
+export const ingestEmail = (payload) => mobileApi.ingestEmail(payload);
+export const confirmEmailEvent = (id, overrides) => mobileApi.confirmEmailEvent(id, overrides);
+export const dismissEmailEvent = (id) => mobileApi.dismissEmailEvent(id);

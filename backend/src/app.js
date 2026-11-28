@@ -7,6 +7,9 @@ import { createSchedulesRouter } from './routes/schedules.js';
 import { createTimersRouter } from './routes/timers.js';
 import { createWeatherRouter } from './routes/weather.js';
 import { createCalendarRouter } from './routes/calendar.js';
+import { createNewsRouter } from './routes/news.js';
+import { createEmailsRouter } from './routes/emails.js';
+import { createStage2Scheduler } from './services/schedulerService.js';
 import {
   createSqlStore,
   createSupabaseApiStore,
@@ -34,6 +37,7 @@ export async function createApp({
   }
 
   const requireAuth = createAuthMiddleware(store, jwtSecret);
+  const scheduler = createStage2Scheduler({ store });
 
   const app = express();
   app.use(cors());
@@ -42,9 +46,10 @@ export async function createApp({
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      stage: 1,
+      stage: 2,
       service: 'life-os-backend',
       database: store.mode,
+      scheduler: scheduler.getStatus(),
       timestamp: new Date().toISOString()
     });
   });
@@ -54,11 +59,13 @@ export async function createApp({
   app.use('/api/timers', createTimersRouter(store, requireAuth));
   app.use('/api/weather', createWeatherRouter(store, requireAuth));
   app.use('/api/calendar', createCalendarRouter(store, jwtSecret, requireAuth));
+  app.use('/api/news', createNewsRouter(store, requireAuth, scheduler));
+  app.use('/api/emails', createEmailsRouter(store, requireAuth));
 
   app.use((err, _req, res, _next) => {
     console.error('Unhandled error:', err);
     res.status(500).json({ error: err.message || 'Lỗi hệ thống nội bộ.' });
   });
 
-  return { app, db: store };
+  return { app, db: store, scheduler };
 }

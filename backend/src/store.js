@@ -49,6 +49,89 @@ export function mapTimer(row) {
   };
 }
 
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function computeNextMidnightIso(now = new Date()) {
+  const date = now instanceof Date ? now : new Date(now);
+  const baseMs = Number.isNaN(date.getTime()) ? Date.now() : date.getTime();
+  const vnTimeMs = baseMs + VN_OFFSET_MS;
+  const nextMidnightVnMs = (Math.floor(vnTimeMs / DAY_MS) + 1) * DAY_MS;
+  return new Date(nextMidnightVnMs - VN_OFFSET_MS).toISOString();
+}
+
+export function computeSavedExpiryIso(now = new Date()) {
+  const date = now instanceof Date ? now : new Date(now);
+  const baseMs = Number.isNaN(date.getTime()) ? Date.now() : date.getTime();
+  return new Date(baseMs + 7 * DAY_MS).toISOString();
+}
+
+function toIso(value) {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  const parsed = Date.parse(String(value));
+  return Number.isNaN(parsed) ? String(value) : new Date(parsed).toISOString();
+}
+
+function parseJsonArray(value) {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== 'string') return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseJsonObject(value) {
+  if (!value) return null;
+  if (typeof value === 'object') return value;
+  if (typeof value !== 'string') return null;
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function mapNewsItem(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    source: row.source || '',
+    url: row.url || '',
+    category: row.category || 'general',
+    summary: row.summary || '',
+    aiHighlights: parseJsonArray(row.ai_highlights),
+    isSaved: Boolean(row.is_saved),
+    expiresAt: toIso(row.expires_at),
+    fetchedAt: toIso(row.fetched_at),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at
+  };
+}
+
+export function mapEmailMessage(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    externalId: row.external_id || null,
+    sender: row.sender || '',
+    subject: row.subject || '',
+    snippet: row.snippet || '',
+    body: row.body || '',
+    category: row.category || 'Khác',
+    priority: row.priority || 'normal',
+    extractedEvent: parseJsonObject(row.extracted_event_json),
+    proposalStatus: row.proposal_status || 'none',
+    linkedScheduleId: row.linked_schedule_id ?? null,
+    receivedAt: toIso(row.received_at),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at
+  };
+}
+
 /**
  * SQL-backed store (used for Direct PostgreSQL DATABASE_URL or local SQLite).
  */
@@ -233,6 +316,192 @@ export function createSqlStore(db) {
       await db.run(
         `INSERT INTO sync_logs (user_id, provider, status, synced_count, message) VALUES (?, ?, ?, ?, ?)`,
         [userCtx.id, provider, status, syncedCount, message]
+      );
+    },
+
+    async listAllUserIdentities() {
+      const rows = await db.all('SELECT id, email, full_name, city FROM users ORDER BY id ASC');
+      return rows.map((row) => ({
+        id: row.id,
+        email: row.email,
+        fullName: row.full_name,
+        city: row.city
+      }));
+    },
+
+    async listNewsItems(userCtx, { category, savedOnly } = {}) {
+      let sql = 'SELECT * FROM news_items WHERE user_id = ?';
+      const params = [userCtx.id];
+      if (category && category !== 'all') {
+        sql += ' AND category = ?';
+        params.push(category);
+      }
+      if (savedOnly === true || savedOnly === 'true') {
+        sql += ' AND is_saved = 1';
+      }
+      sql += ' ORDER BY is_saved DESC, fetched_at DESC, id DESC';
+      return db.all(sql, params);
+    },
+    async getNewsItemById(userCtx, id) {
+      return db.get('SELECT * FROM news_items WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+    },
+    async createNewsBatch(userCtx, items = []) {
+      if (!Array.isArray(items) || items.length === 0) return [];
+      const existing = await db.all('SELECT url, title FROM news_items WHERE user_id = ?', [userCtx.id]);
+      const seenUrls = new Set(
+        existing.map((r) => String(r.url || '').trim().toLowerCase()).filter(Boolean)
+      );
+      const seenTitles = new Set(
+        existing.map((r) => String(r.title || '').trim().toLowerCase()).filter(Boolean)
+      );
+
+      const inserted = [];
+      for (const item of items) {
+        const title = String(item?.title || '').trim();
+        const url = String(item?.url || '').trim();
+        if (!title) continue;
+        const normUrl = url.toLowerCase();
+        const normTitle = title.toLowerCase();
+        if ((normUrl && seenUrls.has(normUrl)) || seenTitles.has(normTitle)) continue;
+
+        const isSaved = Boolean(item.isSaved);
+        const fetchedAt = toIso(item.fetchedAt) || new Date().toISOString();
+        const expiresAt =
+          toIso(item.expiresAt) || (isSaved ? computeSavedExpiryIso(fetchedAt) : computeNextMidnightIso(fetchedAt));
+        const aiHighlights = Array.isArray(item.aiHighlights) ? item.aiHighlights : [];
+
+        const row = await db.get(
+          `INSERT INTO news_items (
+             user_id, auth_uid, title, source, url, category, summary, ai_highlights, is_saved, expires_at, fetched_at
+           )
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+          [
+            userCtx.id,
+            userCtx.authUid || null,
+            title,
+            String(item.source || '').trim(),
+            url,
+            String(item.category || 'general').trim() || 'general',
+            String(item.summary || '').trim(),
+            JSON.stringify(aiHighlights),
+            isSaved ? 1 : 0,
+            expiresAt,
+            fetchedAt
+          ]
+        );
+        if (row) inserted.push(row);
+        if (normUrl) seenUrls.add(normUrl);
+        seenTitles.add(normTitle);
+      }
+      return inserted;
+    },
+    async setNewsSaved(userCtx, id, isSaved) {
+      const savedFlag = Boolean(isSaved);
+      const expiresAt = savedFlag ? computeSavedExpiryIso(new Date()) : computeNextMidnightIso(new Date());
+      return db.get(
+        `UPDATE news_items
+         SET is_saved = ?, expires_at = ?
+         WHERE id = ? AND user_id = ? RETURNING *`,
+        [savedFlag ? 1 : 0, expiresAt, id, userCtx.id]
+      );
+    },
+    async deleteNewsItem(userCtx, id) {
+      const res = await db.run('DELETE FROM news_items WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      return res.changes > 0;
+    },
+    async cleanupNewsRetention(userOrNull, nowIso = new Date().toISOString()) {
+      const cutoff = toIso(nowIso) || new Date().toISOString();
+      if (userOrNull?.id) {
+        const unsavedRes = await db.run(
+          'DELETE FROM news_items WHERE user_id = ? AND is_saved = 0 AND expires_at <= ?',
+          [userOrNull.id, cutoff]
+        );
+        const savedRes = await db.run(
+          'DELETE FROM news_items WHERE user_id = ? AND is_saved = 1 AND expires_at <= ?',
+          [userOrNull.id, cutoff]
+        );
+        return {
+          deletedUnsaved: unsavedRes.changes,
+          deletedExpiredSaved: savedRes.changes
+        };
+      }
+      const unsavedRes = await db.run('DELETE FROM news_items WHERE is_saved = 0 AND expires_at <= ?', [cutoff]);
+      const savedRes = await db.run('DELETE FROM news_items WHERE is_saved = 1 AND expires_at <= ?', [cutoff]);
+      return {
+        deletedUnsaved: unsavedRes.changes,
+        deletedExpiredSaved: savedRes.changes
+      };
+    },
+
+    async listEmailMessages(userCtx, { category, proposalStatus } = {}) {
+      let sql = 'SELECT * FROM email_messages WHERE user_id = ?';
+      const params = [userCtx.id];
+      if (category && category !== 'all' && category !== 'Tất cả') {
+        sql += ' AND category = ?';
+        params.push(category);
+      }
+      if (proposalStatus && proposalStatus !== 'all') {
+        sql += ' AND proposal_status = ?';
+        params.push(proposalStatus);
+      }
+      sql += ' ORDER BY received_at DESC, id DESC';
+      return db.all(sql, params);
+    },
+    async getEmailMessageById(userCtx, id) {
+      return db.get('SELECT * FROM email_messages WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+    },
+    async createEmailMessages(userCtx, emails = []) {
+      if (!Array.isArray(emails) || emails.length === 0) return [];
+      const existing = await db.all(
+        'SELECT external_id FROM email_messages WHERE user_id = ? AND external_id IS NOT NULL',
+        [userCtx.id]
+      );
+      const seenExt = new Set(existing.map((r) => String(r.external_id)));
+
+      const inserted = [];
+      for (const email of emails) {
+        const externalId = email?.externalId ? String(email.externalId).trim() : null;
+        if (externalId && seenExt.has(externalId)) continue;
+
+        const body = String(email?.body || '');
+        const snippet = String(email?.snippet || body.slice(0, 160)).trim();
+        const extractedEvent = email?.extractedEvent || null;
+        const proposalStatus = email?.proposalStatus || (extractedEvent ? 'pending' : 'none');
+        const receivedAt = toIso(email?.receivedAt) || new Date().toISOString();
+
+        const row = await db.get(
+          `INSERT INTO email_messages (
+             user_id, auth_uid, external_id, sender, subject, snippet, body, category, priority,
+             extracted_event_json, proposal_status, linked_schedule_id, received_at
+           )
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+          [
+            userCtx.id,
+            userCtx.authUid || null,
+            externalId,
+            String(email?.sender || '').trim(),
+            String(email?.subject || '').trim(),
+            snippet,
+            body,
+            String(email?.category || 'Khác'),
+            String(email?.priority || 'normal'),
+            extractedEvent ? JSON.stringify(extractedEvent) : null,
+            proposalStatus,
+            email?.linkedScheduleId ?? null,
+            receivedAt
+          ]
+        );
+        if (row) inserted.push(row);
+        if (externalId) seenExt.add(externalId);
+      }
+      return inserted;
+    },
+    async updateEmailProposalStatus(userCtx, id, status, linkedScheduleId = null) {
+      return db.get(
+        `UPDATE email_messages
+         SET proposal_status = ?, linked_schedule_id = ?
+         WHERE id = ? AND user_id = ? RETURNING *`,
+        [status, linkedScheduleId ?? null, id, userCtx.id]
       );
     }
   };
@@ -607,6 +876,188 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
           synced_count: syncedCount,
           message
         })
+      );
+    },
+
+    async listAllUserIdentities() {
+      return [];
+    },
+
+    async listNewsItems(userCtx, { category, savedOnly } = {}) {
+      let query = userCtx.sb.from('news_items').select('*').eq('user_id', userCtx.id);
+      if (category && category !== 'all') query = query.eq('category', category);
+      if (savedOnly === true || savedOnly === 'true') query = query.eq('is_saved', 1);
+      query = query
+        .order('is_saved', { ascending: false })
+        .order('fetched_at', { ascending: false })
+        .order('id', { ascending: false });
+      return unwrap(await query);
+    },
+    async getNewsItemById(userCtx, id) {
+      return unwrap(
+        await userCtx.sb.from('news_items').select('*').eq('id', id).eq('user_id', userCtx.id).maybeSingle()
+      );
+    },
+    async createNewsBatch(userCtx, items = []) {
+      if (!Array.isArray(items) || items.length === 0) return [];
+      const existing = unwrap(await userCtx.sb.from('news_items').select('url, title').eq('user_id', userCtx.id)) || [];
+      const seenUrls = new Set(
+        existing.map((r) => String(r.url || '').trim().toLowerCase()).filter(Boolean)
+      );
+      const seenTitles = new Set(
+        existing.map((r) => String(r.title || '').trim().toLowerCase()).filter(Boolean)
+      );
+
+      const toInsert = [];
+      for (const item of items) {
+        const title = String(item?.title || '').trim();
+        const url = String(item?.url || '').trim();
+        if (!title) continue;
+        const normUrl = url.toLowerCase();
+        const normTitle = title.toLowerCase();
+        if ((normUrl && seenUrls.has(normUrl)) || seenTitles.has(normTitle)) continue;
+
+        const isSaved = Boolean(item.isSaved);
+        const fetchedAt = toIso(item.fetchedAt) || new Date().toISOString();
+        const expiresAt =
+          toIso(item.expiresAt) || (isSaved ? computeSavedExpiryIso(fetchedAt) : computeNextMidnightIso(fetchedAt));
+
+        toInsert.push({
+          user_id: userCtx.id,
+          auth_uid: userCtx.authUid,
+          title,
+          source: String(item.source || '').trim(),
+          url,
+          category: String(item.category || 'general').trim() || 'general',
+          summary: String(item.summary || '').trim(),
+          ai_highlights: Array.isArray(item.aiHighlights) ? item.aiHighlights : [],
+          is_saved: isSaved ? 1 : 0,
+          expires_at: expiresAt,
+          fetched_at: fetchedAt
+        });
+        if (normUrl) seenUrls.add(normUrl);
+        seenTitles.add(normTitle);
+      }
+      if (toInsert.length === 0) return [];
+      return unwrap(await userCtx.sb.from('news_items').insert(toInsert).select('*')) || [];
+    },
+    async setNewsSaved(userCtx, id, isSaved) {
+      const savedFlag = Boolean(isSaved);
+      const expiresAt = savedFlag ? computeSavedExpiryIso(new Date()) : computeNextMidnightIso(new Date());
+      return unwrap(
+        await userCtx.sb
+          .from('news_items')
+          .update({ is_saved: savedFlag ? 1 : 0, expires_at: expiresAt })
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .select('*')
+          .maybeSingle()
+      );
+    },
+    async deleteNewsItem(userCtx, id) {
+      const deleted = unwrap(
+        await userCtx.sb.from('news_items').delete().eq('id', id).eq('user_id', userCtx.id).select('id')
+      );
+      return (deleted?.length || 0) > 0;
+    },
+    async cleanupNewsRetention(userOrNull, nowIso = new Date().toISOString()) {
+      if (!userOrNull?.sb) {
+        return { deletedUnsaved: 0, deletedExpiredSaved: 0 };
+      }
+      const cutoff = toIso(nowIso) || new Date().toISOString();
+      const deletedUnsaved =
+        unwrap(
+          await userOrNull.sb
+            .from('news_items')
+            .delete()
+            .eq('user_id', userOrNull.id)
+            .eq('is_saved', 0)
+            .lte('expires_at', cutoff)
+            .select('id')
+        ) || [];
+      const deletedSaved =
+        unwrap(
+          await userOrNull.sb
+            .from('news_items')
+            .delete()
+            .eq('user_id', userOrNull.id)
+            .eq('is_saved', 1)
+            .lte('expires_at', cutoff)
+            .select('id')
+        ) || [];
+      return {
+        deletedUnsaved: deletedUnsaved.length,
+        deletedExpiredSaved: deletedSaved.length
+      };
+    },
+
+    async listEmailMessages(userCtx, { category, proposalStatus } = {}) {
+      let query = userCtx.sb.from('email_messages').select('*').eq('user_id', userCtx.id);
+      if (category && category !== 'all' && category !== 'Tất cả') query = query.eq('category', category);
+      if (proposalStatus && proposalStatus !== 'all') query = query.eq('proposal_status', proposalStatus);
+      query = query.order('received_at', { ascending: false }).order('id', { ascending: false });
+      return unwrap(await query);
+    },
+    async getEmailMessageById(userCtx, id) {
+      return unwrap(
+        await userCtx.sb.from('email_messages').select('*').eq('id', id).eq('user_id', userCtx.id).maybeSingle()
+      );
+    },
+    async createEmailMessages(userCtx, emails = []) {
+      if (!Array.isArray(emails) || emails.length === 0) return [];
+      const existing =
+        unwrap(
+          await userCtx.sb
+            .from('email_messages')
+            .select('external_id')
+            .eq('user_id', userCtx.id)
+            .not('external_id', 'is', null)
+        ) || [];
+      const seenExt = new Set(existing.map((r) => String(r.external_id)));
+
+      const toInsert = [];
+      for (const email of emails) {
+        const externalId = email?.externalId ? String(email.externalId).trim() : null;
+        if (externalId && seenExt.has(externalId)) continue;
+
+        const body = String(email?.body || '');
+        const snippet = String(email?.snippet || body.slice(0, 160)).trim();
+        const extractedEvent = email?.extractedEvent || null;
+        const proposalStatus = email?.proposalStatus || (extractedEvent ? 'pending' : 'none');
+        const receivedAt = toIso(email?.receivedAt) || new Date().toISOString();
+
+        toInsert.push({
+          user_id: userCtx.id,
+          auth_uid: userCtx.authUid,
+          external_id: externalId,
+          sender: String(email?.sender || '').trim(),
+          subject: String(email?.subject || '').trim(),
+          snippet,
+          body,
+          category: String(email?.category || 'Khác'),
+          priority: String(email?.priority || 'normal'),
+          extracted_event_json: extractedEvent,
+          proposal_status: proposalStatus,
+          linked_schedule_id: email?.linkedScheduleId ?? null,
+          received_at: receivedAt
+        });
+        if (externalId) seenExt.add(externalId);
+      }
+      if (toInsert.length === 0) return [];
+      return unwrap(await userCtx.sb.from('email_messages').insert(toInsert).select('*')) || [];
+    },
+    async updateEmailProposalStatus(userCtx, id, status, linkedScheduleId = null) {
+      return unwrap(
+        await userCtx.sb
+          .from('email_messages')
+          .update({
+            proposal_status: status,
+            linked_schedule_id: linkedScheduleId ?? null
+          })
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .select('*')
+          .maybeSingle()
       );
     }
   };

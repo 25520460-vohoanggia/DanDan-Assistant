@@ -142,10 +142,75 @@ npm run build:web
 
 ---
 
-## Nhật ký cập nhật dự án (Changelog)
+## Nhật ký cập nhật dự án (Changelog) & Lộ trình (Roadmap)
 
-- **Giai đoạn 1 (Hiện tại):**
+- **Giai đoạn 1:**
   - Khởi tạo Backend API (`auth`, `schedules`, `timers`, `weather`, `calendar`, `widget-summary`).
   - Hỗ trợ song song **Supabase PostgreSQL** (`pg` + RLS + indexes) và **SQLite Local**.
   - Hoàn thiện **Web Dashboard** theo dõi trên máy tính (`web/`).
   - Hoàn thiện khung **Android App (Expo)** + **Native Kotlin Home Screen Widget** (`mobile/android-widget/`).
+
+- **Giai đoạn 2 (Hiện tại — AI News Digest & Email Triage):**
+  - **Tổng hợp & tóm tắt tin tức AI mỗi 4 giờ (`/api/news`):**
+    - `GET /api/news` (`?category=&savedOnly=`) — lấy danh sách bản tin kèm `aiHighlights` và thống kê chu kỳ (`nextDigestAt`, `nextCleanupAt`).
+    - `POST /api/news/refresh` — chạy tổng hợp RSS + tóm tắt AI ngay lập tức (có bộ tin dự phòng nếu offline).
+    - `PATCH /api/news/:id/save` (`{ isSaved }`) — bật/tắt **Lưu 7 ngày**; tin chưa lưu tự xóa lúc `00:00` (`Asia/Ho_Chi_Minh`), tin đã lưu giữ 7 ngày.
+    - `DELETE /api/news/:id` — xóa thủ công một bản tin.
+    - `POST /api/news/cleanup` (`{ simulatePastIso? }`) — dọn các tin chưa lưu hết hạn 00:00 và tin đã lưu quá 7 ngày.
+  - **Phân loại Email thông minh & Trích xuất Lịch hẹn (`/api/emails`):**
+    - `GET /api/emails` (`?category=&proposalStatus=`) — lấy hộp thư đã phân loại (`Quan trọng`, `Công việc`, `Hóa đơn`, `Khuyến mãi`, `Khác`), số lượng chờ duyệt (`pendingEventCount`) và thống kê theo danh mục.
+    - `POST /api/emails/sync` — quét nhanh hộp thư (dùng bộ email mẫu tiếng Việt sẵn sàng chạy ngay hoặc nguồn cấu hình).
+    - `POST /api/emails/ingest` — gửi email bất kỳ (`{ sender, subject, body, receivedAt }` hoặc `{ emails: [...] }`) để AI phân loại và trích xuất thời gian lịch hẹn.
+    - `POST /api/emails/:id/confirm-event` — xác nhận tạo lịch hẹn mới từ email (`schedules`) và đánh dấu `confirmed`.
+    - `POST /api/emails/:id/dismiss-event` — bỏ qua đề xuất lịch hẹn (`dismissed`).
+  - **Cập nhật Web Dashboard & Mobile App:**
+    - Web (`web/`): thêm tab **Tin tức AI** (`NewsDigestSection`) và **Hộp thư AI** (`EmailTriageSection`), tự đồng bộ lại Lịch hẹn sau khi xác nhận từ email.
+    - Mobile (`mobile/`): thêm tab **Tin tức** (`NewsScreen`) và **Email** (`EmailScreen` có badge đếm đề xuất chờ xác nhận + thông báo cục bộ `expo-notifications`).
+
+---
+
+## Cấu hình & Kiểm thử Giai đoạn 2 ở Local (Windows)
+
+### 1. Biến môi trường mới trong `backend/.env` (tùy chọn)
+Các biến dưới đây đều **tùy chọn** — hệ thống vẫn hoạt động đầy đủ với bộ tóm tắt/phân loại cục bộ và hộp thư mẫu nếu bạn để trống:
+```env
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+NEWS_DIGEST_INTERVAL_HOURS=4
+DISABLE_BACKGROUND_JOBS=false
+
+# Tùy chọn nếu muốn kết nối hộp thư IMAP thật
+IMAP_HOST=
+IMAP_PORT=993
+IMAP_USER=
+IMAP_PASS=
+```
+
+### 2. Chạy kiểm thử tự động & build kiểm tra trên Windows
+```powershell
+# Chạy toàn bộ test Backend (bao gồm Stage 1 & Stage 2)
+npm run test:backend
+
+# Build kiểm tra Web Dashboard
+npm run build:web
+
+# Khởi động cả Backend (:4000) + Web (:5173)
+npm run dev
+```
+
+### 3. Cách test nhanh các tính năng Giai đoạn 2
+1. **Tin tức 4h & tự xóa lúc 00:00 / Lưu 7 ngày:**
+   - Mở Web (`http://localhost:5173`) → tab **Tin tức AI** (hoặc tab **Tin tức** trên Mobile App).
+   - Bấm **Cập nhật ngay** để gọi `POST /api/news/refresh` và xem tóm tắt + `aiHighlights`.
+   - Bấm **Lưu 7 ngày** trên một tin quan trọng, sau đó kiểm tra bộ lọc **Đã lưu (7 ngày)** và thử nút **Dọn tin hết hạn**.
+2. **Phân loại Email & Xác nhận thêm Lịch hẹn:**
+   - Mở tab **Hộp thư AI** (Web) hoặc **Email** (Mobile).
+   - Bấm **Quét Email** (`POST /api/emails/sync`) hoặc mở form **Thử Email** để dán nội dung tiếng Việt có ngày giờ (ví dụ: *"Họp dự án lúc 14:00 ngày mai"*).
+   - Tại thẻ **Đề xuất lịch hẹn**, bấm **Xác nhận thêm lịch** → lịch hẹn mới sẽ xuất hiện ngay trong tab **Lịch hẹn** và đồng bộ xuống Android Widget.
+3. **Chạy thử Mobile App trên Windows (Expo):**
+   ```powershell
+   cd mobile
+   npm install
+   npx expo start
+   ```
+   *(Lưu ý: Trên Android Emulator dùng `http://10.0.2.2:4000`; một số thông báo đẩy từ xa bị hạn chế trên Expo Go mới nhưng thông báo lịch cục bộ `expo-notifications` vẫn được xử lý an toàn).*

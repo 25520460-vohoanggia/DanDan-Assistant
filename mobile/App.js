@@ -7,6 +7,8 @@ import AuthScreen from './src/screens/AuthScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
 import TimersScreen from './src/screens/TimersScreen';
+import NewsScreen from './src/screens/NewsScreen';
+import EmailScreen from './src/screens/EmailScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 
 Notifications.setNotificationHandler({
@@ -23,21 +25,24 @@ export default function App() {
   const [weather, setWeather] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
+  const [pendingEmailCount, setPendingEmailCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadAll = useCallback(async () => {
     setRefreshing(true);
     try {
-      const [meRes, weatherRes, schedRes, timerRes] = await Promise.all([
+      const [meRes, weatherRes, schedRes, timerRes, emailRes] = await Promise.all([
         mobileApi.getMe(),
         mobileApi.getWeather(),
         mobileApi.getSchedules(),
-        mobileApi.getTimers()
+        mobileApi.getTimers(),
+        mobileApi.fetchEmails({ proposalStatus: 'pending' }).catch(() => ({ pendingEventCount: 0 }))
       ]);
       setUser(meRes.user);
       setWeather(weatherRes.weather);
       setSchedules(schedRes.schedules);
       setTimers(timerRes.timers);
+      setPendingEmailCount(emailRes?.pendingEventCount ?? 0);
     } finally {
       setRefreshing(false);
     }
@@ -55,6 +60,7 @@ export default function App() {
   async function handleLogout() {
     await setToken(null);
     setUser(null);
+    setPendingEmailCount(0);
   }
 
   return (
@@ -77,6 +83,13 @@ export default function App() {
             )}
             {tab === 'schedules' && <ScheduleScreen schedules={schedules} onReload={loadAll} />}
             {tab === 'timers' && <TimersScreen timers={timers} onReload={loadAll} />}
+            {tab === 'news' && <NewsScreen />}
+            {tab === 'emails' && (
+              <EmailScreen
+                onScheduleCreated={loadAll}
+                onPendingCountChange={setPendingEmailCount}
+              />
+            )}
             {tab === 'settings' && <SettingsScreen user={user} onLogout={handleLogout} onReload={loadAll} />}
           </View>
 
@@ -84,11 +97,25 @@ export default function App() {
             {[
               { id: 'home', label: 'Tổng quan' },
               { id: 'schedules', label: 'Lịch hẹn' },
-              { id: 'timers', label: 'Hẹn giờ' },
+              { id: 'timers', label: 'Đếm ngược' },
+              { id: 'news', label: 'Tin tức' },
+              { id: 'emails', label: 'Email', badge: pendingEmailCount },
               { id: 'settings', label: 'Cài đặt' }
             ].map((item) => (
               <TouchableOpacity key={item.id} style={styles.tabItem} onPress={() => setTab(item.id)}>
-                <Text style={[styles.tabText, tab === item.id && styles.tabTextActive]}>{item.label}</Text>
+                <View style={styles.tabLabelWrap}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.tabText, tab === item.id && styles.tabTextActive]}
+                  >
+                    {item.label}
+                  </Text>
+                  {item.badge > 0 ? (
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{item.badge > 9 ? '9+' : item.badge}</Text>
+                    </View>
+                  ) : null}
+                </View>
               </TouchableOpacity>
             ))}
           </View>
@@ -105,9 +132,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#131a2e',
     borderTopWidth: 1,
     borderTopColor: '#1e293b',
-    paddingVertical: 12
+    paddingVertical: 10,
+    paddingHorizontal: 4
   },
-  tabItem: { flex: 1, alignItems: 'center' },
-  tabText: { color: '#94a3b8', fontSize: 13, fontWeight: '600' },
-  tabTextActive: { color: '#818cf8', fontWeight: '800' }
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  tabLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  tabText: { color: '#94a3b8', fontSize: 11, fontWeight: '600' },
+  tabTextActive: { color: '#818cf8', fontWeight: '800' },
+  badge: {
+    backgroundColor: '#ef4444',
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  badgeText: { color: '#ffffff', fontSize: 10, fontWeight: '800' }
 });

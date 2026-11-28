@@ -87,6 +87,56 @@ const SQLITE_SCHEMA = `
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS news_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    title TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'general',
+    summary TEXT NOT NULL DEFAULT '',
+    ai_highlights TEXT NOT NULL DEFAULT '[]',
+    is_saved INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_news_items_user_expires
+    ON news_items(user_id, is_saved, expires_at);
+
+  CREATE INDEX IF NOT EXISTS idx_news_items_user_fetched
+    ON news_items(user_id, fetched_at DESC);
+
+  CREATE TABLE IF NOT EXISTS email_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    external_id TEXT,
+    sender TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    snippet TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'Khác',
+    priority TEXT NOT NULL DEFAULT 'normal',
+    extracted_event_json TEXT,
+    proposal_status TEXT NOT NULL DEFAULT 'none',
+    linked_schedule_id INTEGER,
+    received_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (linked_schedule_id) REFERENCES schedules(id) ON DELETE SET NULL
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_email_messages_user_external
+    ON email_messages(user_id, external_id)
+    WHERE external_id IS NOT NULL;
+
+  CREATE INDEX IF NOT EXISTS idx_email_messages_user_status
+    ON email_messages(user_id, proposal_status, received_at DESC);
 `;
 
 const POSTGRES_SCHEMA = `
@@ -156,10 +206,59 @@ const POSTGRES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_sync_logs_user_created
     ON public.sync_logs(user_id, created_at DESC);
 
+  CREATE TABLE IF NOT EXISTS public.news_items (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    title TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'general',
+    summary TEXT NOT NULL DEFAULT '',
+    ai_highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+    is_saved INTEGER NOT NULL DEFAULT 0,
+    expires_at TIMESTAMPTZ NOT NULL,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_news_items_user_expires
+    ON public.news_items(user_id, is_saved, expires_at);
+
+  CREATE INDEX IF NOT EXISTS idx_news_items_user_fetched
+    ON public.news_items(user_id, fetched_at DESC);
+
+  CREATE TABLE IF NOT EXISTS public.email_messages (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    external_id TEXT,
+    sender TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    snippet TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'Khác',
+    priority TEXT NOT NULL DEFAULT 'normal',
+    extracted_event_json JSONB,
+    proposal_status TEXT NOT NULL DEFAULT 'none',
+    linked_schedule_id BIGINT REFERENCES public.schedules(id) ON DELETE SET NULL,
+    received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_email_messages_user_external
+    ON public.email_messages(user_id, external_id)
+    WHERE external_id IS NOT NULL;
+
+  CREATE INDEX IF NOT EXISTS idx_email_messages_user_status
+    ON public.email_messages(user_id, proposal_status, received_at DESC);
+
   ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.timers ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.sync_logs ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.news_items ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.email_messages ENABLE ROW LEVEL SECURITY;
 `;
 
 /**

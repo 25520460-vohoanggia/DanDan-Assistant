@@ -7,7 +7,9 @@ import {
   User,
   LogOut,
   Smartphone,
-  Sparkles
+  Sparkles,
+  Newspaper,
+  Mail
 } from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import AuthView from './components/AuthView';
@@ -15,6 +17,8 @@ import WeatherCard from './components/WeatherCard';
 import ScheduleSection from './components/ScheduleSection';
 import TimersSection from './components/TimersSection';
 import CalendarSyncSection from './components/CalendarSyncSection';
+import NewsDigestSection from './components/NewsDigestSection';
+import EmailTriageSection from './components/EmailTriageSection';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -24,11 +28,15 @@ export default function App() {
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
   const [widgetPreview, setWidgetPreview] = useState(null);
+  const [pendingEmailCount, setPendingEmailCount] = useState(0);
+  const [newsCount, setNewsCount] = useState(0);
+  const [stage2Tick, setStage2Tick] = useState(0);
   const [booting, setBooting] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoadError('');
+    const token = getToken();
     const [meRes, weatherRes, schedRes, timerRes, widgetRes] = await Promise.all([
       api.getMe(),
       api.getWeather(),
@@ -42,6 +50,18 @@ export default function App() {
     setSchedules(schedRes.schedules);
     setTimers(timerRes.timers);
     setWidgetPreview(widgetRes);
+
+    const [newsRes, emailsRes] = await Promise.allSettled([
+      api.fetchNews(token, {}),
+      api.fetchEmails(token, {})
+    ]);
+    if (newsRes.status === 'fulfilled') {
+      setNewsCount(newsRes.value.stats?.total ?? newsRes.value.items?.length ?? 0);
+    }
+    if (emailsRes.status === 'fulfilled') {
+      setPendingEmailCount(emailsRes.value.pendingEventCount ?? 0);
+    }
+    setStage2Tick((n) => n + 1);
   }, []);
 
   useEffect(() => {
@@ -99,7 +119,7 @@ export default function App() {
           </div>
           <div>
             <div style={{ fontWeight: 700 }}>Life OS</div>
-            <div className="muted" style={{ fontSize: 12 }}>Giai đoạn 1 — Desktop Monitor</div>
+            <div className="muted" style={{ fontSize: 12 }}>Giai đoạn 2 — AI Assistant</div>
           </div>
         </div>
 
@@ -112,6 +132,13 @@ export default function App() {
           </button>
           <button className={`nav-btn ${tab === 'timers' ? 'active' : ''}`} onClick={() => setTab('timers')}>
             <Timer size={17} /> Hẹn giờ ({timers.filter((t) => t.status === 'running').length})
+          </button>
+          <button className={`nav-btn ${tab === 'news' ? 'active' : ''}`} onClick={() => setTab('news')}>
+            <Newspaper size={17} /> Tin tức AI ({newsCount})
+          </button>
+          <button className={`nav-btn ${tab === 'emails' ? 'active' : ''}`} onClick={() => setTab('emails')}>
+            <Mail size={17} /> Email & Lịch
+            {pendingEmailCount > 0 && <span className="nav-badge">{pendingEmailCount}</span>}
           </button>
           <button className={`nav-btn ${tab === 'calendar' ? 'active' : ''}`} onClick={() => setTab('calendar')}>
             <RefreshCw size={17} /> Google Calendar
@@ -137,6 +164,8 @@ export default function App() {
               {tab === 'dashboard' && `Xin chào, ${user.fullName}`}
               {tab === 'schedules' && 'Quản lý Lịch hẹn & Nhắc nhở'}
               {tab === 'timers' && 'Bộ đếm giờ & Hẹn giờ'}
+              {tab === 'news' && 'Bản tin AI tổng hợp (4 giờ / lần)'}
+              {tab === 'emails' && 'Phân loại Email & Đề xuất Lịch hẹn'}
               {tab === 'calendar' && 'Đồng bộ Google Calendar'}
               {tab === 'account' && 'Tài khoản Cloud & Xem trước Widget APK'}
             </h1>
@@ -157,11 +186,39 @@ export default function App() {
               <TimersSection timers={timers.slice(0, 4)} onReload={loadAll} />
             </div>
             <ScheduleSection schedules={schedules} onReload={loadAll} compact />
+            <div className="grid-2">
+              <NewsDigestSection
+                compact
+                refreshTrigger={stage2Tick}
+                onStatsChange={(s) => setNewsCount(s?.total ?? 0)}
+                onOpenFull={() => setTab('news')}
+              />
+              <EmailTriageSection
+                compact
+                refreshTrigger={stage2Tick}
+                onPendingCountChange={setPendingEmailCount}
+                onScheduleCreated={loadAll}
+                onOpenFull={() => setTab('emails')}
+              />
+            </div>
           </div>
         )}
 
         {tab === 'schedules' && <ScheduleSection schedules={schedules} onReload={loadAll} />}
         {tab === 'timers' && <TimersSection timers={timers} onReload={loadAll} />}
+        {tab === 'news' && (
+          <NewsDigestSection
+            refreshTrigger={stage2Tick}
+            onStatsChange={(s) => setNewsCount(s?.total ?? 0)}
+          />
+        )}
+        {tab === 'emails' && (
+          <EmailTriageSection
+            refreshTrigger={stage2Tick}
+            onPendingCountChange={setPendingEmailCount}
+            onScheduleCreated={loadAll}
+          />
+        )}
         {tab === 'calendar' && <CalendarSyncSection onSchedulesUpdated={loadAll} />}
 
         {tab === 'account' && (
