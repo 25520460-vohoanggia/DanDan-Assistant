@@ -163,6 +163,64 @@ const POSTGRES_SCHEMA = `
 `;
 
 /**
+ * Parses a PostgreSQL URI cleanly even when the password contains unescaped
+ * special characters like `@`, `#`, `?`, `%`, or `:`.
+ */
+export function parsePostgresConfig(rawUrl) {
+  let cleaned = String(rawUrl || '').trim();
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("'") && cleaned.endsWith("'"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  const schemeMatch = cleaned.match(/^postgres(?:ql)?:\/\/(.*)$/i);
+  if (!schemeMatch) {
+    throw new Error('DATABASE_URL phải bắt đầu bằng postgresql:// hoặc postgres://');
+  }
+
+  const rest = schemeMatch[1];
+  const atIndex = rest.lastIndexOf('@');
+  if (atIndex === -1) {
+    throw new Error('DATABASE_URL thiếu dấu @ ngăn cách mật khẩu và máy chủ.');
+  }
+
+  const userInfo = rest.slice(0, atIndex);
+  const hostAndDb = rest.slice(atIndex + 1);
+  const colonIndex = userInfo.indexOf(':');
+  if (colonIndex === -1) {
+    throw new Error('DATABASE_URL thiếu mật khẩu sau tên user.');
+  }
+
+  const user = decodeURIComponent(userInfo.slice(0, colonIndex));
+  const rawPassword = userInfo.slice(colonIndex + 1);
+  let password = rawPassword;
+  try {
+    password = decodeURIComponent(rawPassword);
+  } catch {
+    password = rawPassword;
+  }
+
+  if (/^\[.*\]$/.test(password) || password === 'YOUR-PASSWORD') {
+    throw new Error('Bạn chưa thay thế [YOUR-PASSWORD] bằng mật khẩu thật (và nhớ bỏ dấu ngoặc vuông [ ]).');
+  }
+
+  const [authority, dbPart = 'postgres'] = hostAndDb.split('/');
+  const [databaseRaw, queryRaw] = dbPart.split('?');
+  const database = databaseRaw || 'postgres';
+
+  const lastColon = authority.lastIndexOf(':');
+  const host = lastColon !== -1 ? authority.slice(0, lastColon) : authority;
+  const port = lastColon !== -1 ? Number(authority.slice(lastColon + 1)) || 5432 : 5432;
+
+  const isLocalhost = host === 'localhost' || host === '127.0.0.1';
+  const ssl = queryRaw?.includes('sslmode=disable') || isLocalhost ? false : { rejectUnauthorized: false };
+
+  return { user, password, host, port, database, ssl };
+}
+
+/**
  * Initializes either Supabase PostgreSQL (when databaseUrl is provided)
  * or local SQLite (fallback for offline/testing).
  */
@@ -170,11 +228,8 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   const connStr = String(databaseUrl || '').trim();
 
   if (connStr) {
-    const isLocalhost = connStr.includes('localhost') || connStr.includes('127.0.0.1');
-    const pool = new Pool({
-      connectionString: connStr,
-      ssl: isLocalhost ? false : { rejectUnauthorized: false }
-    });
+    const pgConfig = parsePostgresConfig(connStr);
+    const pool = new Pool(pgConfig);
 
     try {
       await pool.query(POSTGRES_SCHEMA);

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../src/app.js';
+import { parsePostgresConfig } from '../src/db.js';
 
 describe('Life OS Stage 1 Backend API', () => {
   let server;
@@ -178,5 +179,16 @@ describe('Life OS Stage 1 Backend API', () => {
     assert.equal(importRes.status, 200);
     const imported = await importRes.json();
     assert.equal(imported.importedCount, 1);
+  });
+
+  it('parses Supabase PostgreSQL URIs even with special characters in password', () => {
+    const parsed = parsePostgresConfig(
+      'postgresql://postgres.kozcrlzkipndwdxffqpn:Pa@ss#123?%!@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres'
+    );
+    assert.equal(parsed.user, 'postgres.kozcrlzkipndwdxffqpn');
+    assert.equal(parsed.password, 'Pa@ss#123?%!');
+    assert.equal(parsed.host, 'aws-1-ap-southeast-1.pooler.supabase.com');
+    assert.equal(parsed.port, 5432);
+    assert.equal(parsed.database, 'postgres');
   });
 });
