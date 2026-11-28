@@ -1,82 +1,220 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
+
+const { Pool } = pg;
 
 /**
- * Creates and initializes a SQLite database connection with Stage 1 schema.
- * Uses Node's built-in node:sqlite so no native C++ compilation is required.
+ * Converts `?` placeholders outside single-quoted SQL literals into PostgreSQL `$1, $2, ...`.
  */
-export function initDatabase(dbPath) {
+function toPgPlaceholders(sql) {
+  let index = 0;
+  let inSingleQuote = false;
+  let out = '';
+
+  for (let i = 0; i < sql.length; i += 1) {
+    const ch = sql[i];
+    if (ch === "'" && sql[i - 1] !== '\\') {
+      inSingleQuote = !inSingleQuote;
+      out += ch;
+    } else if (ch === '?' && !inSingleQuote) {
+      index += 1;
+      out += `$${index}`;
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+const SQLITE_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    city TEXT NOT NULL DEFAULT 'Ho Chi Minh City',
+    latitude REAL NOT NULL DEFAULT 10.8231,
+    longitude REAL NOT NULL DEFAULT 106.6297,
+    google_calendar_connected INTEGER NOT NULL DEFAULT 0,
+    google_refresh_token TEXT,
+    google_access_token TEXT,
+    google_token_expiry INTEGER,
+    google_calendar_id TEXT DEFAULT 'primary',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    start_time TEXT NOT NULL,
+    end_time TEXT,
+    category TEXT NOT NULL DEFAULT 'personal',
+    is_completed INTEGER NOT NULL DEFAULT 0,
+    reminder_minutes INTEGER NOT NULL DEFAULT 15,
+    source TEXT NOT NULL DEFAULT 'local',
+    external_id TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external
+    ON schedules(user_id, source, external_id)
+    WHERE external_id IS NOT NULL;
+
+  CREATE TABLE IF NOT EXISTS timers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    duration_seconds INTEGER NOT NULL,
+    target_time TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'running',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS sync_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    status TEXT NOT NULL,
+    synced_count INTEGER NOT NULL DEFAULT 0,
+    message TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+`;
+
+const POSTGRES_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    city TEXT NOT NULL DEFAULT 'Ho Chi Minh City',
+    latitude DOUBLE PRECISION NOT NULL DEFAULT 10.8231,
+    longitude DOUBLE PRECISION NOT NULL DEFAULT 106.6297,
+    google_calendar_connected INTEGER NOT NULL DEFAULT 0,
+    google_refresh_token TEXT,
+    google_access_token TEXT,
+    google_token_expiry BIGINT,
+    google_calendar_id TEXT DEFAULT 'primary',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS schedules (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    start_time TEXT NOT NULL,
+    end_time TEXT,
+    category TEXT NOT NULL DEFAULT 'personal',
+    is_completed INTEGER NOT NULL DEFAULT 0,
+    reminder_minutes INTEGER NOT NULL DEFAULT 15,
+    source TEXT NOT NULL DEFAULT 'local',
+    external_id TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external
+    ON schedules(user_id, source, external_id)
+    WHERE external_id IS NOT NULL;
+
+  CREATE TABLE IF NOT EXISTS timers (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    duration_seconds INTEGER NOT NULL,
+    target_time TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'running',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS sync_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    status TEXT NOT NULL,
+    synced_count INTEGER NOT NULL DEFAULT 0,
+    message TEXT DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+`;
+
+/**
+ * Initializes either Supabase PostgreSQL (when databaseUrl is provided)
+ * or local SQLite (fallback for offline/testing).
+ */
+export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' } = {}) {
+  const connStr = String(databaseUrl || '').trim();
+
+  if (connStr) {
+    const isLocalhost = connStr.includes('localhost') || connStr.includes('127.0.0.1');
+    const pool = new Pool({
+      connectionString: connStr,
+      ssl: isLocalhost ? false : { rejectUnauthorized: false }
+    });
+
+    await pool.query(POSTGRES_SCHEMA);
+
+    return {
+      dialect: 'postgres',
+      async get(sql, params = []) {
+        const res = await pool.query(toPgPlaceholders(sql), params);
+        return res.rows[0] || null;
+      },
+      async all(sql, params = []) {
+        const res = await pool.query(toPgPlaceholders(sql), params);
+        return res.rows;
+      },
+      async run(sql, params = []) {
+        const res = await pool.query(toPgPlaceholders(sql), params);
+        return {
+          changes: res.rowCount ?? 0,
+          lastInsertRowid: res.rows?.[0]?.id ?? null
+        };
+      },
+      async close() {
+        await pool.end();
+      }
+    };
+  }
+
   if (dbPath !== ':memory:') {
     const dir = path.dirname(dbPath);
     fs.mkdirSync(dir, { recursive: true });
   }
 
-  const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA journal_mode = WAL;');
+  const sqlite = new DatabaseSync(dbPath);
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+  sqlite.exec('PRAGMA journal_mode = WAL;');
+  sqlite.exec(SQLITE_SCHEMA);
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      full_name TEXT NOT NULL,
-      city TEXT NOT NULL DEFAULT 'Ho Chi Minh City',
-      latitude REAL NOT NULL DEFAULT 10.8231,
-      longitude REAL NOT NULL DEFAULT 106.6297,
-      google_calendar_connected INTEGER NOT NULL DEFAULT 0,
-      google_refresh_token TEXT,
-      google_access_token TEXT,
-      google_token_expiry INTEGER,
-      google_calendar_id TEXT DEFAULT 'primary',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS schedules (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT DEFAULT '',
-      start_time TEXT NOT NULL,
-      end_time TEXT,
-      category TEXT NOT NULL DEFAULT 'personal',
-      is_completed INTEGER NOT NULL DEFAULT 0,
-      reminder_minutes INTEGER NOT NULL DEFAULT 15,
-      source TEXT NOT NULL DEFAULT 'local',
-      external_id TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external
-      ON schedules(user_id, source, external_id)
-      WHERE external_id IS NOT NULL;
-
-    CREATE TABLE IF NOT EXISTS timers (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      label TEXT NOT NULL,
-      duration_seconds INTEGER NOT NULL,
-      target_time TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'running',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS sync_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      provider TEXT NOT NULL,
-      status TEXT NOT NULL,
-      synced_count INTEGER NOT NULL DEFAULT 0,
-      message TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-  `);
-
-  return db;
+  return {
+    dialect: 'sqlite',
+    async get(sql, params = []) {
+      return sqlite.prepare(sql).get(...params) || null;
+    },
+    async all(sql, params = []) {
+      return sqlite.prepare(sql).all(...params);
+    },
+    async run(sql, params = []) {
+      const info = sqlite.prepare(sql).run(...params);
+      return {
+        changes: Number(info.changes ?? 0),
+        lastInsertRowid: Number(info.lastInsertRowid ?? 0)
+      };
+    },
+    async close() {
+      sqlite.close();
+    }
+  };
 }

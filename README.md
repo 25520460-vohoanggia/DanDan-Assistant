@@ -1,10 +1,10 @@
 # Life OS Assistant — Giai đoạn 1 (Android APK + Desktop Web Monitor)
 
-Hệ thống trợ lý ảo cá nhân đồng bộ giữa **ứng dụng Android (APK)** và **trang Web theo dõi trên máy tính**, dùng chung **Backend API + Database**.
+Hệ thống trợ lý ảo cá nhân đồng bộ giữa **ứng dụng Android (APK)** và **trang Web theo dõi trên máy tính**, dùng chung **Backend API + Supabase PostgreSQL**.
 
 ## Kiến trúc dự án
 
-- `backend/` — Node.js + Express + `node:sqlite` (SQLite bền vững, dễ nâng cấp lên PostgreSQL/Supabase)
+- `backend/` — Node.js + Express + **Supabase PostgreSQL (`pg`)** (tự fallback về `node:sqlite` nếu chưa cấu hình `DATABASE_URL`)
   - Tài khoản cá nhân & xác thực JWT (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`)
   - Lịch hẹn, nhắc nhở & endpoint cho Widget Android (`/api/schedules`, `/api/schedules/widget-summary`)
   - Bộ đếm giờ & hẹn giờ (`/api/timers`)
@@ -15,16 +15,27 @@ Hệ thống trợ lý ảo cá nhân đồng bộ giữa **ứng dụng Android
 
 ---
 
-## 1. Chạy Backend & Web trên máy tính
+## 1. Kết nối Database với Supabase (Lưu trữ Cloud)
 
-### Bước 1: Cấu hình Backend
+1. Tạo project mới trên [Supabase](https://supabase.com).
+2. Vào **Connect** (hoặc **Project Settings → Database → Connection string → URI**) và chọn chế độ **Session pooler** (hoặc Direct URI nếu mạng hỗ trợ IPv6).
+3. Dán chuỗi URI vào `DATABASE_URL` trong `backend/.env`:
+   ```env
+   DATABASE_URL=postgresql://postgres.<PROJECT_REF>:<PASSWORD>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
+   ```
+4. *(Tùy chọn)* Bạn có thể chạy file `backend/supabase_schema.sql` trong **Supabase SQL Editor**, hoặc chỉ cần chạy `npm start` — Backend sẽ tự động khởi tạo toàn bộ bảng (`users`, `schedules`, `timers`, `sync_logs`) lên Supabase.
+
+---
+
+## 2. Chạy Backend & Web trên máy tính
+
+### Bước 1: Chạy Backend
 ```bash
 cd backend
-cp .env.example .env
 npm install
 npm start
 ```
-Backend chạy mặc định tại `http://localhost:4000`.
+Backend chạy mặc định tại `http://localhost:4000` (kiểm tra `/api/health` sẽ thấy `"database": "postgres"` khi đã nối Supabase).
 
 Chạy kiểm thử tự động Backend:
 ```bash
@@ -41,7 +52,7 @@ Mở trình duyệt tại `http://localhost:5173`.
 
 ---
 
-## 2. Build file APK cho điện thoại Android
+## 3. Build file APK cho điện thoại Android
 
 Vì app có **Widget màn hình ngoài (Android Home Screen Widget)** viết bằng Kotlin (`mobile/android-widget/`), bạn có 2 cách xuất file `.apk`:
 
@@ -64,16 +75,6 @@ cd android
 ```
 File APK xuất ra tại `mobile/android/app/build/outputs/apk/release/app-release.apk`.
 
-### Kết nối APK trên điện thoại thật với Backend chạy trên máy tính
-1. Đảm bảo điện thoại và máy tính dùng **cùng mạng Wi-Fi**.
-2. Xem IP LAN của máy tính (vd: `192.168.1.15`).
-3. Trên màn hình Đăng nhập hoặc tab **Cài đặt** của App APK, đổi địa chỉ Backend Server thành `http://192.168.1.15:4000`.
-
----
-
-## 3. Cấu hình đồng bộ Google Calendar 2 chiều (Tùy chọn)
-1. Vào Google Cloud Console → Tạo OAuth 2.0 Client ID (Web application).
-2. Bật **Google Calendar API**.
-3. Thêm Authorized Redirect URI: `http://localhost:4000/api/calendar/google/callback`.
-4. Điền `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` vào `backend/.env`.
-5. Nếu chưa muốn cấu hình OAuth, bạn vẫn có thể **Xuất / Nhập file `.ics`** trực tiếp trong mục Google Calendar trên Web.
+### Kết nối APK trên điện thoại thật với Backend
+1. Nếu chạy Backend trên máy tính: đảm bảo điện thoại và máy tính dùng **cùng mạng Wi-Fi**, xem IP LAN máy tính (vd `192.168.1.15`) rồi nhập `http://192.168.1.15:4000` trong màn hình Đăng nhập / Cài đặt của app APK.
+2. Nếu đã deploy Backend lên Cloud (Render/Railway/VPS), nhập URL HTTPS của Backend vào app APK để dùng 24/7 ở mọi nơi.

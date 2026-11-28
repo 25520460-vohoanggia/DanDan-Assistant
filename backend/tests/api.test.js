@@ -16,7 +16,7 @@ describe('Life OS Stage 1 Backend API', () => {
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'life-os-test-'));
     dbPath = path.join(tempDir, 'test.db');
-    const { app, db } = createApp({ dbPath, jwtSecret: 'test-secret-key' });
+    const { app, db } = await createApp({ databaseUrl: '', dbPath, jwtSecret: 'test-secret-key' });
     dbInstance = db;
     await new Promise((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
@@ -32,7 +32,7 @@ describe('Life OS Stage 1 Backend API', () => {
       await new Promise((resolve) => server.close(resolve));
     }
     if (dbInstance) {
-      dbInstance.close();
+      await dbInstance.close();
     }
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
@@ -54,7 +54,6 @@ describe('Life OS Stage 1 Backend API', () => {
     assert.equal(body.user.city, 'Hanoi');
     authToken = body.token;
 
-    // Re-login returns same user
     const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -85,7 +84,6 @@ describe('Life OS Stage 1 Backend API', () => {
     const created = await createRes.json();
     const scheduleId = created.schedule.id;
 
-    // Toggle complete
     const patchRes = await fetch(`${baseUrl}/api/schedules/${scheduleId}`, {
       method: 'PATCH',
       headers: {
@@ -98,7 +96,6 @@ describe('Life OS Stage 1 Backend API', () => {
     const patched = await patchRes.json();
     assert.equal(patched.schedule.isCompleted, true);
 
-    // Create a second uncompleted schedule for widget summary
     await fetch(`${baseUrl}/api/schedules`, {
       method: 'POST',
       headers: {

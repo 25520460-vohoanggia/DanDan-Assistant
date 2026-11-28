@@ -8,11 +8,12 @@ import { createTimersRouter } from './routes/timers.js';
 import { createWeatherRouter } from './routes/weather.js';
 import { createCalendarRouter } from './routes/calendar.js';
 
-export function createApp({
+export async function createApp({
+  databaseUrl = process.env.DATABASE_URL || '',
   dbPath = process.env.DB_PATH || './data/life_os.db',
   jwtSecret = process.env.JWT_SECRET || 'dev-secret-change-me'
 } = {}) {
-  const db = initDatabase(dbPath);
+  const db = await initDatabase({ databaseUrl, dbPath });
   const requireAuth = createAuthMiddleware(jwtSecret);
 
   const app = express();
@@ -20,7 +21,13 @@ export function createApp({
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, stage: 1, service: 'life-os-backend', timestamp: new Date().toISOString() });
+    res.json({
+      ok: true,
+      stage: 1,
+      service: 'life-os-backend',
+      database: db.dialect,
+      timestamp: new Date().toISOString()
+    });
   });
 
   app.use('/api/auth', createAuthRouter(db, jwtSecret, requireAuth));
