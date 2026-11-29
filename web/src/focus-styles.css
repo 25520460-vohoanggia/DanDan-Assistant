@@ -1,0 +1,144 @@
+
+/* ══════════════════════════════════════════════════════
+   Focus / Ant Nest / Standby / Vocabulary / Theme CSS
+   Appended below existing styles
+   ══════════════════════════════════════════════════════ */
+
+/* ── CSS variable additions (patch :root inline via JS; fallbacks here) ── */
+:root {
+  --primary-ink:    #7c3aed;
+  --primary-on-fill: #ffffff;
+  --primary-soft:   rgba(124, 58, 237, 0.12);
+  --orb-1:          rgba(124, 58, 237, 0.36);
+}
+
+/* ── Ant nest scene ── */
+.ant-nest-stage { width: 100%; }
+.ant-nest-svg   { width: 100%; height: auto; border-radius: 18px; display: block; }
+.ant-nest-stats { display: flex; align-items: center; gap: 8px; padding: 8px 4px; flex-wrap: wrap; }
+.food-dot       { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.food-dot-seed  { background: #d97706; }
+.food-dot-sugar { background: #38bdf8; }
+.food-dot-salt  { background: #94a3b8; }
+.ant-stat-pill  { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+
+/* Ant walk animation */
+@keyframes ant-walk {
+  0%   { transform: translate(298px, 68px)  rotate(180deg); }
+  40%  { transform: translate(192px, 112px) rotate(220deg); }
+  70%  { transform: translate(130px, 136px) rotate(200deg); }
+  100% { transform: translate(80px,  148px) rotate(180deg); }
+}
+.ant-walker { animation: ant-walk 3.8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .ant-walker { animation: none; transform: translate(190px, 110px); }
+}
+
+/* ── Standby overlay ── */
+.standby-backdrop {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(30, 27, 75, 0.35);
+  backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.standby-panel {
+  background: rgba(255,255,255,0.94);
+  backdrop-filter: blur(24px);
+  border: 1.5px solid rgba(255,255,255,0.98);
+  border-radius: 28px; padding: 24px; max-width: 580px; width: 100%;
+  display: flex; flex-direction: column; gap: 16px;
+  box-shadow: 0 24px 56px rgba(76,29,149,0.16);
+}
+.standby-top   { display: flex; align-items: center; justify-content: space-between; }
+.standby-timer-box { text-align: center; padding: 16px 0 8px; }
+.standby-clock {
+  font-size: 52px; font-weight: 700; letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums; color: var(--text);
+}
+
+/* ── Vocabulary flashcard ── */
+.vocab-flashcard {
+  background: rgba(237,233,254,0.72);
+  border: 1px solid rgba(124,58,237,0.24);
+  border-radius: 18px; padding: 16px;
+}
+.vocab-word-row  { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.vocab-word      { font-size: 28px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+.vocab-ipa       { font-size: 15px; color: var(--muted); }
+.vocab-meaning   { font-size: 15px; font-weight: 600; color: var(--text); }
+.vocab-example   { margin-top: 6px; font-size: 13px; color: var(--muted); font-style: italic; }
+
+/* ── Theme swatch ── */
+.swatch-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.swatch-btn  {
+  display: flex; align-items: center; gap: 7px; padding: 7px 12px;
+  border-radius: 999px; border: 1.5px solid rgba(167,139,250,0.3);
+  background: rgba(255,255,255,0.86); font-size: 13px; cursor: pointer; transition: 0.15s ease;
+}
+.swatch-btn.active  { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+.swatch-dot         { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.custom-color-row   { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.color-wheel-input  {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.9); cursor: pointer; padding: 2px; background: none;
+}
+.pill-info { background: rgba(56,189,248,0.14); color: #0369a1; }
+
+/* ── Vocabulary modal ── */
+.vocab-modal-panel   { max-width: 680px; max-height: 86vh; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.vocab-form-box      { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: rgba(245,243,255,0.75); border: 1px solid rgba(124,58,237,0.16); }
+.vocab-bulk-box      { padding: 14px; border-radius: 14px; background: rgba(240,249,255,0.8); border: 1px solid rgba(56,189,248,0.24); }
+.vocab-list-scroll   { overflow-y: auto; max-height: 36vh; display: flex; flex-direction: column; gap: 4px; }
+
+/* ── Focus H:M:S drum picker ── */
+.focus-drum-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.drum-col       { display: flex; flex-direction: column; align-items: center; }
+.drum-label     { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+.drum-viewport  {
+  height: 168px; width: 72px; overflow: hidden; position: relative;
+  border-radius: 16px; background: rgba(245,243,255,0.9);
+  border: 1.5px solid rgba(124,58,237,0.24);
+}
+.drum-highlight {
+  position: absolute; left: 4px; right: 4px; top: 56px; height: 56px;
+  border-radius: 12px; background: rgba(124,58,237,0.12);
+  border: 1.5px solid rgba(124,58,237,0.26); pointer-events: none;
+}
+.drum-scroll {
+  height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory;
+  scrollbar-width: none; -ms-overflow-style: none;
+  padding: 56px 0; box-sizing: border-box;
+}
+.drum-scroll::-webkit-scrollbar { display: none; }
+.drum-item {
+  height: 56px; display: flex; align-items: center; justify-content: center;
+  scroll-snap-align: center; font-size: 22px; font-weight: 500;
+  color: var(--muted); cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.drum-item.active { font-size: 28px; font-weight: 700; color: var(--primary-ink); }
+.drum-sep { font-size: 32px; font-weight: 700; color: var(--muted); align-self: center; padding: 0 2px; }
+
+/* ── Food mode selector ── */
+.food-mode-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.food-mode-btn {
+  padding: 6px 14px; border-radius: 999px;
+  border: 1.5px solid rgba(167,139,250,0.3); background: rgba(255,255,255,0.86);
+  font-size: 13px; cursor: pointer; transition: 0.15s ease;
+}
+.food-mode-btn.active {
+  background: var(--primary-soft); border-color: var(--primary);
+  font-weight: 700; color: var(--primary-ink);
+}
+
+/* ── Dynamic primary button (use CSS var instead of hardcoded hex) ── */
+.btn-primary {
+  background: linear-gradient(135deg, var(--primary, #7c3aed) 0%, var(--primary-hover, #6d28d9) 100%) !important;
+  color: var(--primary-on-fill, #fff) !important;
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--primary-hover, #6d28d9) 0%, var(--primary, #7c3aed) 100%) !important;
+}
+.nav-btn.active {
+  color: var(--primary, #7c3aed) !important;
+  border-bottom-color: var(--primary, #7c3aed) !important;
+}

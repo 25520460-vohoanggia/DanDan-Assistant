@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-11-29T11:05:14.211Z",
+        "reason": "user confirmed: user explicitly requested font pairing Roboto across Web and Mobile UI"
+      }
+    ]
+  }
+}

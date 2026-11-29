@@ -14,7 +14,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
-import { APP_FONT, AuroraBackground, COLORS, SHADOW_GLASS } from './src/theme';
+import { APP_FONT, AuroraBackground, COLORS, SHADOW_GLASS, ThemeProvider, useAppTheme } from './src/theme';
 
 try {
   if (!Text.defaultProps) Text.defaultProps = {};
@@ -53,7 +53,7 @@ const DRAWER_WIDTH = Math.min(280, Math.round(Dimensions.get('window').width * 0
 const MENU_ITEMS = [
   { id: 'home', label: 'Tổng quan', title: 'Tổng quan' },
   { id: 'schedules', label: 'Lịch hẹn', title: 'Lịch hẹn' },
-  { id: 'timers', label: 'Đếm ngược', title: 'Hẹn giờ & Đếm ngược' },
+  { id: 'timers', label: 'Tập trung', title: 'Tập trung & Xây tổ kiến' },
   { id: 'news', label: 'Tin tức AI', title: 'Tin tức AI' },
   { id: 'emails', label: 'Email & Lịch', title: 'Hộp thư AI' },
   { id: 'settings', label: 'Cài đặt', title: 'Cài đặt & Đồng bộ' }
@@ -67,7 +67,7 @@ Notifications.setNotificationHandler({
   })
 });
 
-export default function App() {
+function MainApp() {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -473,6 +473,14 @@ export default function App() {
         </View>
       )}
     </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <MainApp />
+    </ThemeProvider>
   );
 }
 

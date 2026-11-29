@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import {
   Menu,
   X,
   LayoutDashboard,
   Calendar,
-  Timer,
+  Target,
   RefreshCw,
   User,
   LogOut,
@@ -16,13 +16,16 @@ import {
   BellRing
 } from 'lucide-react';
 import { api, getToken, setToken } from './api';
+import { applyWebTheme, getSavedWebThemeColor } from './theme';
 import AuthView from './components/AuthView';
 import WeatherCard from './components/WeatherCard';
 import ScheduleSection from './components/ScheduleSection';
-import TimersSection from './components/TimersSection';
+import FocusSection from './components/FocusSection';
 import CalendarSyncSection from './components/CalendarSyncSection';
 import NewsDigestSection from './components/NewsDigestSection';
 import EmailTriageSection from './components/EmailTriageSection';
+import ThemeCustomizerCard from './components/ThemeCustomizerCard';
+import './focus-styles.css';
 
 const SECTION_META = {
   dashboard: {
@@ -80,10 +83,10 @@ export default function App() {
   const [cities, setCities] = useState([]);
   const [tab, setTab] = useState('dashboard');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [weather, setWeather] = useState(null);
+  const [themeColor, setThemeColor] = useState(() => getSavedWebThemeColor()); const [weather, setWeather] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
-  const [widgetPreview, setWidgetPreview] = useState(null);
+  const [widgetPreview, setWidgetPreview] = useState(null); function handleThemeChange(hex) { setThemeColor(hex); applyWebTheme(hex); }
   const [pendingEmailCount, setPendingEmailCount] = useState(0);
   const [newsCount, setNewsCount] = useState(0);
   const [stage2Tick, setStage2Tick] = useState(0);
@@ -196,7 +199,7 @@ export default function App() {
   const navItems = [
     { id: 'dashboard', label: SECTION_META.dashboard.navLabel, icon: LayoutDashboard },
     { id: 'schedules', label: SECTION_META.schedules.navLabel, icon: Calendar, count: activeSchedulesCount },
-    { id: 'timers', label: SECTION_META.timers.navLabel, icon: Timer, count: runningTimersCount },
+    { id: 'timers', label: SECTION_META.timers.navLabel, icon: Target, count: runningTimersCount },
     { id: 'news', label: SECTION_META.news.navLabel, icon: Newspaper, count: newsCount },
     { id: 'emails', label: SECTION_META.emails.navLabel, icon: Mail, badge: pendingEmailCount },
     { id: 'calendar', label: SECTION_META.calendar.navLabel, icon: RefreshCw },
@@ -352,7 +355,7 @@ export default function App() {
           <div style={{ display: 'grid', gap: 20 }}>
             <div className="grid-2">
               <WeatherCard weather={weather} onRefresh={loadAll} />
-              <TimersSection timers={timers.slice(0, 4)} onReload={loadAll} />
+              <FocusSection timers={timers.slice(0, 4)} onReload={loadAll} />
             </div>
             <ScheduleSection schedules={schedules} onReload={loadAll} compact />
             <div className="grid-2">
@@ -374,7 +377,7 @@ export default function App() {
         )}
 
         {tab === 'schedules' && <ScheduleSection schedules={schedules} onReload={loadAll} />}
-        {tab === 'timers' && <TimersSection timers={timers} onReload={loadAll} />}
+        {tab === 'timers' && <FocusSection timers={timers} onReload={loadAll} />}
         {tab === 'news' && (
           <NewsDigestSection
             refreshTrigger={stage2Tick}
@@ -391,6 +394,8 @@ export default function App() {
         {tab === 'calendar' && <CalendarSyncSection onSchedulesUpdated={loadAll} />}
 
         {tab === 'account' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <ThemeCustomizerCard themeColor={themeColor} onChangeColor={handleThemeChange} />
           <div className="grid-2">
             <div className="card">
               <div className="card-title">Cấu hình tài khoản Cloud</div>
@@ -445,7 +450,8 @@ export default function App() {
               </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
       </main>
     </div>
   );
