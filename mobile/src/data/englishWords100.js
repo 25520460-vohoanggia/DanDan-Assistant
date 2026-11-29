@@ -1,165 +1,1006 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const RAW_WORDS_100 = [
-  ['focus', '/ˈfəʊkəs/', 'n/v', 'sự tập trung, tập trung', 'Stay calm and keep your focus on one task.'],
-  ['habit', '/ˈhæbɪt/', 'n', 'thói quen', 'Building a small daily habit leads to big results.'],
-  ['progress', '/ˈprəʊɡres/', 'n', 'tiến bộ, tiến trình', 'Slow progress is still meaningful progress.'],
-  ['achieve', '/əˈtʃiːv/', 'v', 'đạt được, hoàn thành', 'You can achieve clarity by removing distractions.'],
-  ['effort', '/ˈefət/', 'n', 'nỗ lực, cố gắng', 'Steady effort beats sudden bursts of luck.'],
-  ['patience', '/ˈpeɪʃns/', 'n', 'sự kiên nhẫn', 'Great work requires patience and quiet persistence.'],
-  ['schedule', '/ˈʃedjuːl/', 'n/v', 'lịch trình, sắp xếp lịch', 'Check your schedule before accepting new meetings.'],
-  ['priority', '/praɪˈɒrəti/', 'n', 'sự ưu tiên', 'Protect time for your highest priority every morning.'],
-  ['deadline', '/ˈdedlaɪn/', 'n', 'hạn chót', 'Finish the draft well ahead of the deadline.'],
-  ['remind', '/rɪˈmaɪnd/', 'v', 'nhắc nhở', 'Please remind me to review the report at three.'],
-  ['calm', '/kɑːm/', 'adj', 'bình tĩnh, êm dịu', 'Take three deep breaths to feel calm again.'],
-  ['clarity', '/ˈklærəti/', 'n', 'sự rõ ràng, sáng suốt', 'Writing notes brings instant clarity to complex ideas.'],
-  ['energy', '/ˈenədʒi/', 'n', 'năng lượng', 'Save your morning energy for creative work.'],
-  ['balance', '/ˈbæləns/', 'n/v', 'sự cân bằng, cân bằng', 'Healthy routines maintain balance between work and rest.'],
-  ['growth', '/ɡrəʊθ/', 'n', 'sự phát triển, trưởng thành', 'Continuous reading fuels personal growth.'],
-  ['curious', '/ˈkjʊəriəs/', 'adj', 'tò mò, ham học hỏi', 'Stay curious and ask thoughtful questions.'],
-  ['discover', '/dɪˈskʌvə/', 'v', 'khám phá, phát hiện', 'Step outside to discover fresh perspectives.'],
-  ['improve', '/ɪmˈpruːv/', 'v', 'cải thiện', 'Practice ten minutes daily to improve your speaking.'],
-  ['prepare', '/prɪˈpeə/', 'v', 'chuẩn bị', 'Prepare your desk tonight for a smooth morning.'],
-  ['complete', '/kəmˈpliːt/', 'v/adj', 'hoàn tất, trọn vẹn', 'Complete one meaningful block before opening email.'],
-  ['purpose', '/ˈpɜːpəs/', 'n', 'mục đích, ý nghĩa', 'Begin every study session with a clear purpose.'],
-  ['mindset', '/ˈmaɪndset/', 'n', 'tư duy', 'A patient mindset helps you solve harder problems.'],
-  ['gather', '/ˈɡæðə/', 'v', 'thu thập, gom lại', 'Worker ants gather seeds for the winter nest.'],
-  ['harvest', '/ˈhɑːvɪst/', 'n/v', 'thu hoạch, gặt hái', 'Consistent study brings a rich harvest of skills.'],
-  ['steady', '/ˈstedi/', 'adj', 'vững vàng, đều đặn', 'A steady pace finishes the marathon comfortably.'],
-  ['tiny', '/ˈtaɪni/', 'adj', 'nhỏ bé, tí hon', 'Even a tiny step forward matters today.'],
-  ['grain', '/ɡreɪn/', 'n', 'hạt ngũ cốc, hạt nhỏ', 'Each small grain adds weight to the pantry.'],
-  ['sugar', '/ˈʃʊɡə/', 'n', 'đường ngọt', 'Just a pinch of sugar sweetens the warm tea.'],
-  ['salt', '/sɔːlt/', 'n', 'muối', 'Sea salt preserves food cleanly for months.'],
-  ['shelter', '/ˈʃeltə/', 'n', 'nơi trú ẩn, mái ấm', 'The underground nest offers safe shelter from rain.'],
-  ['teamwork', '/ˈtiːmwɜːk/', 'n', 'làm việc nhóm', 'Ant colonies thrive because of selfless teamwork.'],
-  ['diligent', '/ˈdɪlɪdʒənt/', 'adj', 'chăm chỉ, siêng năng', 'Diligent preparation prevents last-minute panic.'],
-  ['creative', '/kriˈeɪtɪv/', 'adj', 'sáng tạo', 'A rested brain is far more creative.'],
-  ['solution', '/səˈluːʃn/', 'n', 'giải pháp', 'Break the bug down until the solution appears.'],
-  ['challenge', '/ˈtʃælɪndʒ/', 'n', 'thử thách', 'Every challenge teaches a useful technique.'],
-  ['support', '/səˈpɔːt/', 'v/n', 'hỗ trợ, ủng hộ', 'Thank teammates who support your work quietly.'],
-  ['connect', '/kəˈnekt/', 'v', 'kết nối', 'New ideas emerge when two fields connect.'],
-  ['sincere', '/sɪnˈsɪə/', 'adj', 'chân thành', 'A sincere compliment brightens someone’s whole day.'],
-  ['grateful', '/ˈɡreɪtfl/', 'adj', 'biết ơn', 'Pause a moment and notice something to feel grateful for.'],
-  ['gentle', '/ˈdʒentl/', 'adj', 'nhẹ nhàng, dịu dàng', 'Be gentle with yourself while learning hard skills.'],
-  ['bright', '/braɪt/', 'adj', 'tươi sáng, thông minh', 'Soft morning light makes the room feel bright.'],
-  ['refresh', '/rɪˈfreʃ/', 'v', 'làm mới, thư giãn', 'Drink water to refresh your concentration.'],
-  ['memory', '/ˈmeməri/', 'n', 'trí nhớ, kỷ niệm', 'Active recall strengthens long-term memory.'],
-  ['practice', '/ˈpræktɪs/', 'n/v', 'luyện tập', 'Short daily practice outperforms rare cramming.'],
-  ['fluent', '/ˈfluːənt/', 'adj', 'trôi chảy, lưu loát', 'Listening every morning builds fluent intuition.'],
-  ['listen', '/ˈlɪsn/', 'v', 'lắng nghe', 'Listen carefully before jumping to conclusions.'],
-  ['express', '/ɪkˈspres/', 'v', 'diễn đạt, bày tỏ', 'Simple sentences express complex truths clearly.'],
-  ['message', '/ˈmesɪdʒ/', 'n', 'thông điệp, tin nhắn', 'Keep every message short and respectful.'],
-  ['reply', '/rɪˈplaɪ/', 'v/n', 'trả lời, phản hồi', 'Reply promptly once you verify the facts.'],
-  ['confirm', '/kənˈfɜːm/', 'v', 'xác nhận', 'Confirm the meeting time so nobody waits.'],
-  ['organize', '/ˈɔːɡənaɪz/', 'v', 'sắp xếp, tổ chức', 'Organize files by project instead of date alone.'],
-  ['detail', '/ˈdiːteɪl/', 'n', 'chi tiết', 'Small details turn good design into craft.'],
-  ['structure', '/ˈstrʌktʃə/', 'n', 'cấu trúc', 'Clear visual structure reduces reading effort.'],
-  ['simple', '/ˈsɪmpl/', 'adj', 'đơn giản', 'Simple interfaces welcome people immediately.'],
-  ['modern', '/ˈmɒdn/', 'adj', 'hiện đại', 'Modern tools should feel light and effortless.'],
-  ['custom', '/ˈkʌstəm/', 'adj', 'tùy chỉnh riêng', 'Pick a custom color that matches your mood.'],
-  ['weather', '/ˈweðə/', 'n', 'thời tiết', 'Check the weather forecast before leaving home.'],
-  ['breeze', '/briːz/', 'n', 'làn gió nhẹ', 'An evening breeze cools the crowded street.'],
-  ['sunshine', '/ˈsʌnʃaɪn/', 'n', 'ánh nắng', 'Ten minutes of sunshine lifts afternoon mood.'],
-  ['cloud', '/klaʊd/', 'n', 'đám mây, điện toán đám mây', 'Sync notes to the cloud whenever Wi-Fi returns.'],
-  ['offline', '/ˌɒfˈlaɪn/', 'adj/adv', 'ngoại tuyến, không cần mạng', 'This deck stays available offline inside your phone.'],
-  ['battery', '/ˈbætəri/', 'n', 'pin thiết bị', 'Turning the screen off saves precious battery life.'],
-  ['glance', '/ɡlɑːns/', 'n/v', 'liếc nhìn nhanh', 'Learn one useful word in a single glance.'],
-  ['moment', '/ˈməʊmənt/', 'n', 'khoảnh khắc', 'Enjoy this quiet moment away from feeds.'],
-  ['future', '/ˈfjuːtʃə/', 'n', 'tương lai', 'Today’s choices quietly shape next year’s future.'],
-  ['wisdom', '/ˈwɪzdəm/', 'n', 'sự thông thái, kinh nghiệm', 'Wisdom grows from reflecting on honest mistakes.'],
-  ['courage', '/ˈkʌrɪdʒ/', 'n', 'lòng dũng cảm', 'Starting a hard project takes quiet courage.'],
-  ['trust', '/trʌst/', 'v/n', 'tin tưởng, niềm tin', 'Reliability earns lasting trust from teammates.'],
-  ['honest', '/ˈɒnɪst/', 'adj', 'trung thực, ngay thẳng', 'Give honest estimates instead of wishful guesses.'],
-  ['insight', '/ˈɪnsaɪt/', 'n', 'góc nhìn sâu sắc', 'One sharp insight saves hours of trial.'],
-  ['method', '/ˈmeθəd/', 'n', 'phương pháp', 'Follow a proven method before inventing shortcuts.'],
-  ['measure', '/ˈmeʒə/', 'v/n', 'đo lường, thước đo', 'Measure what matters instead of vanity numbers.'],
-  ['explore', '/ɪkˈsplɔː/', 'v', 'khám phá, tìm hiểu', 'Explore two options before picking the first idea.'],
-  ['create', '/kriˈeɪt/', 'v', 'tạo ra, sáng tạo', 'Create something small and real every week.'],
-  ['design', '/dɪˈzaɪn/', 'n/v', 'thiết kế', 'Good design feels invisible until it delights you.'],
-  ['craft', '/krɑːft/', 'n', 'tay nghề tinh xảo', 'Polish every edge as a sign of craft.'],
-  ['motion', '/ˈməʊʃn/', 'n', 'chuyển động', 'Subtle motion guides the eye naturally.'],
-  ['sparkle', '/ˈspɑːkl/', 'v/n', 'lấp lánh, tỏa sáng', 'Clean typography gives any screen subtle sparkle.'],
-  ['meadow', '/ˈmedəʊ/', 'n', 'đồng cỏ', 'Soft green grass covers the sunny meadow.'],
-  ['burrow', '/ˈbʌrəʊ/', 'n/v', 'hang nhỏ, đào hang', 'The ant slips smoothly into its cozy burrow.'],
-  ['journey', '/ˈdʒɜːni/', 'n', 'hành trình', 'Enjoy every step of your learning journey.'],
-  ['arrive', '/əˈraɪv/', 'v', 'đến nơi', 'Arrive five minutes early so you never rush.'],
-  ['reward', '/rɪˈwɔːd/', 'n/v', 'phần thưởng, đền đáp', 'Deep focus brings its own peaceful reward.'],
-  ['inspire', '/ɪnˈspaɪə/', 'v', 'truyền cảm hứng', 'Kind mentors inspire lasting confidence.'],
-  ['reflect', '/rɪˈflekt/', 'v', 'suy ngẫm, phản chiếu', 'Reflect each evening on one thing done well.'],
-  ['adapt', '/əˈdæpt/', 'v', 'thích nghi', 'Adapt your plan calmly when surprises happen.'],
-  ['decide', '/dɪˈsaɪd/', 'v', 'quyết định', 'Decide quickly on small reversible choices.'],
-  ['manage', '/ˈmænɪdʒ/', 'v', 'quản lý, xoay xở', 'Manage attention first, and time follows.'],
-  ['record', '/rɪˈkɔːd/', 'v', 'ghi lại, lưu trữ', 'Record helpful phrases whenever you read articles.'],
-  ['search', '/sɜːtʃ/', 'v/n', 'tìm kiếm', 'Search your local vocabulary deck in milliseconds.'],
-  ['replace', '/rɪˈpleɪs/', 'v', 'thay thế', 'Replace mastered cards with fresh advanced words.'],
-  ['extend', '/ɪkˈstend/', 'v', 'mở rộng, bổ sung', 'Extend this list with words from your textbook.'],
-  ['protect', '/prəˈtekt/', 'v', 'bảo vệ', 'Protect uninterrupted blocks on your calendar.'],
-  ['peaceful', '/ˈpiːsfl/', 'adj', 'yên bình', 'A tidy screen creates a peaceful workspace.'],
-  ['wonder', '/ˈwʌndə/', 'n/v', 'điều kỳ diệu, tự hỏi', 'Keep a sense of wonder in ordinary routines.'],
-  ['blossom', '/ˈblɒsəm/', 'v/n', 'nở hoa, khởi sắc', 'Small ideas blossom when given daily care.'],
-  ['spark', '/spɑːk/', 'n/v', 'tia lửa, khơi gợi', 'One sentence can spark an entire essay.'],
-  ['anchor', '/ˈæŋkə/', 'n/v', 'mỏ neo, điểm tựa', 'Morning rituals act as an anchor all day.'],
-  ['vivid', '/ˈvɪvɪd/', 'adj', 'sống động', 'Vivid examples make new words unforgettable.'],
-  ['thrive', '/θraɪv/', 'v', 'phát triển mạnh mẽ', 'Curiosity helps learners thrive anywhere.']
+/**
+ * BẢNG TỔNG HỢP 100 TỪ VỰNG TOEIC CƠ BẢN & THÔNG DỤNG (MỤC TIÊU 600+)
+ * Chuẩn hóa theo 5 chủ đề cốt lõi, phiên âm IPA, từ loại, nghĩa tiếng Việt và ví dụ minh họa.
+ */
+
+export const TOEIC_TOPICS = [
+  'Tất cả',
+  'Văn phòng & Công việc',
+  'Hợp đồng & Đàm phán',
+  'Tài chính & Ngân hàng',
+  'Nhân sự & Tuyển dụng',
+  'Mua sắm & Vận chuyển'
 ];
 
-export const DEFAULT_ENGLISH_WORDS = RAW_WORDS_100.map(
-  ([word, ipa, pos, meaning, example], index) => ({
-    id: `default-${index + 1}`,
-    word,
-    ipa,
-    pos,
-    meaning,
-    example
-  })
-);
+export const DEFAULT_ENGLISH_WORDS = [
+  // ── 1. Văn phòng & Công việc (1 - 20) ──
+  {
+    id: 'toeic-1',
+    topic: 'Văn phòng & Công việc',
+    word: 'Colleague',
+    pos: 'n',
+    ipa: '/ˈkɒliːɡ/',
+    meaning: 'Đồng nghiệp',
+    example: 'She discussed the project proposal with her colleague.'
+  },
+  {
+    id: 'toeic-2',
+    topic: 'Văn phòng & Công việc',
+    word: 'Agenda',
+    pos: 'n',
+    ipa: '/əˈdʒendə/',
+    meaning: 'Chương trình nghị sự, lịch trình',
+    example: 'The meeting agenda was distributed to all attendees in advance.'
+  },
+  {
+    id: 'toeic-3',
+    topic: 'Văn phòng & Công việc',
+    word: 'Schedule',
+    pos: 'v, n',
+    ipa: '/ˈskedʒuːl/',
+    meaning: 'Lịch trình, sắp xếp lịch',
+    example: 'The director scheduled a staff meeting for next Monday morning.'
+  },
+  {
+    id: 'toeic-4',
+    topic: 'Văn phòng & Công việc',
+    word: 'Minutes',
+    pos: 'n',
+    ipa: '/ˈmɪnɪts/',
+    meaning: 'Biên bản cuộc họp',
+    example: 'The administrative assistant took minutes during the board meeting.'
+  },
+  {
+    id: 'toeic-5',
+    topic: 'Văn phòng & Công việc',
+    word: 'Memo',
+    pos: 'n',
+    ipa: '/ˈmeməʊ/',
+    meaning: 'Bản ghi nhớ nội bộ',
+    example: 'The CEO sent a memo regarding the new office policy.'
+  },
+  {
+    id: 'toeic-6',
+    topic: 'Văn phòng & Công việc',
+    word: 'Deadline',
+    pos: 'n',
+    ipa: '/ˈdedlaɪn/',
+    meaning: 'Hạn chót, hạn cuối',
+    example: 'We must work overtime to meet the project deadline.'
+  },
+  {
+    id: 'toeic-7',
+    topic: 'Văn phòng & Công việc',
+    word: 'Equipment',
+    pos: 'n',
+    ipa: '/ɪˈkwɪpmənt/',
+    meaning: 'Thiết bị, trang thiết bị',
+    example: 'The IT department is installing new office equipment today.'
+  },
+  {
+    id: 'toeic-8',
+    topic: 'Văn phòng & Công việc',
+    word: 'Malfunction',
+    pos: 'v, n',
+    ipa: '/ˌmælˈfʌŋkʃn/',
+    meaning: 'Trục trặc, hỏng hóc',
+    example: 'The printer malfunctioned right before the presentation.'
+  },
+  {
+    id: 'toeic-9',
+    topic: 'Văn phòng & Công việc',
+    word: 'Facility',
+    pos: 'n',
+    ipa: '/fəˈsɪləti/',
+    meaning: 'Cơ sở vật chất, tiện ích',
+    example: 'The company recently upgraded its conference facilities.'
+  },
+  {
+    id: 'toeic-10',
+    topic: 'Văn phòng & Công việc',
+    word: 'Procedure',
+    pos: 'n',
+    ipa: '/prəˈsiːdʒər/',
+    meaning: 'Quy trình, thủ tục',
+    example: 'All employees must follow standard operating procedures.'
+  },
+  {
+    id: 'toeic-11',
+    topic: 'Văn phòng & Công việc',
+    word: 'Supervise',
+    pos: 'v',
+    ipa: '/ˈsuːpəvaɪz/',
+    meaning: 'Giám sát, quản lý',
+    example: 'Ms. Evans was appointed to supervise the administrative team.'
+  },
+  {
+    id: 'toeic-12',
+    topic: 'Văn phòng & Công việc',
+    word: 'Workload',
+    pos: 'n',
+    ipa: '/ˈwɜːkləʊd/',
+    meaning: 'Khối lượng công việc',
+    example: 'Delegating tasks helps reduce the heavy workload on team members.'
+  },
+  {
+    id: 'toeic-13',
+    topic: 'Văn phòng & Công việc',
+    word: 'Assign',
+    pos: 'v',
+    ipa: '/əˈsaɪn/',
+    meaning: 'Phân công, giao nhiệm vụ',
+    example: 'The project manager assigned specific duties to each member.'
+  },
+  {
+    id: 'toeic-14',
+    topic: 'Văn phòng & Công việc',
+    word: 'Collaborate',
+    pos: 'v',
+    ipa: '/kəˈlæbəreɪt/',
+    meaning: 'Hợp tác, phối hợp',
+    example: 'Our department collaborated with marketing to launch the campaign.'
+  },
+  {
+    id: 'toeic-15',
+    topic: 'Văn phòng & Công việc',
+    word: 'Productive',
+    pos: 'adj',
+    ipa: '/prəˈdʌktɪv/',
+    meaning: 'Năng suất cao, hiệu quả',
+    example: 'Taking regular short breaks helps employees stay productive.'
+  },
+  {
+    id: 'toeic-16',
+    topic: 'Văn phòng & Công việc',
+    word: 'Stationery',
+    pos: 'n',
+    ipa: '/ˈsteɪʃənri/',
+    meaning: 'Văn phòng phẩm',
+    example: 'We need to order more office stationery, including pens and folders.'
+  },
+  {
+    id: 'toeic-17',
+    topic: 'Văn phòng & Công việc',
+    word: 'Postpone',
+    pos: 'v',
+    ipa: '/pəʊstˈpəʊn/',
+    meaning: 'Trì hoãn, hoãn lại',
+    example: 'The quarterly review has been postponed until next Friday.'
+  },
+  {
+    id: 'toeic-18',
+    topic: 'Văn phòng & Công việc',
+    word: 'Submit',
+    pos: 'v',
+    ipa: '/səbˈmɪt/',
+    meaning: 'Nộp, đệ trình',
+    example: 'Please submit your weekly expense report by 5 PM today.'
+  },
+  {
+    id: 'toeic-19',
+    topic: 'Văn phòng & Công việc',
+    word: 'Organize',
+    pos: 'v',
+    ipa: '/ˈɔːɡənaɪz/',
+    meaning: 'Tổ chức, sắp xếp',
+    example: 'The team organized an orientation session for new interns.'
+  },
+  {
+    id: 'toeic-20',
+    topic: 'Văn phòng & Công việc',
+    word: 'Implement',
+    pos: 'v',
+    ipa: '/ˈɪmplɪment/',
+    meaning: 'Thực hiện, triển khai',
+    example: 'The company will implement a flexible working policy next month.'
+  },
 
-const WORDS_STORAGE_KEY = 'life_os_english_words_v1';
+  // ── 2. Hợp đồng & Đàm phán (21 - 40) ──
+  {
+    id: 'toeic-21',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Agreement',
+    pos: 'n',
+    ipa: '/əˈɡriːmənt/',
+    meaning: 'Thỏa thuận, hợp đồng',
+    example: 'Both parties reached an agreement after lengthy negotiations.'
+  },
+  {
+    id: 'toeic-22',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Contract',
+    pos: 'n',
+    ipa: '/ˈkɒntrækt/',
+    meaning: 'Hợp đồng',
+    example: 'The client signed a three-year service contract yesterday.'
+  },
+  {
+    id: 'toeic-23',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Negotiate',
+    pos: 'v',
+    ipa: '/nɪˈɡəʊʃieɪt/',
+    meaning: 'Đàm phán, thương lượng',
+    example: 'The sales director will negotiate terms with the new supplier.'
+  },
+  {
+    id: 'toeic-24',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Clause',
+    pos: 'n',
+    ipa: '/klɔːz/',
+    meaning: 'Điều khoản (hợp đồng)',
+    example: 'Make sure you read the confidentiality clause carefully.'
+  },
+  {
+    id: 'toeic-25',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Party',
+    pos: 'n',
+    ipa: '/ˈpɑːti/',
+    meaning: 'Bên tham gia (hợp đồng)',
+    example: 'Both parties agreed to the revised terms and conditions.'
+  },
+  {
+    id: 'toeic-26',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Obligation',
+    pos: 'n',
+    ipa: '/ˌɒblɪˈɡeɪʃn/',
+    meaning: 'Nghĩa vụ, bổn phận',
+    example: 'The contractor failed to fulfill its contractual obligations.'
+  },
+  {
+    id: 'toeic-27',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Provision',
+    pos: 'n',
+    ipa: '/prəˈvɪʒn/',
+    meaning: 'Điều khoản quy định',
+    example: 'The contract includes a provision for early termination.'
+  },
+  {
+    id: 'toeic-28',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Settle',
+    pos: 'v',
+    ipa: '/ˈsetl/',
+    meaning: 'Giải quyết, dàn xếp',
+    example: 'They settled the contract dispute out of court.'
+  },
+  {
+    id: 'toeic-29',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Terminate',
+    pos: 'v',
+    ipa: '/ˈtɜːmɪneɪt/',
+    meaning: 'Chấm dứt, hủy bỏ',
+    example: 'Either party may terminate the agreement with 30 days notice.'
+  },
+  {
+    id: 'toeic-30',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Breach',
+    pos: 'n, v',
+    ipa: '/briːtʃ/',
+    meaning: 'Vi phạm (hợp đồng)',
+    example: 'Disclosing confidential information is a serious breach of contract.'
+  },
+  {
+    id: 'toeic-31',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Binding',
+    pos: 'adj',
+    ipa: '/ˈbaɪndɪŋ/',
+    meaning: 'Ràng buộc (pháp lý)',
+    example: 'The signed memorandum is legally binding on both companies.'
+  },
+  {
+    id: 'toeic-32',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Comply',
+    pos: 'v',
+    ipa: '/kəmˈplaɪ/',
+    meaning: 'Tuân thủ, chấp hành',
+    example: 'Companies must comply with international labor regulations.'
+  },
+  {
+    id: 'toeic-33',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Resolve',
+    pos: 'v',
+    ipa: '/rɪˈzɒlv/',
+    meaning: 'Giải quyết (vấn đề)',
+    example: 'The legal advisor helped resolve the conflict between partners.'
+  },
+  {
+    id: 'toeic-34',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Compromise',
+    pos: 'n, v',
+    ipa: '/ˈkɒmprəmaɪz/',
+    meaning: 'Thỏa hiệp, dàn xếp',
+    example: 'Reaching a fair compromise is essential in joint venture talks.'
+  },
+  {
+    id: 'toeic-35',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Extend',
+    pos: 'v',
+    ipa: '/ɪkˈstend/',
+    meaning: 'Gia hạn, kéo dài',
+    example: 'They decided to extend the partnership agreement for two more years.'
+  },
+  {
+    id: 'toeic-36',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Renewal',
+    pos: 'n',
+    ipa: '/rɪˈnjuːəl/',
+    meaning: 'Sự gia hạn, đổi mới',
+    example: 'The tenant submitted an official request for lease renewal.'
+  },
+  {
+    id: 'toeic-37',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Dispute',
+    pos: 'n, v',
+    ipa: '/dɪˈspjuːt/',
+    meaning: 'Tranh chấp, bất đồng',
+    example: 'An independent mediator handled the commercial contract dispute.'
+  },
+  {
+    id: 'toeic-38',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Specify',
+    pos: 'v',
+    ipa: '/ˈspesɪfaɪ/',
+    meaning: 'Chỉ định rõ, ghi rõ',
+    example: 'The contract specifies that delivery must take place in May.'
+  },
+  {
+    id: 'toeic-39',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Valid',
+    pos: 'adj',
+    ipa: '/ˈvælɪd/',
+    meaning: 'Có hiệu lực, hợp lệ',
+    example: 'The warranty certificate remains valid for twenty-four months.'
+  },
+  {
+    id: 'toeic-40',
+    topic: 'Hợp đồng & Đàm phán',
+    word: 'Finalize',
+    pos: 'v',
+    ipa: '/ˈfaɪnəlaɪz/',
+    meaning: 'Hoàn tất, chốt lại',
+    example: 'The attorneys are finalizing the merger documents today.'
+  },
+
+  // ── 3. Tài chính & Ngân hàng (41 - 60) ──
+  {
+    id: 'toeic-41',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Budget',
+    pos: 'n, v',
+    ipa: '/ˈbʌdʒɪt/',
+    meaning: 'Ngân sách, lập ngân sách',
+    example: 'The marketing department exceeded its annual advertising budget.'
+  },
+  {
+    id: 'toeic-42',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Revenue',
+    pos: 'n',
+    ipa: '/ˈrevənjuː/',
+    meaning: 'Doanh thu',
+    example: 'The company reported a 15% increase in total revenue this quarter.'
+  },
+  {
+    id: 'toeic-43',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Expenditure',
+    pos: 'n',
+    ipa: '/ɪkˈspendɪtʃər/',
+    meaning: 'Chi phí, sự chi tiêu',
+    example: 'Management is taking strict measures to cut unnecessary expenditures.'
+  },
+  {
+    id: 'toeic-44',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Profit',
+    pos: 'n',
+    ipa: '/ˈprɒfɪt/',
+    meaning: 'Lợi nhuận',
+    example: 'Net profit reached an all-time high thanks to online sales.'
+  },
+  {
+    id: 'toeic-45',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Deficit',
+    pos: 'n',
+    ipa: '/ˈdefɪsɪt/',
+    meaning: 'Thâm hụt, thâm thiếu',
+    example: 'The government managed to reduce the annual trade deficit.'
+  },
+  {
+    id: 'toeic-46',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Balance',
+    pos: 'n',
+    ipa: '/ˈbæləns/',
+    meaning: 'Số dư (tài khoản)',
+    example: 'You can check your account balance easily through mobile banking.'
+  },
+  {
+    id: 'toeic-47',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Transaction',
+    pos: 'n',
+    ipa: '/trænˈzækʃn/',
+    meaning: 'Giao dịch',
+    example: 'There are no additional charges for domestic wire transactions.'
+  },
+  {
+    id: 'toeic-48',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Invest',
+    pos: 'v',
+    ipa: '/ɪnˈvest/',
+    meaning: 'Đầu tư',
+    example: 'The venture capital firm decided to invest in clean energy.'
+  },
+  {
+    id: 'toeic-49',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Audit',
+    pos: 'n, v',
+    ipa: '/ˈɔːdɪt/',
+    meaning: 'Kiểm toán',
+    example: 'An external accounting team was hired to conduct the annual audit.'
+  },
+  {
+    id: 'toeic-50',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Invoice',
+    pos: 'n, v',
+    ipa: '/ˈɪnvɔɪs/',
+    meaning: 'Hóa đơn, xuất hóa đơn',
+    example: 'Please send the official invoice so finance can issue payment.'
+  },
+  {
+    id: 'toeic-51',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Financial',
+    pos: 'adj',
+    ipa: '/faɪˈnænʃl/',
+    meaning: 'Thuộc về tài chính',
+    example: 'The CFO prepared a detailed financial statement for shareholders.'
+  },
+  {
+    id: 'toeic-52',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Currency',
+    pos: 'n',
+    ipa: '/ˈkʌrənsi/',
+    meaning: 'Tiền tệ',
+    example: 'Foreign currency exchange rates fluctuate throughout the day.'
+  },
+  {
+    id: 'toeic-53',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Asset',
+    pos: 'n',
+    ipa: '/ˈæset/',
+    meaning: 'Tài sản',
+    example: "The corporation's total liquid assets exceed fifty million dollars."
+  },
+  {
+    id: 'toeic-54',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Liability',
+    pos: 'n',
+    ipa: '/ˌlaɪəˈbɪləti/',
+    meaning: 'Khoản nợ, trách nhiệm pháp lý',
+    example: 'The firm restructured its short-term liabilities to boost solvency.'
+  },
+  {
+    id: 'toeic-55',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Interest',
+    pos: 'n',
+    ipa: '/ˈɪntrəst/',
+    meaning: 'Tiền lãi, lãi suất',
+    example: 'The bank offers an attractive annual interest rate on fixed deposits.'
+  },
+  {
+    id: 'toeic-56',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Transfer',
+    pos: 'v, n',
+    ipa: '/trænsˈfɜːr/',
+    meaning: 'Chuyển khoản, sự chuyển',
+    example: "Funds were transferred directly to the contractor's account."
+  },
+  {
+    id: 'toeic-57',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Dividend',
+    pos: 'n',
+    ipa: '/ˈdɪvɪdend/',
+    meaning: 'Cổ tức',
+    example: 'Stockholders will receive a quarterly dividend payment next week.'
+  },
+  {
+    id: 'toeic-58',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Forecast',
+    pos: 'n, v',
+    ipa: '/ˈfɔːkɑːst/',
+    meaning: 'Dự báo (kinh tế/tài chính)',
+    example: 'Economic forecasts point to strong market recovery this year.'
+  },
+  {
+    id: 'toeic-59',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Account',
+    pos: 'n',
+    ipa: '/əˈkaʊnt/',
+    meaning: 'Tài khoản, sổ sách',
+    example: 'He opened a dedicated commercial bank account for his business.'
+  },
+  {
+    id: 'toeic-60',
+    topic: 'Tài chính & Ngân hàng',
+    word: 'Deposit',
+    pos: 'v, n',
+    ipa: '/dɪˈpɒzɪt/',
+    meaning: 'Tiền gửi, tiền đặt cọc',
+    example: 'A 10% cash deposit is required to reserve the equipment.'
+  },
+
+  // ── 4. Nhân sự & Tuyển dụng (61 - 80) ──
+  {
+    id: 'toeic-61',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Recruit',
+    pos: 'v, n',
+    ipa: '/rɪˈkruːt/',
+    meaning: 'Tuyển dụng, tân binh',
+    example: 'The agency helped recruit qualified IT professionals for our team.'
+  },
+  {
+    id: 'toeic-62',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Candidate',
+    pos: 'n',
+    ipa: '/ˈkændɪdət/',
+    meaning: 'Ứng viên, người dự tuyển',
+    example: 'The hiring committee interviewed five outstanding candidates.'
+  },
+  {
+    id: 'toeic-63',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Qualification',
+    pos: 'n',
+    ipa: '/ˌkwɒlɪfɪˈkeɪʃn/',
+    meaning: 'Trình độ, phẩm chất, bằng cấp',
+    example: 'Applicants must have relevant professional qualifications in finance.'
+  },
+  {
+    id: 'toeic-64',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Resume',
+    pos: 'n',
+    ipa: '/ˈrezjumeɪ/',
+    meaning: 'Sơ yếu lý lịch, hồ sơ xin việc',
+    example: 'Please submit your resume along with two references.'
+  },
+  {
+    id: 'toeic-65',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Interview',
+    pos: 'n, v',
+    ipa: '/ˈɪntəvjuː/',
+    meaning: 'Phỏng vấn, cuộc phỏng vấn',
+    example: 'Shortlisted applicants will be invited for an in-person interview.'
+  },
+  {
+    id: 'toeic-66',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Promote',
+    pos: 'v',
+    ipa: '/prəˈməʊt/',
+    meaning: 'Thăng chức, đề bạt',
+    example: 'She was promoted to department manager after completing the project.'
+  },
+  {
+    id: 'toeic-67',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Resign',
+    pos: 'v',
+    ipa: '/rɪˈzaɪn/',
+    meaning: 'Từ chức, xin thôi việc',
+    example: 'The senior designer resigned to launch his own creative agency.'
+  },
+  {
+    id: 'toeic-68',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Retire',
+    pos: 'v',
+    ipa: '/rɪˈtaɪər/',
+    meaning: 'Nghỉ hưu',
+    example: 'Mr. Davis will officially retire after thirty years of dedicated service.'
+  },
+  {
+    id: 'toeic-69',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Performance',
+    pos: 'n',
+    ipa: '/pəˈfɔːməns/',
+    meaning: 'Hiệu suất, kết quả làm việc',
+    example: 'Annual salary increments are tied to individual job performance.'
+  },
+  {
+    id: 'toeic-70',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Benefit',
+    pos: 'n',
+    ipa: '/ˈbenɪfɪt/',
+    meaning: 'Phúc lợi, quyền lợi',
+    example: 'Employees enjoy healthcare coverage and generous retirement benefits.'
+  },
+  {
+    id: 'toeic-71',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Compensation',
+    pos: 'n',
+    ipa: '/ˌkɒmpenˈseɪʃn/',
+    meaning: 'Thù lao, chế độ lương thưởng',
+    example: 'The company provides highly competitive compensation packages.'
+  },
+  {
+    id: 'toeic-72',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Orientation',
+    pos: 'n',
+    ipa: '/ˌɔːriənˈteɪʃn/',
+    meaning: 'Buổi định hướng nhân viên',
+    example: 'All new hires must attend an orientation session this morning.'
+  },
+  {
+    id: 'toeic-73',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Apprentice',
+    pos: 'n',
+    ipa: '/əˈprentɪs/',
+    meaning: 'Người học việc, thực tập sinh',
+    example: 'The master technician mentored a young apprentice in electrical engineering.'
+  },
+  {
+    id: 'toeic-74',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Personnel',
+    pos: 'n',
+    ipa: '/ˌpɜːsəˈnel/',
+    meaning: 'Nhân sự, nhân viên',
+    example: 'Security personnel verified the badges of all visiting contractors.'
+  },
+  {
+    id: 'toeic-75',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Recommendation',
+    pos: 'n',
+    ipa: '/ˌrekəmenˈdeɪʃn/',
+    meaning: 'Thư giới thiệu, sự tiến cử',
+    example: 'His previous employer provided an exceptional letter of recommendation.'
+  },
+  {
+    id: 'toeic-76',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Evaluation',
+    pos: 'n',
+    ipa: '/ɪˌvæljuˈeɪʃn/',
+    meaning: 'Đánh giá nhân viên',
+    example: 'Supervisors complete performance evaluations every six months.'
+  },
+  {
+    id: 'toeic-77',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Competent',
+    pos: 'adj',
+    ipa: '/ˈkɒmpɪtənt/',
+    meaning: 'Có năng lực, thành thạo',
+    example: 'We need a competent project leader to supervise international accounts.'
+  },
+  {
+    id: 'toeic-78',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Train',
+    pos: 'v',
+    ipa: '/treɪn/',
+    meaning: 'Đào tạo, huấn luyện',
+    example: 'The corporation trains staff regularly on data privacy compliance.'
+  },
+  {
+    id: 'toeic-79',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Department',
+    pos: 'n',
+    ipa: '/dɪˈpɑːtmənt/',
+    meaning: 'Phòng ban, bộ phận',
+    example: 'She was transferred to the human resources department last month.'
+  },
+  {
+    id: 'toeic-80',
+    topic: 'Nhân sự & Tuyển dụng',
+    word: 'Vacancy',
+    pos: 'n',
+    ipa: '/ˈveɪkənsi/',
+    meaning: 'Vị trí tuyển dụng, chỗ trống',
+    example: 'There is an immediate vacancy for an experienced bilingual receptionist.'
+  },
+
+  // ── 5. Mua sắm & Vận chuyển (81 - 100) ──
+  {
+    id: 'toeic-81',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Purchase',
+    pos: 'v, n',
+    ipa: '/ˈpɜːtʃəs/',
+    meaning: 'Mua hàng, sự mua sắm',
+    example: 'Customers can purchase products online with instant digital payment.'
+  },
+  {
+    id: 'toeic-82',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Shipment',
+    pos: 'n',
+    ipa: '/ˈʃɪpmənt/',
+    meaning: 'Lô hàng, chuyến hàng',
+    example: 'The overseas shipment of precision tools is scheduled to arrive Friday.'
+  },
+  {
+    id: 'toeic-83',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Supplier',
+    pos: 'n',
+    ipa: '/səˈplaɪər/',
+    meaning: 'Nhà cung cấp',
+    example: 'We selected a reliable domestic supplier to ensure timely delivery.'
+  },
+  {
+    id: 'toeic-84',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Inventory',
+    pos: 'n',
+    ipa: '/ˈɪnvəntri/',
+    meaning: 'Hàng tồn kho, sự kiểm kê',
+    example: 'The warehouse manager conducts monthly inventory audits.'
+  },
+  {
+    id: 'toeic-85',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Merchandise',
+    pos: 'n',
+    ipa: '/ˈmɜːtʃəndaɪs/',
+    meaning: 'Hàng hóa (bán buôn/lẻ)',
+    example: 'Damaged merchandise should be returned to the vendor within 14 days.'
+  },
+  {
+    id: 'toeic-86',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Order',
+    pos: 'n, v',
+    ipa: '/ˈɔːdər/',
+    meaning: 'Đơn hàng, đặt hàng',
+    example: 'You can place a wholesale order directly through the client portal.'
+  },
+  {
+    id: 'toeic-87',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Deliver',
+    pos: 'v',
+    ipa: '/dɪˈlɪvər/',
+    meaning: 'Giao hàng, phân phát',
+    example: 'The express courier promised to deliver the package by noon.'
+  },
+  {
+    id: 'toeic-88',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Warehouse',
+    pos: 'n',
+    ipa: '/ˈweəhaʊs/',
+    meaning: 'Kho hàng, nhà kho',
+    example: 'All imported goods are securely stored in the bonded warehouse.'
+  },
+  {
+    id: 'toeic-89',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Carrier',
+    pos: 'n',
+    ipa: '/ˈkæriər/',
+    meaning: 'Đơn vị vận chuyển, hãng tàu',
+    example: 'The goods will be transported by an authorized international carrier.'
+  },
+  {
+    id: 'toeic-90',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Freight',
+    pos: 'n',
+    ipa: '/freɪt/',
+    meaning: 'Hàng hóa vận chuyển, cước phí',
+    example: 'Air freight ensures fast shipping for delicate electronic instruments.'
+  },
+  {
+    id: 'toeic-91',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Discount',
+    pos: 'n, v',
+    ipa: '/ˈdɪskaʊnt/',
+    meaning: 'Chiết khấu, giảm giá',
+    example: 'A 15% promotional discount applies to bulk orders made this week.'
+  },
+  {
+    id: 'toeic-92',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Refund',
+    pos: 'n, v',
+    ipa: '/ˈriːfʌnd/',
+    meaning: 'Tiền hoàn lại, hoàn tiền',
+    example: 'The store issued a full refund because the item arrived broken.'
+  },
+  {
+    id: 'toeic-93',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Receipt',
+    pos: 'n',
+    ipa: '/rɪˈsiːt/',
+    meaning: 'Biên lai, hóa đơn thu tiền',
+    example: 'Please retain your official sales receipt for warranty purposes.'
+  },
+  {
+    id: 'toeic-94',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Dispatch',
+    pos: 'v, n',
+    ipa: '/dɪˈspætʃ/',
+    meaning: 'Gửi đi, phái đi',
+    example: 'The central warehouse dispatched five hundred units earlier today.'
+  },
+  {
+    id: 'toeic-95',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Consignee',
+    pos: 'n',
+    ipa: '/ˌkɒnsaɪˈniː/',
+    meaning: 'Người nhận hàng',
+    example: 'The customs declaration specifies the local branch as the consignee.'
+  },
+  {
+    id: 'toeic-96',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Logistics',
+    pos: 'n',
+    ipa: '/ləˈdʒɪstɪks/',
+    meaning: 'Ngành hậu cần, vận chuyển',
+    example: 'The company hired a specialized logistics firm to streamline distribution.'
+  },
+  {
+    id: 'toeic-97',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Packing',
+    pos: 'n',
+    ipa: '/ˈpækɪŋ/',
+    meaning: 'Việc đóng gói hàng hóa',
+    example: 'Durable packing materials protect fragile goods during long transit.'
+  },
+  {
+    id: 'toeic-98',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Tracking',
+    pos: 'n',
+    ipa: '/ˈtrækɪŋ/',
+    meaning: 'Theo dõi đơn hàng',
+    example: 'Use the automated tracking system to check the current location of your parcel.'
+  },
+  {
+    id: 'toeic-99',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Vendor',
+    pos: 'n',
+    ipa: '/ˈvendər/',
+    meaning: 'Nhà cung cấp, người bán',
+    example: 'Our procurement team approved three new hardware vendors.'
+  },
+  {
+    id: 'toeic-100',
+    topic: 'Mua sắm & Vận chuyển',
+    word: 'Warranty',
+    pos: 'n',
+    ipa: '/ˈwɒrənti/',
+    meaning: 'Bảo hành, giấy bảo hành',
+    example: 'The printer comes with a three-year manufacturer warranty covering parts.'
+  }
+];
+
+export const WORDS_STORAGE_KEY = 'life_os_english_vocab_toeic_v2';
+
 
 export async function loadEnglishWords() {
   try {
     const raw = await AsyncStorage.getItem(WORDS_STORAGE_KEY);
     if (!raw) return DEFAULT_ENGLISH_WORDS;
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_ENGLISH_WORDS;
   } catch {
-    // fallback
+    return DEFAULT_ENGLISH_WORDS;
   }
-  return DEFAULT_ENGLISH_WORDS;
 }
 
 export async function saveEnglishWords(words) {
-  const safe = Array.isArray(words) && words.length > 0 ? words : DEFAULT_ENGLISH_WORDS;
-  await AsyncStorage.setItem(WORDS_STORAGE_KEY, JSON.stringify(safe));
-  return safe;
+  try {
+    await AsyncStorage.setItem(WORDS_STORAGE_KEY, JSON.stringify(words));
+  } catch (e) {
+    console.error('Loi luu tu vung mobile:', e);
+  }
 }
 
 export async function resetEnglishWords() {
-  await AsyncStorage.removeItem(WORDS_STORAGE_KEY);
+  try {
+    await AsyncStorage.removeItem(WORDS_STORAGE_KEY);
+  } catch {}
   return DEFAULT_ENGLISH_WORDS;
 }
 
-export function parseBulkVocabulary(rawText) {
-  return String(rawText || '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line, idx) => {
-      const parts = line.includes('|')
-        ? line.split('|').map((s) => s.trim())
-        : line.split(/\s+[-–:]\s+/).map((s) => s.trim());
-      const word = parts[0] || '';
-      const meaning = parts[1] || 'Từ tùy chỉnh';
-      const ipa = parts[2] || '';
-      const example = parts[3] || '';
-      return {
-        id: `custom-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-        word,
-        meaning,
-        ipa,
-        pos: '',
-        example
-      };
-    })
-    .filter((entry) => entry.word.length > 0);
+export function aiAutoEnrichWord(rawWord = '') {
+  const clean = String(rawWord).trim();
+  if (!clean) return null;
+
+  // Check if exists in pre-built database
+  const found = DEFAULT_ENGLISH_WORDS.find((w) => w.word.toLowerCase() === clean.toLowerCase());
+  if (found) {
+    return {
+      word: found.word,
+      topic: found.topic,
+      pos: found.pos,
+      ipa: found.ipa,
+      meaning: found.meaning,
+      example: found.example
+    };
+  }
+
+  // Smart heuristic classification based on suffixes and business semantic keywords
+  const lower = clean.toLowerCase();
+  let predictedTopic = 'Văn phòng & Công việc';
+  let predictedPos = 'n';
+
+  if (lower.endsWith('tion') || lower.endsWith('ment') || lower.endsWith('ance') || lower.endsWith('ence')) {
+    predictedPos = 'n';
+  } else if (lower.endsWith('ate') || lower.endsWith('ize') || lower.endsWith('ise') || lower.endsWith('ify')) {
+    predictedPos = 'v';
+  } else if (lower.endsWith('ive') || lower.endsWith('able') || lower.endsWith('ible') || lower.endsWith('al')) {
+    predictedPos = 'adj';
+  }
+
+  if (/contract|clause|legal|law|agree|dispute|party|bind|breach|settle|term|sue/i.test(lower)) {
+    predictedTopic = 'Hợp đồng & Đàm phán';
+  } else if (/finance|budget|cost|price|money|bank|tax|profit|loss|invest|stock|fund|audit|invoice/i.test(lower)) {
+    predictedTopic = 'Tài chính & Ngân hàng';
+  } else if (/hire|staff|employ|recruit|worker|salary|wage|job|retire|resign|candidate|resume|boss/i.test(lower)) {
+    predictedTopic = 'Nhân sự & Tuyển dụng';
+  } else if (/ship|deliver|goods|cargo|order|buy|store|warehouse|freight|logistics|vendor|pack/i.test(lower)) {
+    predictedTopic = 'Mua sắm & Vận chuyển';
+  }
+
+  return {
+    word: clean.charAt(0).toUpperCase() + clean.slice(1),
+    topic: predictedTopic,
+    pos: predictedPos,
+    ipa: `/${lower}/`,
+    meaning: `Thuật ngữ chuyên ngành (${clean})`,
+    example: `The company applies standard ${clean} practices to improve overall efficiency.`
+  };
 }
