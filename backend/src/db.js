@@ -53,6 +53,7 @@ const SQLITE_SCHEMA = `
     start_time TEXT NOT NULL,
     end_time TEXT,
     category TEXT NOT NULL DEFAULT 'personal',
+    priority TEXT NOT NULL DEFAULT 'other',
     is_completed INTEGER NOT NULL DEFAULT 0,
     reminder_minutes INTEGER NOT NULL DEFAULT 15,
     source TEXT NOT NULL DEFAULT 'local',
@@ -176,6 +177,9 @@ const POSTGRES_SCHEMA = `
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 
+  ALTER TABLE public.schedules
+    ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'other';
+
   CREATE TABLE IF NOT EXISTS public.schedules (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
@@ -184,6 +188,7 @@ const POSTGRES_SCHEMA = `
     start_time TEXT NOT NULL,
     end_time TEXT,
     category TEXT NOT NULL DEFAULT 'personal',
+    priority TEXT NOT NULL DEFAULT 'other',
     is_completed INTEGER NOT NULL DEFAULT 0,
     reminder_minutes INTEGER NOT NULL DEFAULT 15,
     source TEXT NOT NULL DEFAULT 'local',
@@ -191,6 +196,9 @@ const POSTGRES_SCHEMA = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+
+  ALTER TABLE public.schedules
+    ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'other';
 
   CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external
     ON public.schedules(user_id, source, external_id)
@@ -296,6 +304,9 @@ const POSTGRES_SCHEMA = `
     imap_last_error TEXT DEFAULT '',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+
+  ALTER TABLE public.schedules
+    ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'other';
 
   CREATE INDEX IF NOT EXISTS idx_user_preferences_auth_uid
     ON public.user_preferences(auth_uid);
@@ -435,6 +446,11 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   const emailColumns = sqlite.prepare('PRAGMA table_info(email_messages)').all();
   if (!emailColumns.some((col) => col.name === 'is_archived')) {
     sqlite.exec('ALTER TABLE email_messages ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  const scheduleColumns = sqlite.prepare('PRAGMA table_info(schedules)').all();
+  if (!scheduleColumns.some((col) => col.name === 'priority')) {
+    sqlite.exec("ALTER TABLE schedules ADD COLUMN priority TEXT NOT NULL DEFAULT 'other';");
   }
 
   return {

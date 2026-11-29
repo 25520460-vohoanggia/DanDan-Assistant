@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS public.schedules (
   start_time TEXT NOT NULL,
   end_time TEXT,
   category TEXT NOT NULL DEFAULT 'personal',
+  priority TEXT NOT NULL DEFAULT 'other',
   is_completed INTEGER NOT NULL DEFAULT 0,
   reminder_minutes INTEGER NOT NULL DEFAULT 15,
   source TEXT NOT NULL DEFAULT 'local',

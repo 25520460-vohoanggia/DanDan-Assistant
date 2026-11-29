@@ -135,17 +135,42 @@ describe('Life OS Stage 1 & Stage 2 Backend API', () => {
       body: JSON.stringify({
         title: 'Đi bộ chiều',
         startTime: futureIso,
-        category: 'health'
+        category: 'health',
+        priority: 'not_important_urgent'
       })
     });
+
+    await fetch(`${baseUrl}/api/schedules`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        title: 'Nộp báo cáo gấp',
+        startTime: futureIso,
+        category: 'work',
+        priority: 'important_urgent'
+      })
+    });
+
+    const listRes = await fetch(`${baseUrl}/api/schedules`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    const listBody = await listRes.json();
+    const sameTimeActive = listBody.schedules.filter((s) => !s.isCompleted && s.startTime === futureIso);
+    assert.equal(sameTimeActive[0].title, 'Nộp báo cáo gấp');
+    assert.equal(sameTimeActive[0].priority, 'important_urgent');
+    assert.equal(sameTimeActive[1].priority, 'not_important_urgent');
 
     const widgetRes = await fetch(`${baseUrl}/api/schedules/widget-summary`, {
       headers: { Authorization: `Bearer ${authToken}` }
     });
     assert.equal(widgetRes.status, 200);
     const widget = await widgetRes.json();
-    assert.equal(widget.upcomingCount, 1);
-    assert.equal(widget.upcoming[0].title, 'Đi bộ chiều');
+    assert.equal(widget.upcomingCount, 2);
+    assert.equal(widget.upcoming[0].title, 'Nộp báo cáo gấp');
+    assert.equal(widget.upcoming[1].title, 'Đi bộ chiều');
     assert.ok(widget.weather.city);
   });
 

@@ -32,9 +32,9 @@ const SECTION_META = {
   },
   schedules: {
     navLabel: 'Lịch hẹn',
-    crumb: 'Lịch hẹn & Nhắc nhở',
-    title: 'Quản lý Lịch hẹn & Nhắc nhở',
-    subtitle: 'Tạo, theo dõi và đồng bộ lịch hẹn cá nhân theo thời gian thực với ứng dụng Android APK.'
+    crumb: 'Lịch hẹn',
+    title: 'Lịch hẹn',
+    subtitle: 'Tạo, xếp thứ tự theo thời gian & mức độ ưu tiên và đồng bộ theo thời gian thực với ứng dụng Android APK.'
   },
   timers: {
     navLabel: 'Hẹn giờ',

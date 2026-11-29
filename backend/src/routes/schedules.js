@@ -4,6 +4,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { mapSchedule } from '../store.js';
 
 const VALID_CATEGORIES = new Set(['work', 'personal', 'health', 'reminder']);
+const VALID_PRIORITIES = new Set(['important_urgent', 'not_important_urgent', 'other']);
 
 export function createSchedulesRouter(store, requireAuth) {
   const router = express.Router();
@@ -63,6 +64,7 @@ export function createSchedulesRouter(store, requireAuth) {
       const startTime = String(req.body?.startTime || '').trim();
       const endTime = req.body?.endTime ? String(req.body.endTime).trim() : null;
       const category = VALID_CATEGORIES.has(req.body?.category) ? req.body.category : 'personal';
+      const priority = VALID_PRIORITIES.has(req.body?.priority) ? req.body.priority : 'other';
       const reminderMinutes = Math.max(0, Number(req.body?.reminderMinutes ?? 15));
 
       if (!title) {
@@ -78,6 +80,7 @@ export function createSchedulesRouter(store, requireAuth) {
         startTime: new Date(startTime).toISOString(),
         endTime: endTime ? new Date(endTime).toISOString() : null,
         category,
+        priority,
         reminderMinutes
       });
 
@@ -110,6 +113,10 @@ export function createSchedulesRouter(store, requireAuth) {
           req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)
             ? req.body.category
             : existing.category,
+        priority:
+          req.body?.priority !== undefined && VALID_PRIORITIES.has(req.body.priority)
+            ? req.body.priority
+            : existing.priority || 'other',
         isCompleted: req.body?.isCompleted !== undefined ? (req.body.isCompleted ? 1 : 0) : existing.is_completed,
         reminderMinutes:
           req.body?.reminderMinutes !== undefined

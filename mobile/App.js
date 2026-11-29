@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, SafeAreaView, View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import {
+  Animated,
+  AppState,
+  Dimensions,
+  PanResponder,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import {
@@ -24,6 +36,17 @@ import NewsScreen from './src/screens/NewsScreen';
 import EmailScreen from './src/screens/EmailScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 
+const DRAWER_WIDTH = Math.min(280, Math.round(Dimensions.get('window').width * 0.78));
+
+const MENU_ITEMS = [
+  { id: 'home', label: 'Tổng quan', title: 'Tổng quan' },
+  { id: 'schedules', label: 'Lịch hẹn', title: 'Lịch hẹn' },
+  { id: 'timers', label: 'Đếm ngược', title: 'Hẹn giờ & Đếm ngược' },
+  { id: 'news', label: 'Tin tức AI', title: 'Tin tức AI' },
+  { id: 'emails', label: 'Email & Lịch', title: 'Hộp thư AI' },
+  { id: 'settings', label: 'Cài đặt', title: 'Cài đặt & Đồng bộ' }
+];
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -35,6 +58,7 @@ Notifications.setNotificationHandler({
 export default function App() {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('home');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [weather, setWeather] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
@@ -45,10 +69,63 @@ export default function App() {
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
+  const drawerAnim = useRef(new Animated.Value(0)).current;
+  const drawerOpenRef = useRef(false);
   const autoSyncRef = useRef(true);
   const userRef = useRef(null);
   autoSyncRef.current = autoSyncEnabled;
   userRef.current = user;
+  drawerOpenRef.current = drawerOpen;
+
+  const openDrawer = useCallback(() => {
+    setDrawerOpen(true);
+    Animated.timing(drawerAnim, {
+      toValue: 1,
+      duration: 210,
+      useNativeDriver: true
+    }).start();
+  }, [drawerAnim]);
+
+  const closeDrawer = useCallback(() => {
+    Animated.timing(drawerAnim, {
+      toValue: 0,
+      duration: 180,
+      useNativeDriver: true
+    }).start(() => {
+      setDrawerOpen(false);
+    });
+  }, [drawerAnim]);
+
+  // Left-edge swipe (left -> right) to open drawer
+  const edgePanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (evt, gestureState) =>
+        !drawerOpenRef.current &&
+        evt.nativeEvent.pageX <= 36 &&
+        gestureState.dx > 18 &&
+        Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.2,
+      onPanResponderRelease: (_evt, gestureState) => {
+        if (gestureState.dx > 36) {
+          openDrawer();
+        }
+      }
+    })
+  ).current;
+
+  // Swipe left on drawer to close
+  const drawerPanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_evt, gestureState) =>
+        drawerOpenRef.current &&
+        gestureState.dx < -16 &&
+        Math.abs(gestureState.dx) > Math.abs(gestureState.dy),
+      onPanResponderRelease: (_evt, gestureState) => {
+        if (gestureState.dx < -36) {
+          closeDrawer();
+        }
+      }
+    })
+  ).current;
 
   const refreshQueueCount = useCallback(async () => {
     const queue = await getOfflineQueue();
@@ -130,7 +207,6 @@ export default function App() {
       }
 
       if (token && cachedUser) {
-        // Open immediately from local cache so app works smoothly offline
         setUser(cachedUser);
         if (cachedState.weather) setWeather(cachedState.weather);
         if (Array.isArray(cachedState.schedules)) setSchedules(cachedState.schedules);
@@ -146,7 +222,6 @@ export default function App() {
     })();
   }, [loadAll]);
 
-  // Auto-sync when returning to app or when network/4G comes back while permitted
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active' && userRef.current && autoSyncRef.current) {
@@ -188,6 +263,7 @@ export default function App() {
   }
 
   async function handleLogout() {
+    closeDrawer();
     await clearOfflineSessionCache();
     setUser(null);
     setSchedules([]);
@@ -198,13 +274,56 @@ export default function App() {
     setIsOffline(false);
   }
 
+  const activeMeta = MENU_ITEMS.find((item) => item.id === tab) || MENU_ITEMS[0];
+
+  const drawerTranslateX = drawerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-DRAWER_WIDTH, 0]
+  });
+
+  const backdropOpacity = drawerAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1]
+  });
+
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="light" />
       {!user ? (
         <AuthScreen onAuthenticated={() => loadAll({ force: true })} />
       ) : (
-        <>
+        <View style={styles.shell} {...edgePanResponder.panHandlers}>
+          {/* Top Header Bar with 3-bar Menu */}
+          <View style={styles.topHeader}>
+            <TouchableOpacity
+              style={styles.hamburgerBtn}
+              onPress={openDrawer}
+              accessibilityLabel="Mở danh mục công cụ"
+            >
+              <View style={styles.hamburgerLines}>
+                <View style={styles.hamburgerLine} />
+                <View style={styles.hamburgerLine} />
+                <View style={styles.hamburgerLine} />
+              </View>
+              {pendingEmailCount > 0 ? <View style={styles.hamburgerDot} /> : null}
+            </TouchableOpacity>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle} numberOfLines={1}>{activeMeta.title}</Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.syncChip}
+              onPress={() => loadAll({ force: true })}
+              disabled={refreshing}
+            >
+              <View style={[styles.statusDot, isOffline ? styles.statusDotWarn : styles.statusDotOk]} />
+              <Text style={styles.syncChipText}>
+                {refreshing ? 'Đang sync' : isOffline ? 'Offline' : 'Cloud'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           {(isOffline || pendingQueueCount > 0) && (
             <TouchableOpacity
               style={[styles.offlineBanner, isOffline ? styles.offlineBannerWarn : styles.offlineBannerSync]}
@@ -219,6 +338,7 @@ export default function App() {
             </TouchableOpacity>
           )}
 
+          {/* Main Screen Body */}
           <View style={{ flex: 1 }}>
             {tab === 'home' && (
               <HomeScreen
@@ -266,33 +386,68 @@ export default function App() {
             )}
           </View>
 
-          <View style={styles.tabBar}>
-            {[
-              { id: 'home', label: 'Tổng quan' },
-              { id: 'schedules', label: 'Lịch hẹn' },
-              { id: 'timers', label: 'Đếm ngược' },
-              { id: 'news', label: 'Tin tức' },
-              { id: 'emails', label: 'Email', badge: pendingEmailCount },
-              { id: 'settings', label: 'Cài đặt' }
-            ].map((item) => (
-              <TouchableOpacity key={item.id} style={styles.tabItem} onPress={() => setTab(item.id)}>
-                <View style={styles.tabLabelWrap}>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.tabText, tab === item.id && styles.tabTextActive]}
-                  >
-                    {item.label}
-                  </Text>
-                  {item.badge > 0 ? (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{item.badge > 9 ? '9+' : item.badge}</Text>
-                    </View>
-                  ) : null}
+          {/* Left Slide-Over Tool Drawer */}
+          {drawerOpen && (
+            <View style={styles.drawerOverlay} pointerEvents="box-none">
+              <Animated.View style={[styles.drawerBackdrop, { opacity: backdropOpacity }]}>
+                <Pressable style={{ flex: 1 }} onPress={closeDrawer} />
+              </Animated.View>
+
+              <Animated.View
+                style={[styles.drawerPanel, { width: DRAWER_WIDTH, transform: [{ translateX: drawerTranslateX }] }]}
+                {...drawerPanResponder.panHandlers}
+              >
+                <View style={styles.drawerHeader}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>
+                      {(user.fullName || user.email || 'U').trim().slice(0, 1).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.drawerTitle} numberOfLines={1}>{user.fullName || 'Life OS'}</Text>
+                    <Text style={styles.drawerSub} numberOfLines={1}>{user.email}</Text>
+                  </View>
+                  <TouchableOpacity onPress={closeDrawer} style={styles.drawerCloseBtn}>
+                    <Text style={styles.drawerCloseText}>✕</Text>
+                  </TouchableOpacity>
                 </View>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </>
+
+                <Text style={styles.drawerSectionLabel}>DANH MỤC CÔNG CỤ</Text>
+                <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
+                  {MENU_ITEMS.map((item) => {
+                    const active = tab === item.id;
+                    const badge = item.id === 'emails' ? pendingEmailCount : 0;
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[styles.drawerItem, active && styles.drawerItemActive]}
+                        onPress={() => {
+                          setTab(item.id);
+                          closeDrawer();
+                        }}
+                      >
+                        <Text style={[styles.drawerItemText, active && styles.drawerItemTextActive]}>
+                          {item.label}
+                        </Text>
+                        {badge > 0 ? (
+                          <View style={styles.badge}>
+                            <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
+                          </View>
+                        ) : null}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                <View style={styles.drawerFooter}>
+                  <Text style={styles.drawerFooterText}>
+                    Vuốt từ mép trái màn hình sang phải để mở nhanh danh mục
+                  </Text>
+                </View>
+              </Animated.View>
+            </View>
+          )}
+        </View>
       )}
     </SafeAreaView>
   );
@@ -300,6 +455,66 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0b1020' },
+  shell: { flex: 1, position: 'relative' },
+  topHeader: {
+    height: 54,
+    backgroundColor: '#0f172a',
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b',
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12
+  },
+  hamburgerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#131a2e',
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative'
+  },
+  hamburgerLines: {
+    width: 18,
+    gap: 4
+  },
+  hamburgerLine: {
+    height: 2,
+    borderRadius: 2,
+    backgroundColor: '#e2e8f0'
+  },
+  hamburgerDot: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#ef4444'
+  },
+  headerTitle: {
+    color: '#f8fafc',
+    fontSize: 17,
+    fontWeight: '800'
+  },
+  syncChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#131a2e',
+    borderWidth: 1,
+    borderColor: '#1e293b'
+  },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusDotOk: { backgroundColor: '#10b981' },
+  statusDotWarn: { backgroundColor: '#f59e0b' },
+  syncChipText: { color: '#cbd5e1', fontSize: 11.5, fontWeight: '700' },
   offlineBanner: {
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -319,26 +534,84 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center'
   },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: '#131a2e',
-    borderTopWidth: 1,
-    borderTopColor: '#1e293b',
-    paddingVertical: 10,
-    paddingHorizontal: 4
+  drawerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 50,
+    flexDirection: 'row'
   },
-  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  tabLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  tabText: { color: '#94a3b8', fontSize: 11, fontWeight: '600' },
-  tabTextActive: { color: '#818cf8', fontWeight: '800' },
-  badge: {
-    backgroundColor: '#ef4444',
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    paddingHorizontal: 4,
+  drawerBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(2, 6, 23, 0.68)'
+  },
+  drawerPanel: {
+    height: '100%',
+    backgroundColor: '#0f172a',
+    borderRightWidth: 1,
+    borderRightColor: '#1e293b',
+    paddingTop: 18,
+    paddingHorizontal: 14,
+    paddingBottom: 16
+  },
+  drawerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingBottom: 14,
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b'
+  },
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: '#6366f1',
     alignItems: 'center',
     justifyContent: 'center'
   },
-  badgeText: { color: '#ffffff', fontSize: 10, fontWeight: '800' }
+  avatarText: { color: '#ffffff', fontWeight: '800', fontSize: 16 },
+  drawerTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '800' },
+  drawerSub: { color: '#94a3b8', fontSize: 11.5, marginTop: 1 },
+  drawerCloseBtn: { padding: 6 },
+  drawerCloseText: { color: '#94a3b8', fontSize: 16, fontWeight: '700' },
+  drawerSectionLabel: {
+    color: '#64748b',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+    paddingHorizontal: 6
+  },
+  drawerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    marginBottom: 4
+  },
+  drawerItemActive: {
+    backgroundColor: 'rgba(99, 102, 241, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(129, 140, 248, 0.4)'
+  },
+  drawerItemText: { color: '#cbd5e1', fontSize: 14.5, fontWeight: '600' },
+  drawerItemTextActive: { color: '#ffffff', fontWeight: '800' },
+  badge: {
+    backgroundColor: '#ef4444',
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  badgeText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  drawerFooter: {
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b'
+  },
+  drawerFooterText: { color: '#64748b', fontSize: 11.5, lineHeight: 16 }
 });

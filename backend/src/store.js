@@ -28,6 +28,7 @@ export function mapSchedule(row) {
     startTime: row.start_time,
     endTime: row.end_time,
     category: row.category,
+    priority: row.priority || 'other',
     isCompleted: Boolean(row.is_completed),
     reminderMinutes: row.reminder_minutes,
     source: row.source,
@@ -253,12 +254,12 @@ export function createSqlStore(db) {
         sql += ' AND start_time <= ?';
         params.push(to);
       }
-      sql += ' ORDER BY is_completed ASC, start_time ASC';
+      sql += ` ORDER BY is_completed ASC, start_time ASC, CASE priority WHEN 'important_urgent' THEN 1 WHEN 'not_important_urgent' THEN 2 ELSE 3 END ASC`;
       return db.all(sql, params);
     },
     async listUpcomingSchedules(userCtx, limit = 3) {
       return db.all(
-        `SELECT * FROM schedules WHERE user_id = ? AND is_completed = 0 ORDER BY start_time ASC LIMIT ?`,
+        `SELECT * FROM schedules WHERE user_id = ? AND is_completed = 0 ORDER BY start_time ASC, CASE priority WHEN 'important_urgent' THEN 1 WHEN 'not_important_urgent' THEN 2 ELSE 3 END ASC LIMIT ?`,
         [userCtx.id, limit]
       );
     },
@@ -267,8 +268,8 @@ export function createSqlStore(db) {
     },
     async createSchedule(userCtx, data) {
       return db.get(
-        `INSERT INTO schedules (user_id, title, description, start_time, end_time, category, reminder_minutes, source)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'local') RETURNING *`,
+        `INSERT INTO schedules (user_id, title, description, start_time, end_time, category, priority, reminder_minutes, source)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'local') RETURNING *`,
         [
           userCtx.id,
           data.title,
@@ -276,6 +277,7 @@ export function createSqlStore(db) {
           data.startTime,
           data.endTime,
           data.category,
+          data.priority || 'other',
           data.reminderMinutes
         ]
       );
@@ -283,7 +285,7 @@ export function createSqlStore(db) {
     async updateSchedule(userCtx, id, data) {
       return db.get(
         `UPDATE schedules
-         SET title = ?, description = ?, start_time = ?, end_time = ?, category = ?,
+         SET title = ?, description = ?, start_time = ?, end_time = ?, category = ?, priority = ?,
              is_completed = ?, reminder_minutes = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND user_id = ? RETURNING *`,
         [
@@ -292,6 +294,7 @@ export function createSqlStore(db) {
           data.startTime,
           data.endTime,
           data.category,
+          data.priority || 'other',
           data.isCompleted,
           data.reminderMinutes,
           id,
@@ -815,7 +818,10 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
       }
       if (from) query = query.gte('start_time', from);
       if (to) query = query.lte('start_time', to);
-      query = query.order('is_completed', { ascending: true }).order('start_time', { ascending: true });
+      query = query
+        .order('is_completed', { ascending: true })
+        .order('start_time', { ascending: true })
+        .order('priority', { ascending: true });
       return unwrap(await query);
     },
     async listUpcomingSchedules(userCtx, limit = 3) {
@@ -846,6 +852,7 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
             start_time: data.startTime,
             end_time: data.endTime,
             category: data.category,
+            priority: data.priority || 'other',
             reminder_minutes: data.reminderMinutes,
             source: 'local'
           })
@@ -863,6 +870,7 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
             start_time: data.startTime,
             end_time: data.endTime,
             category: data.category,
+            priority: data.priority || 'other',
             is_completed: data.isCompleted,
             reminder_minutes: data.reminderMinutes,
             updated_at: new Date().toISOString()
