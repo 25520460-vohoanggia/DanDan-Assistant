@@ -1,15 +1,34 @@
 {
   "name": "life-os-assistant",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Personal Virtual Assistant (Stage 1): Backend API, Desktop Web Dashboard, and Android APK App",
+  "description": "Personal Virtual Assistant (Stage 2 Unified Web + API + Android APK)",
   "scripts": {
-    "dev": "node scripts/dev-local.mjs",
-    "dev:backend": "npm --prefix backend run dev",
-    "start:backend": "npm --prefix backend start",
-    "dev:web": "npm --prefix web run dev",
-    "build:web": "npm --prefix web run build",
-    "test:backend": "npm --prefix backend test"
+    "dev": "node backend/src/server.js --dev",
+    "build": "vite build --config web/vite.config.js",
+    "start": "node backend/src/server.js",
+    "preview": "npm run build && npm start",
+    "test": "node --test backend/tests/api.test.js",
+    "build:web": "npm run build",
+    "test:backend": "npm test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "imapflow": "^2.12.2",
+    "jsonwebtoken": "^9.0.2",
+    "lucide-react": "^0.469.0",
+    "mailparser": "^3.15.0",
+    "pg": "^8.13.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.5"
   }
 }

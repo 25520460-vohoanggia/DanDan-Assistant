@@ -1,20 +1,60 @@
-import 'dotenv/config';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import express from 'express';
 import { createApp } from './app.js';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '../..');
+
+dotenv.config({ path: path.join(rootDir, '.env') });
+dotenv.config({ path: path.join(rootDir, 'backend', '.env') });
+
 const PORT = Number(process.env.PORT || 4000);
+const isDevMode = process.argv.includes('--dev') || process.env.DEV_VITE === 'true';
+const distDir = path.join(rootDir, 'dist');
+const distIndexPath = path.join(distDir, 'index.html');
 
 try {
-  const { app, db, scheduler } = await createApp();
+  const { app, db, scheduler } = await createApp({
+    mountFrontend: async (expressApp) => {
+      if (isDevMode) {
+        const { createServer } = await import('vite');
+        const vite = await createServer({
+          configFile: path.join(rootDir, 'web', 'vite.config.js'),
+          server: { middlewareMode: true },
+          appType: 'spa'
+        });
+        expressApp.use(vite.middlewares);
+        return;
+      }
+
+      if (fs.existsSync(distIndexPath)) {
+        expressApp.use(express.static(distDir));
+        expressApp.get('*', (_req, res) => {
+          res.sendFile(distIndexPath);
+        });
+      }
+    }
+  });
+
   if (process.env.DISABLE_BACKGROUND_JOBS !== 'true') {
     scheduler.start();
   }
+
   app.listen(PORT, () => {
+    const uiMode = isDevMode
+      ? 'vite-dev'
+      : fs.existsSync(distIndexPath)
+        ? 'static-dist'
+        : 'api-only';
     console.log(
-      `Life OS Backend (Stage 2) listening on http://localhost:${PORT} [db=${db.mode}, jobs=${scheduler.getStatus().running ? 'on' : 'off'}]`
+      `Life OS Unified Server (Stage 2) running on http://localhost:${PORT} [ui=${uiMode}, db=${db.mode}, jobs=${scheduler.getStatus().running ? 'on' : 'off'}]`
     );
   });
 } catch (err) {
-  console.error('\n[Backend Startup Error]', err.message);
+  console.error('\n[Server Startup Error]', err.message);
   console.error(err);
   process.exit(1);
 }

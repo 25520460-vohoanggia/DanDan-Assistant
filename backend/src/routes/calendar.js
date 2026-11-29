@@ -46,7 +46,7 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
     '/google/callback',
     asyncHandler(async (req, res) => {
       const { code, state } = req.query;
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+      const frontendUrl = process.env.FRONTEND_URL || `${req.protocol}://${req.get('host')}`;
       if (!code || !state) {
         return res.redirect(`${frontendUrl}/?gcal=error`);
       }

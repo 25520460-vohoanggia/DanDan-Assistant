@@ -23,7 +23,8 @@ export async function createApp({
   supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY,
   useLocalSqlite = process.env.USE_LOCAL_SQLITE === 'true',
   dbPath = process.env.DB_PATH || './data/life_os.db',
-  jwtSecret = process.env.JWT_SECRET || 'dev-secret-change-me'
+  jwtSecret = process.env.JWT_SECRET || 'dev-secret-change-me',
+  mountFrontend = null
 } = {}) {
   let store;
   if (databaseUrl.trim()) {
@@ -61,6 +62,14 @@ export async function createApp({
   app.use('/api/calendar', createCalendarRouter(store, jwtSecret, requireAuth));
   app.use('/api/news', createNewsRouter(store, requireAuth, scheduler));
   app.use('/api/emails', createEmailsRouter(store, requireAuth));
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint không tồn tại.' });
+  });
+
+  if (typeof mountFrontend === 'function') {
+    await mountFrontend(app);
+  }
 
   app.use((err, _req, res, _next) => {
     console.error('Unhandled error:', err);

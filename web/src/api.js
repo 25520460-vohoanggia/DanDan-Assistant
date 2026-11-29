@@ -28,7 +28,7 @@ async function request(path, options = {}) {
       headers
     });
   } catch {
-    throw new Error('Không kết nối được tới Backend (:4000). Hãy kiểm tra đã chạy npm run dev chưa.');
+    throw new Error('Không kết nối được tới máy chủ API. Vui lòng kiểm tra kết nối mạng hoặc thử tải lại.');
   }
 
   if (wantRawText) {
@@ -47,7 +47,7 @@ async function request(path, options = {}) {
     throw new Error(
       data.error ||
         (res.status >= 500
-          ? 'Backend (:4000) chưa chạy hoặc gặp lỗi. Hãy chạy npm run dev ở thư mục gốc.'
+          ? 'Máy chủ API chưa sẵn sàng hoặc đang gặp lỗi.'
           : `Lỗi máy chủ (${res.status})`)
     );
   }

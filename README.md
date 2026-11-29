@@ -42,61 +42,48 @@ Nếu đã có thư mục trên máy và muốn lấy bản mới nhất:
 git pull origin main
 ```
 
-### 3. Cài đặt thư viện (Backend & Web)
+### 3. Cài đặt thư viện (Gộp chung Web + Backend chỉ 1 lệnh)
 Chạy tại thư mục gốc dự án:
 ```powershell
-npm --prefix backend install
-npm --prefix web install
+npm install
 ```
 
 ### 4. Cấu hình Database (Đã cài sẵn Supabase Cloud trên GitHub!)
 Project trên GitHub đã cấu hình sẵn kết nối tới **Supabase (`troly-canhan-ai`)** bằng **Supabase Auth + Publishable Key + Row Level Security (RLS)** (an toàn công khai, **không cần nhập mật khẩu Database**!).
 
-- **Mặc định (Chạy thẳng lên Supabase Cloud — khuyên dùng):**
-  Không cần chỉnh gì thêm! Khi chạy `npm run dev`, hệ thống tự nối tới `https://kozcrlzkipndwdxffqpn.supabase.co` (`[db=supabase-api]`).
+- **Mặc định (Chạy thẳng lên Supabase Cloud — đồng bộ giữa Local, Web Vercel & Mobile):**
+  Không cần chỉnh gì thêm! Khi chạy `npm run dev` hoặc đưa lên Vercel, hệ thống tự nối tới cùng 1 project Supabase (`https://kozcrlzkipndwdxffqpn.supabase.co`, `[db=supabase-api]`).
   > *Mẹo:* Khi tạo tài khoản mới trên Supabase, mặc định Supabase sẽ gửi email xác nhận. Nếu muốn đăng ký xong vào dùng ngay không cần bấm link email, hãy vào [Supabase Auth → Email Provider](https://supabase.com/dashboard/project/kozcrlzkipndwdxffqpn/auth/providers) và tắt mục **Confirm email**.
 
 - **Nếu muốn chạy offline cục bộ (SQLite):**
-  Đặt `USE_LOCAL_SQLITE=true` trong `backend/.env`.
+  Đặt `USE_LOCAL_SQLITE=true` trong `.env` (hoặc `backend/.env`).
 
 - **Tùy chọn nâng cao (Kết nối trực tiếp PostgreSQL):**
-  Nếu muốn dùng `DATABASE_URL`, lấy URI **Session pooler** tại nút **Connect** trên [Supabase Dashboard](https://supabase.com/dashboard/project/kozcrlzkipndwdxffqpn) và dán vào `DATABASE_URL=` trong `backend/.env`.
+  Nếu muốn dùng `DATABASE_URL`, lấy URI **Session pooler** tại nút **Connect** trên [Supabase Dashboard](https://supabase.com/dashboard/project/kozcrlzkipndwdxffqpn) và dán vào `DATABASE_URL=` trong `.env`.
 
-### 5. Khởi chạy Backend & Web Dashboard ở Local
+### 5. Khởi chạy ứng dụng hợp nhất (Web + API trên cùng 1 cổng `:4000`)
 
-#### Cách nhanh nhất (1 lệnh chạy cả Backend + Web cùng lúc):
-Tại thư mục gốc dự án, chạy:
+Chỉ cần **1 lệnh duy nhất** tại thư mục gốc dự án:
 ```powershell
 npm run dev
 ```
-Lệnh này tự động tạo `backend/.env` nếu chưa có, đồng thời bật cả **Backend (`:4000`)** và **Web (`:5173`)**.
+Lệnh này khởi chạy đồng thời Express API (`/api/*`) và Vite React Dashboard ngay trên **`http://localhost:4000`** (không tách cổng frontend/backend nữa).
 
-#### Hoặc mở 2 cửa sổ PowerShell chạy riêng:
-
-**Terminal 1 — Chạy Backend (`http://localhost:4000`):**
-```powershell
-npm run start:backend
-```
-*(Bắt buộc phải chạy Backend trước khi đăng nhập/đăng ký trên Web, nếu không Vite sẽ báo lỗi `ECONNREFUSED` ở `/api/auth/register`).*
-
-Kiểm tra Backend đang chạy và đang dùng DB nào bằng cách mở trình duyệt vào:
+Kiểm tra nhanh trạng thái server & DB:
 - `http://localhost:4000/api/health`
-  - `"database": "postgres"` → đang nối **Supabase Cloud**
+  - `"database": "supabase-api"` / `"postgres"` → đang đồng bộ **Supabase Cloud**
   - `"database": "sqlite"` → đang chạy **SQLite Local**
 
-**Terminal 2 — Chạy Web Dashboard (`http://localhost:5173`):**
+### 6. Kiểm tra test & build bản Web hoàn chỉnh
 ```powershell
-npm run dev:web
-```
-Sau đó mở trình duyệt tại **`http://localhost:5173`** để đăng ký tài khoản, tạo lịch hẹn, hẹn giờ và theo dõi thời tiết.
+# Chạy toàn bộ kiểm thử tự động Backend
+npm test
 
-### 6. Kiểm tra test & build ở Local
-```powershell
-# Chạy kiểm thử tự động Backend (4 test cases)
-npm run test:backend
+# Build bản production (ra thư mục dist/)
+npm run build
 
-# Build thử bản production cho Web
-npm run build:web
+# Chạy bản production hợp nhất (Express phục vụ cả dist/ lẫn /api/*)
+npm start
 ```
 
 ---
@@ -190,19 +177,19 @@ IMAP_PASS=
 
 ### 2. Chạy kiểm thử tự động & build kiểm tra trên Windows
 ```powershell
-# Chạy toàn bộ test Backend (bao gồm Stage 1 & Stage 2)
-npm run test:backend
+# Chạy toàn bộ test (Stage 1 & Stage 2)
+npm test
 
-# Build kiểm tra Web Dashboard
-npm run build:web
+# Build kiểm tra Web (ra dist/)
+npm run build
 
-# Khởi động cả Backend (:4000) + Web (:5173)
+# Khởi động server hợp nhất (http://localhost:4000)
 npm run dev
 ```
 
 ### 3. Cách test nhanh các tính năng Giai đoạn 2
 1. **Tin tức 4h & tự xóa lúc 00:00 / Lưu 7 ngày:**
-   - Mở Web (`http://localhost:5173`) → tab **Tin tức AI** (hoặc tab **Tin tức** trên Mobile App).
+   - Mở Web (`http://localhost:4000`) → tab **Tin tức AI** (hoặc tab **Tin tức** trên Mobile App).
    - Bấm **Cập nhật ngay** để gọi `POST /api/news/refresh` và xem tóm tắt + `aiHighlights`.
    - Bấm **Lưu 7 ngày** trên một tin quan trọng, sau đó kiểm tra bộ lọc **Đã lưu (7 ngày)** và thử nút **Dọn tin hết hạn**.
 2. **Phân loại Email & Xác nhận thêm Lịch hẹn:**
@@ -219,15 +206,15 @@ npm run dev
 
 ---
 
-## Triển khai lên Vercel từ GitHub (Gộp Web + Backend API)
+## Triển khai lên Vercel từ GitHub (1 Project hợp nhất — không cần chỉnh Root Directory)
 
-Dự án đã được cấu hình sẵn [`vercel.json`](./vercel.json) và [`api/index.js`](./api/index.js) để chạy đồng thời **Web Dashboard (`web/`)** và **Backend API (`/api/*`)** trên cùng một project Vercel (mặc định kết nối Supabase `supabase-api`):
+Dự án đã được gộp thành 1 project thống nhất tại thư mục gốc với [`package.json`](./package.json), [`vercel.json`](./vercel.json) và [`api/index.js`](./api/index.js) (mặc định dùng chung Supabase Cloud nên dữ liệu đồng bộ giữa bản Web online, Localhost và Mobile):
 
 1. Đăng nhập [Vercel](https://vercel.com), chọn **Add New… → Project** và import repo GitHub `troly_canhan_AI`.
-2. Giữ nguyên **Root Directory** là `./` (thư mục gốc). Vercel sẽ tự đọc `vercel.json`:
-   - `installCommand`: `npm install --prefix backend && npm install --prefix web`
-   - `buildCommand`: `npm run build:web`
-   - `outputDirectory`: `web/dist`
+2. Giữ nguyên mọi cài đặt mặc định (**Root Directory** để trống `./`, không chọn `web` hay bật Override):
+   - `Install Command`: `npm install` (cài tại thư mục gốc)
+   - `Build Command`: `npm run build` (xuất ra `dist/`)
+   - `Output Directory`: `dist`
    - Rewrite `/api/(.*)` → `/api/index.js` (Express serverless handler).
 3. *(Tùy chọn)* Trong **Settings → Environment Variables**, thêm nếu muốn dùng:
    - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (hoặc `DATABASE_URL` Postgres Session Pooler — nếu để trống hệ thống dùng sẵn cấu hình Supabase mặc định).
