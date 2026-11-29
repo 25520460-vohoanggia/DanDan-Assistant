@@ -69,8 +69,8 @@ const PRESETS = [
 ];
 
 const FOOD_MODES = [
-  { key: 'mix', emoji: '🌾🍬🧂', label: 'Hỗn hợp' },
-  { key: 'seed', emoji: '🌾', label: 'Hạt' },
+  { key: 'mix', emoji: '🍪', label: 'Bánh quy' },
+  { key: 'seed', emoji: '🌾', label: 'Hạt giống' },
   { key: 'sugar', emoji: '🍬', label: 'Đường' },
   { key: 'salt', emoji: '🧂', label: 'Muối' },
 ];
@@ -236,7 +236,7 @@ export default function FocusSection({ timers = [], onReload }) {
       {(topTimer || totalSeconds > 0) && (
         <div className="glass-card" style={{ padding: '16px 20px' }}>
           <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', marginBottom: 10, margin: '0 0 10px' }}>
-            🐜 Mini Game Tổ Kiến
+            🐜 Hành trình tập trung — Đang tha mồi về tổ...
           </p>
           <AntNestScene
             progress={progress}
