@@ -157,6 +157,49 @@ const SQLITE_SCHEMA = `
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS finance_transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    platform TEXT NOT NULL DEFAULT 'other',
+    type TEXT NOT NULL DEFAULT 'expense',
+    amount REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'VND',
+    category TEXT NOT NULL DEFAULT 'Khác',
+    description TEXT NOT NULL DEFAULT '',
+    transaction_time TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'manual',
+    raw_notification TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_finance_user_time
+    ON finance_transactions(user_id, transaction_time DESC);
+
+  CREATE INDEX IF NOT EXISTS idx_finance_user_platform
+    ON finance_transactions(user_id, platform, type);
+
+  CREATE TABLE IF NOT EXISTS health_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    log_date TEXT NOT NULL,
+    sleep_hours REAL NOT NULL DEFAULT 7.0,
+    sleep_quality TEXT NOT NULL DEFAULT 'good',
+    steps INTEGER NOT NULL DEFAULT 0,
+    energy_score INTEGER NOT NULL DEFAULT 80,
+    water_ml INTEGER NOT NULL DEFAULT 2000,
+    notes TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE(user_id, log_date)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_health_user_date
+    ON health_logs(user_id, log_date DESC);
 `;
 
 const POSTGRES_SCHEMA = `
@@ -311,6 +354,47 @@ const POSTGRES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_user_preferences_auth_uid
     ON public.user_preferences(auth_uid);
 
+  CREATE TABLE IF NOT EXISTS public.finance_transactions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    platform TEXT NOT NULL DEFAULT 'other',
+    type TEXT NOT NULL DEFAULT 'expense',
+    amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'VND',
+    category TEXT NOT NULL DEFAULT 'Khác',
+    description TEXT NOT NULL DEFAULT '',
+    transaction_time TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    source TEXT NOT NULL DEFAULT 'manual',
+    raw_notification TEXT DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_finance_user_time
+    ON public.finance_transactions(user_id, transaction_time DESC);
+
+  CREATE INDEX IF NOT EXISTS idx_finance_user_platform
+    ON public.finance_transactions(user_id, platform, type);
+
+  CREATE TABLE IF NOT EXISTS public.health_logs (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    log_date DATE NOT NULL,
+    sleep_hours DOUBLE PRECISION NOT NULL DEFAULT 7.0,
+    sleep_quality TEXT NOT NULL DEFAULT 'good',
+    steps INTEGER NOT NULL DEFAULT 0,
+    energy_score INTEGER NOT NULL DEFAULT 80,
+    water_ml INTEGER NOT NULL DEFAULT 2000,
+    notes TEXT DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_health_user_date UNIQUE(user_id, log_date)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_health_user_date
+    ON public.health_logs(user_id, log_date DESC);
+
   ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.timers ENABLE ROW LEVEL SECURITY;
@@ -318,6 +402,8 @@ const POSTGRES_SCHEMA = `
   ALTER TABLE public.news_items ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.email_messages ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.user_preferences ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.finance_transactions ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.health_logs ENABLE ROW LEVEL SECURITY;
 `;
 
 /**

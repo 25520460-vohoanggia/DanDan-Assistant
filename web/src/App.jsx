@@ -13,7 +13,9 @@ import {
   Newspaper,
   Mail,
   ChevronRight,
-  BellRing
+  BellRing,
+  Wallet,
+  Heart
 } from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import { applyWebTheme, getSavedWebThemeColor } from './theme';
@@ -24,6 +26,8 @@ import FocusSection from './components/FocusSection';
 import CalendarSyncSection from './components/CalendarSyncSection';
 import NewsDigestSection from './components/NewsDigestSection';
 import EmailTriageSection from './components/EmailTriageSection';
+import FinanceSection from './components/FinanceSection';
+import HealthSection from './components/HealthSection';
 import ThemeCustomizerCard from './components/ThemeCustomizerCard';
 import './focus-styles.css';
 
@@ -40,10 +44,22 @@ const SECTION_META = {
     subtitle: 'Tạo, xếp thứ tự theo thời gian & mức độ ưu tiên và đồng bộ theo thời gian thực với ứng dụng Android APK.'
   },
   timers: {
-    navLabel: 'Hẹn giờ',
-    crumb: 'Hẹn giờ & Đếm ngược',
-    title: 'Bộ đếm giờ & Hẹn giờ',
-    subtitle: 'Tạo nhanh các phiên tập trung Pomodoro và đồng bộ trạng thái đếm ngược lên Widget.'
+    navLabel: 'Tập trung',
+    crumb: 'Tập trung & Xây tổ kiến',
+    title: 'Tập trung & Xây tổ kiến',
+    subtitle: 'Tạo nhanh các phiên tập trung Pomodoro, nuôi chú kiến thợ vận chuyển lương thực và học từ vựng tiếng Anh.'
+  },
+  finance: {
+    navLabel: 'Thu chi & Ví',
+    crumb: 'Quản lý Thu chi & Ví',
+    title: 'Quản lý Thu chi Đa nền tảng (MoMo, ZaloPay, Ngân hàng)',
+    subtitle: 'Tự động quét thông báo biến động số dư SMS/Push notification và thống kê tài chính trực quan.'
+  },
+  health: {
+    navLabel: 'Sức khỏe & Lối sống',
+    crumb: 'Sức khỏe & Lối sống AI',
+    title: 'Nhịp sinh học & Gợi ý Lối sống AI',
+    subtitle: 'Thuật toán kết hợp chỉ số giấc ngủ, thời tiết thực tế và lịch trình hôm nay để đưa ra khuyến nghị đi chơi hay nghỉ ngơi.'
   },
   news: {
     navLabel: 'Tin tức AI',
@@ -200,6 +216,8 @@ export default function App() {
     { id: 'dashboard', label: SECTION_META.dashboard.navLabel, icon: LayoutDashboard },
     { id: 'schedules', label: SECTION_META.schedules.navLabel, icon: Calendar, count: activeSchedulesCount },
     { id: 'timers', label: SECTION_META.timers.navLabel, icon: Target, count: runningTimersCount },
+    { id: 'finance', label: SECTION_META.finance.navLabel, icon: Wallet },
+    { id: 'health', label: SECTION_META.health.navLabel, icon: Heart },
     { id: 'news', label: SECTION_META.news.navLabel, icon: Newspaper, count: newsCount },
     { id: 'emails', label: SECTION_META.emails.navLabel, icon: Mail, badge: pendingEmailCount },
     { id: 'calendar', label: SECTION_META.calendar.navLabel, icon: RefreshCw },
@@ -280,7 +298,7 @@ export default function App() {
             </div>
             <div>
               <div style={{ fontWeight: 700, fontSize: 15 }}>Life OS</div>
-              <div className="muted" style={{ fontSize: 11.5 }}>Giai đoạn 2 — AI Assistant</div>
+              <div className="muted" style={{ fontSize: 11.5 }}>Giai đoạn 3 — AI Assistant</div>
             </div>
           </div>
           <button
@@ -378,6 +396,8 @@ export default function App() {
 
         {tab === 'schedules' && <ScheduleSection schedules={schedules} onReload={loadAll} />}
         {tab === 'timers' && <FocusSection timers={timers} onReload={loadAll} />}
+        {tab === 'finance' && <FinanceSection />}
+        {tab === 'health' && <HealthSection />}
         {tab === 'news' && (
           <NewsDigestSection
             refreshTrigger={stage2Tick}

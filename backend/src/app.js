@@ -9,6 +9,8 @@ import { createWeatherRouter } from './routes/weather.js';
 import { createCalendarRouter } from './routes/calendar.js';
 import { createNewsRouter } from './routes/news.js';
 import { createEmailsRouter } from './routes/emails.js';
+import { createFinanceRouter } from './routes/finance.js';
+import { createHealthRouter } from './routes/health.js';
 import { createStage2Scheduler } from './services/schedulerService.js';
 import {
   createSqlStore,
@@ -47,7 +49,7 @@ export async function createApp({
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      stage: 2,
+      stage: 3,
       service: 'life-os-backend',
       database: store.mode,
       scheduler: scheduler.getStatus(),
@@ -62,6 +64,8 @@ export async function createApp({
   app.use('/api/calendar', createCalendarRouter(store, jwtSecret, requireAuth));
   app.use('/api/news', createNewsRouter(store, requireAuth, scheduler));
   app.use('/api/emails', createEmailsRouter(store, requireAuth));
+  app.use('/api/finance', createFinanceRouter(store, requireAuth));
+  app.use('/api/health-lifestyle', createHealthRouter(store, requireAuth));
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint không tồn tại.' });

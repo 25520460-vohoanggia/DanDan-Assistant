@@ -318,5 +318,17 @@ export const api = {
   deleteEmail,
   ingestEmail,
   confirmEmailEvent,
-  dismissEmailEvent
+  dismissEmailEvent,
+
+  // --- Stage 3: Finance & Health ---
+  getFinanceSummary: () => request('/api/finance/summary'),
+  getFinanceTransactions: (params = {}) => request(`/api/finance/transactions?${buildQuery(params)}`),
+  createFinanceTransaction: (payload) => request('/api/finance/transactions', { method: 'POST', body: JSON.stringify(payload) }),
+  parseFinanceNotification: (payload) => request('/api/finance/parse-notification', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteFinanceTransaction: (id) => request(`/api/finance/transactions/${id}`, { method: 'DELETE' }),
+
+  getHealthDaily: () => request('/api/health-lifestyle/daily'),
+  logHealth: (payload) => request('/api/health-lifestyle/log', { method: 'POST', body: JSON.stringify(payload) }),
+  getHealthRecent: (days = 7) => request(`/api/health-lifestyle/recent?days=${days}`),
+  getLifestyleAdvice: () => request('/api/health-lifestyle/lifestyle-advice')
 };

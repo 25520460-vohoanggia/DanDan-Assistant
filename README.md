@@ -156,6 +156,20 @@ npm start
     - Web (`web/`): nâng cấp `NewsDigestSection` (tìm kiếm, chọn chủ đề, thêm RSS tùy chỉnh) và `EmailTriageSection` (cài đặt kết nối Gmail/IMAP thật, lọc ưu tiên/lưu trữ, xóa email).
     - Mobile (`mobile/`): đồng bộ đầy đủ modal cấu hình **IMAP**, chọn **Chủ đề & RSS**, tìm kiếm, lưu trữ/xóa trên `NewsScreen` và `EmailScreen`.
 
+- **Giai đoạn 3 (Hiện tại — Tài chính Đa nền tảng, Sức khỏe AI & Màn hình chờ Học từ vựng):**
+  - **Quản lý Thu chi & Bóc tách thông báo Ngân hàng / Ví điện tử (`/api/finance`):**
+    - `POST /api/finance/parse-notification` — AI tự động nhận diện và bóc tách số tiền (+/-), đơn vị thụ hưởng, loại giao dịch từ thông báo MoMo, ZaloPay, ShopeePay, Vietcombank, Techcombank, MB Bank, TPBank...
+    - `GET /api/finance/summary` — tổng hợp tổng thu nhập, tổng chi tiêu, số dư tiết kiệm ròng và biểu đồ phân bổ danh mục.
+    - `GET / POST / DELETE /api/finance/transactions` — danh sách giao dịch, lọc theo nền tảng/danh mục và thêm/xóa giao dịch.
+    - Android APK Native Service: `BankingNotificationListenerService.kt` tự động bắt thông báo biến động số dư và gửi về API.
+  - **Sức khỏe & Lối sống thông minh (`/api/health-lifestyle`):**
+    - `GET /api/health-lifestyle/daily` & `POST /api/health-lifestyle/log` — theo dõi thời gian ngủ, chất lượng giấc ngủ, bước chân, nước uống.
+    - **Thuật toán AI Lifestyle Advisor:** Phân tích chéo **Giấc ngủ + Thời tiết hiện tại + Lịch trình hôm nay** để đưa ra khuyến nghị thực tế (ngày đẹp trời thích hợp chạy bộ/đi chơi hay cơ thể cần chợp mắt nghỉ ngơi).
+  - **Mục "Tập trung" & Mini Game Xây tổ kiến:**
+    - Cuộn thời gian dạng iPhone Drum Wheel Picker (Giờ/Phút/Giây).
+    - Chú kiến thợ 🐜 tha lương thực (hạt ngũ cốc 🌾, đường 🍬, muối 🧂) về tổ, đồ ăn hết dần đúng khi hết thời gian hẹn.
+    - Màn hình chờ Standby không giữ sáng màn hình, hiển thị 100 từ vựng tiếng Anh offline khi mở sáng màn hình.
+
 ---
 
 ## Cấu hình & Kiểm thử Giai đoạn 2 ở Local (Windows)

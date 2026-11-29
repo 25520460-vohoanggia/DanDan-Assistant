@@ -46,6 +46,8 @@ import ScheduleScreen from './src/screens/ScheduleScreen';
 import TimersScreen from './src/screens/TimersScreen';
 import NewsScreen from './src/screens/NewsScreen';
 import EmailScreen from './src/screens/EmailScreen';
+import FinanceScreen from './src/screens/FinanceScreen';
+import HealthScreen from './src/screens/HealthScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 
 const DRAWER_WIDTH = Math.min(280, Math.round(Dimensions.get('window').width * 0.78));
@@ -54,6 +56,8 @@ const MENU_ITEMS = [
   { id: 'home', label: 'Tổng quan', title: 'Tổng quan' },
   { id: 'schedules', label: 'Lịch hẹn', title: 'Lịch hẹn' },
   { id: 'timers', label: 'Tập trung', title: 'Tập trung & Xây tổ kiến' },
+  { id: 'finance', label: 'Thu chi & Ví', title: 'Thu chi & Ví điện tử' },
+  { id: 'health', label: 'Sức khỏe AI', title: 'Sức khỏe & Giấc ngủ AI' },
   { id: 'news', label: 'Tin tức AI', title: 'Tin tức AI' },
   { id: 'emails', label: 'Email & Lịch', title: 'Hộp thư AI' },
   { id: 'settings', label: 'Cài đặt', title: 'Cài đặt & Đồng bộ' }
@@ -387,6 +391,8 @@ function MainApp() {
                 onOfflineUpdate={handleOfflineTimersChange}
               />
             )}
+            {tab === 'finance' && <FinanceScreen />}
+            {tab === 'health' && <HealthScreen />}
             {tab === 'news' && <NewsScreen />}
             {tab === 'emails' && (
               <EmailScreen

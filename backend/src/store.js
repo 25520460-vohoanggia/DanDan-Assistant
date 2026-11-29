@@ -50,6 +50,41 @@ export function mapTimer(row) {
   };
 }
 
+export function mapFinanceTransaction(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    platform: row.platform,
+    type: row.type,
+    amount: Number(row.amount) || 0,
+    currency: row.currency || 'VND',
+    category: row.category,
+    description: row.description,
+    transactionTime: toIso(row.transaction_time),
+    source: row.source || 'manual',
+    rawNotification: row.raw_notification || '',
+    createdAt: toIso(row.created_at)
+  };
+}
+
+export function mapHealthLog(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    logDate: typeof row.log_date === 'string' ? row.log_date.slice(0, 10) : toIso(row.log_date)?.slice(0, 10),
+    sleepHours: Number(row.sleep_hours) || 0,
+    sleepQuality: row.sleep_quality || 'good',
+    steps: Number(row.steps) || 0,
+    energyScore: Number(row.energy_score) || 80,
+    waterMl: Number(row.water_ml) || 2000,
+    notes: row.notes || '',
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at)
+  };
+}
+
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DEFAULT_NEWS_TOPICS = ['tech', 'vietnam', 'business', 'world'];
@@ -616,6 +651,106 @@ export function createSqlStore(db) {
         ]
       );
       return mapUserPreferences(row);
+    },
+
+    // --- Finance (Stage 3) ---
+    async listFinanceTransactions(userCtx, { limit = 50, offset = 0, platform = null, type = null, category = null, q = '' } = {}) {
+      let sql = 'SELECT * FROM finance_transactions WHERE user_id = ?';
+      const params = [userCtx.id];
+      if (platform) {
+        sql += ' AND platform = ?';
+        params.push(platform);
+      }
+      if (type) {
+        sql += ' AND type = ?';
+        params.push(type);
+      }
+      if (category) {
+        sql += ' AND category = ?';
+        params.push(category);
+      }
+      if (q) {
+        sql += ' AND (description LIKE ? OR raw_notification LIKE ?)';
+        params.push(`%${q}%`, `%${q}%`);
+      }
+      sql += ' ORDER BY transaction_time DESC, id DESC LIMIT ? OFFSET ?';
+      params.push(limit, offset);
+      const rows = await db.all(sql, params);
+      return rows.map(mapFinanceTransaction);
+    },
+    async createFinanceTransaction(userCtx, payload) {
+      const row = await db.get(
+        `INSERT INTO finance_transactions (
+           user_id, auth_uid, platform, type, amount, currency, category, description, transaction_time, source, raw_notification
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        [
+          userCtx.id,
+          userCtx.authUid || null,
+          payload.platform || 'other',
+          payload.type || 'expense',
+          Number(payload.amount) || 0,
+          payload.currency || 'VND',
+          payload.category || 'Khác',
+          String(payload.description || '').trim(),
+          toIso(payload.transactionTime) || new Date().toISOString(),
+          payload.source || 'manual',
+          payload.rawNotification || ''
+        ]
+      );
+      return mapFinanceTransaction(row);
+    },
+    async deleteFinanceTransaction(userCtx, id) {
+      const res = await db.run('DELETE FROM finance_transactions WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      return res.changes > 0;
+    },
+    async getAllFinanceTransactionsForSummary(userCtx) {
+      const rows = await db.all('SELECT * FROM finance_transactions WHERE user_id = ? ORDER BY transaction_time DESC', [userCtx.id]);
+      return rows.map(mapFinanceTransaction);
+    },
+
+    // --- Health & Lifestyle (Stage 3) ---
+    async getHealthLogByDate(userCtx, logDate) {
+      const dateStr = String(logDate || '').slice(0, 10);
+      const row = await db.get('SELECT * FROM health_logs WHERE user_id = ? AND log_date = ?', [userCtx.id, dateStr]);
+      return mapHealthLog(row);
+    },
+    async upsertHealthLog(userCtx, payload) {
+      const dateStr = String(payload.logDate || new Date().toISOString()).slice(0, 10);
+      const row = await db.get(
+        `INSERT INTO health_logs (
+           user_id, auth_uid, log_date, sleep_hours, sleep_quality, steps, energy_score, water_ml, notes, updated_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(user_id, log_date) DO UPDATE SET
+           sleep_hours = excluded.sleep_hours,
+           sleep_quality = excluded.sleep_quality,
+           steps = excluded.steps,
+           energy_score = excluded.energy_score,
+           water_ml = excluded.water_ml,
+           notes = excluded.notes,
+           updated_at = CURRENT_TIMESTAMP
+         RETURNING *`,
+        [
+          userCtx.id,
+          userCtx.authUid || null,
+          dateStr,
+          Number(payload.sleepHours) || 7.0,
+          payload.sleepQuality || 'good',
+          Number(payload.steps) || 0,
+          Number(payload.energyScore) || 80,
+          Number(payload.waterMl) || 2000,
+          String(payload.notes || '').trim()
+        ]
+      );
+      return mapHealthLog(row);
+    },
+    async getRecentHealthLogs(userCtx, limitDays = 7) {
+      const rows = await db.all(
+        'SELECT * FROM health_logs WHERE user_id = ? ORDER BY log_date DESC LIMIT ?',
+        [userCtx.id, limitDays]
+      );
+      return rows.map(mapHealthLog);
     }
   };
 }
@@ -1250,6 +1385,110 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
           .single()
       );
       return mapUserPreferences(row);
+    },
+
+    // --- Finance (Stage 3) ---
+    async listFinanceTransactions(userCtx, { limit = 50, offset = 0, platform = null, type = null, category = null, q = '' } = {}) {
+      let query = userCtx.sb
+        .from('finance_transactions')
+        .select('*')
+        .eq('user_id', userCtx.id)
+        .order('transaction_time', { ascending: false })
+        .range(offset, offset + limit - 1);
+      if (platform) query = query.eq('platform', platform);
+      if (type) query = query.eq('type', type);
+      if (category) query = query.eq('category', category);
+      if (q) query = query.ilike('description', `%${q}%`);
+      const rows = unwrap(await query) || [];
+      return rows.map(mapFinanceTransaction);
+    },
+    async createFinanceTransaction(userCtx, payload) {
+      const row = unwrap(
+        await userCtx.sb
+          .from('finance_transactions')
+          .insert({
+            user_id: userCtx.id,
+            auth_uid: userCtx.authUid,
+            platform: payload.platform || 'other',
+            type: payload.type || 'expense',
+            amount: Number(payload.amount) || 0,
+            currency: payload.currency || 'VND',
+            category: payload.category || 'Khác',
+            description: String(payload.description || '').trim(),
+            transaction_time: toIso(payload.transactionTime) || new Date().toISOString(),
+            source: payload.source || 'manual',
+            raw_notification: payload.rawNotification || ''
+          })
+          .select('*')
+          .single()
+      );
+      return mapFinanceTransaction(row);
+    },
+    async deleteFinanceTransaction(userCtx, id) {
+      const deleted = unwrap(
+        await userCtx.sb.from('finance_transactions').delete().eq('id', id).eq('user_id', userCtx.id).select('id')
+      );
+      return (deleted?.length || 0) > 0;
+    },
+    async getAllFinanceTransactionsForSummary(userCtx) {
+      const rows = unwrap(
+        await userCtx.sb
+          .from('finance_transactions')
+          .select('*')
+          .eq('user_id', userCtx.id)
+          .order('transaction_time', { ascending: false })
+      ) || [];
+      return rows.map(mapFinanceTransaction);
+    },
+
+    // --- Health & Lifestyle (Stage 3) ---
+    async getHealthLogByDate(userCtx, logDate) {
+      const dateStr = String(logDate || '').slice(0, 10);
+      const row = unwrap(
+        await userCtx.sb
+          .from('health_logs')
+          .select('*')
+          .eq('user_id', userCtx.id)
+          .eq('log_date', dateStr)
+          .maybeSingle()
+      );
+      return mapHealthLog(row);
+    },
+    async upsertHealthLog(userCtx, payload) {
+      const dateStr = String(payload.logDate || new Date().toISOString()).slice(0, 10);
+      const row = unwrap(
+        await userCtx.sb
+          .from('health_logs')
+          .upsert(
+            {
+              user_id: userCtx.id,
+              auth_uid: userCtx.authUid,
+              log_date: dateStr,
+              sleep_hours: Number(payload.sleepHours) || 7.0,
+              sleep_quality: payload.sleepQuality || 'good',
+              steps: Number(payload.steps) || 0,
+              energy_score: Number(payload.energyScore) || 80,
+              water_ml: Number(payload.waterMl) || 2000,
+              notes: String(payload.notes || '').trim(),
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: 'user_id,log_date' }
+          )
+          .select('*')
+          .single()
+      );
+      return mapHealthLog(row);
+    },
+    async getRecentHealthLogs(userCtx, limitDays = 7) {
+      const rows = unwrap(
+        await userCtx.sb
+          .from('health_logs')
+          .select('*')
+          .eq('user_id', userCtx.id)
+          .order('log_date', { ascending: false })
+          .limit(limitDays)
+      ) || [];
+      return rows.map(mapHealthLog);
     }
   };
 }

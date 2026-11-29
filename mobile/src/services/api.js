@@ -217,7 +217,24 @@ export const mobileApi = {
   ingestEmail: (payload) => request('/api/emails/ingest', { method: 'POST', body: JSON.stringify(payload) }),
   confirmEmailEvent: (id, overrides = {}) =>
     request(`/api/emails/${id}/confirm-event`, { method: 'POST', body: JSON.stringify(overrides) }),
-  dismissEmailEvent: (id) => request(`/api/emails/${id}/dismiss-event`, { method: 'POST' })
+  dismissEmailEvent: (id) => request(`/api/emails/${id}/dismiss-event`, { method: 'POST' }),
+
+  // Stage 3: Finance & Health / Lifestyle Advisor
+  getFinanceSummary: () => request('/api/finance/summary'),
+  getFinanceTransactions: ({ limit, offset, platform, type, category, q } = {}) =>
+    request(`/api/finance/transactions${buildQuery({ limit, offset, platform, type, category, q })}`),
+  createFinanceTransaction: (payload) =>
+    request('/api/finance/transactions', { method: 'POST', body: JSON.stringify(payload) }),
+  parseFinanceNotification: (payload) =>
+    request('/api/finance/parse-notification', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteFinanceTransaction: (id) =>
+    request(`/api/finance/transactions/${id}`, { method: 'DELETE' }),
+
+  getHealthDaily: () => request('/api/health-lifestyle/daily'),
+  logHealth: (payload) =>
+    request('/api/health-lifestyle/log', { method: 'POST', body: JSON.stringify(payload) }),
+  getHealthRecent: (days = 7) =>
+    request(`/api/health-lifestyle/recent${buildQuery({ days })}`)
 };
 
 export async function flushOfflineQueue() {
@@ -240,6 +257,10 @@ export async function flushOfflineQueue() {
         await mobileApi.createTimer(item.payload);
       } else if (item.type === 'updateTimer' && item.targetId) {
         await mobileApi.updateTimer(item.targetId, item.payload);
+      } else if (item.type === 'createFinanceTransaction') {
+        await mobileApi.createFinanceTransaction(item.payload);
+      } else if (item.type === 'logHealth') {
+        await mobileApi.logHealth(item.payload);
       }
       flushed += 1;
     } catch (err) {

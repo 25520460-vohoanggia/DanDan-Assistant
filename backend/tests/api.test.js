@@ -1,4 +1,4 @@
-import { describe, it, before, after } from 'node:test';
+import { describe, it, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +17,7 @@ import { decryptSecret, encryptSecret } from '../src/services/cryptoService.js';
 import { validateCustomRssFeed } from '../src/services/newsDigestService.js';
 import { htmlToPlainText } from '../src/services/emailTriageService.js';
 
-describe('Life OS Stage 1 & Stage 2 Backend API', () => {
+describe('Life OS Stage 1, Stage 2 & Stage 3 Backend API', () => {
   let server;
   let dbInstance;
   let schedulerInstance;
@@ -536,6 +536,124 @@ describe('Life OS Stage 1 & Stage 2 Backend API', () => {
       body: JSON.stringify({ accessToken: 'tok', newPassword: '123' })
     });
     assert.equal(badResetRes.status, 400);
+  });
+
+  test('tracks multi-platform finance transactions and parses Vietnamese banking notifications (Stage 3)', async () => {
+    // 1. Parse MoMo notification with autoSave=true
+    const momoNotif = 'MoMo: Bạn đã thanh toán thành công 45.000đ cho The Coffee House. Mã GD: 123456';
+    const parseRes = await fetch(`${baseUrl}/api/finance/parse-notification`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ text: momoNotif, autoSave: true })
+    });
+    assert.equal(parseRes.status, 200);
+    const parseData = await parseRes.json();
+    assert.equal(parseData.parsed.platform, 'momo');
+    assert.equal(parseData.parsed.type, 'expense');
+    assert.equal(parseData.parsed.amount, 45000);
+    assert.equal(parseData.parsed.category, 'Ăn uống');
+    assert.ok(parseData.savedItem);
+
+    // 2. Parse Vietcombank income notification
+    const vcbNotif = 'SD TK 0123... +5,000,000 VND luc 29-11-2026 09:15. So du: 15,420,000 VND. ND: Luong thang 11';
+    const vcbRes = await fetch(`${baseUrl}/api/finance/parse-notification`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ text: vcbNotif, autoSave: true })
+    });
+    assert.equal(vcbRes.status, 200);
+    const vcbData = await vcbRes.json();
+    assert.equal(vcbData.parsed.platform, 'vcb');
+    assert.equal(vcbData.parsed.type, 'income');
+    assert.equal(vcbData.parsed.amount, 5000000);
+    assert.equal(vcbData.parsed.category, 'Lương/Thu nhập');
+
+    // 3. Create manual transaction
+    const createTxRes = await fetch(`${baseUrl}/api/finance/transactions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        platform: 'shopeepay',
+        type: 'expense',
+        amount: 150000,
+        category: 'Mua sắm',
+        description: 'Tai nghe Bluetooth'
+      })
+    });
+    assert.equal(createTxRes.status, 201);
+    const createdTx = (await createTxRes.json()).item;
+    assert.equal(createdTx.amount, 150000);
+
+    // 4. Get finance summary
+    const summaryRes = await fetch(`${baseUrl}/api/finance/summary`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(summaryRes.status, 200);
+    const summaryData = await summaryRes.json();
+    assert.ok(summaryData.summary.totalIncome >= 5000000);
+    assert.ok(summaryData.summary.totalExpense >= 195000);
+    assert.ok(summaryData.recent.length >= 3);
+
+    // 5. Delete transaction
+    const delTxRes = await fetch(`${baseUrl}/api/finance/transactions/${createdTx.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(delTxRes.status, 200);
+    assert.equal((await delTxRes.json()).ok, true);
+  });
+
+  test('records daily health metrics and provides smart lifestyle advice combining sleep and weather (Stage 3)', async () => {
+    // 1. Post daily health log
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const logRes = await fetch(`${baseUrl}/api/health-lifestyle/log`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        logDate: todayStr,
+        sleepHours: 7.5,
+        sleepQuality: 'good',
+        steps: 6800,
+        energyScore: 88,
+        waterMl: 2200,
+        notes: 'Ngủ sâu, thức dậy sảng khoái'
+      })
+    });
+    assert.equal(logRes.status, 200);
+    const logData = await logRes.json();
+    assert.equal(logData.log.sleepHours, 7.5);
+    assert.equal(logData.log.steps, 6800);
+    assert.ok(logData.lifestyleAdvice);
+    assert.ok(logData.lifestyleAdvice.lifestyleScore >= 50);
+
+    // 2. Get daily health and advice
+    const dailyRes = await fetch(`${baseUrl}/api/health-lifestyle/daily`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(dailyRes.status, 200);
+    const dailyData = await dailyRes.json();
+    assert.equal(dailyData.log.sleepHours, 7.5);
+    assert.ok(Array.isArray(dailyData.lifestyleAdvice.suggestions));
+
+    // 3. Get recent health history
+    const recentRes = await fetch(`${baseUrl}/api/health-lifestyle/recent?days=7`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(recentRes.status, 200);
+    const recentData = await recentRes.json();
+    assert.ok(recentData.logs.length >= 1);
   });
 });
 
