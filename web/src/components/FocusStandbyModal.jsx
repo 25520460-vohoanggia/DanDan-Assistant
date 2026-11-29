@@ -8,6 +8,8 @@ export default function FocusStandbyModal({
   progress,
   totalPieces,
   foodMode,
+  selectedMinutes = 25,
+  inventoryState = null,
   word,
   wordIndex,
   totalWords,
@@ -39,7 +41,8 @@ export default function FocusStandbyModal({
           progress={progress}
           isRunning={!isFinished}
           isCompleted={isFinished}
-          foodMode={foodMode}
+          selectedMinutes={selectedMinutes}
+          inventoryState={inventoryState}
           compact
         />
 

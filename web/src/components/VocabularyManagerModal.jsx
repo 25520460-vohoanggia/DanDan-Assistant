@@ -1,37 +1,86 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Plus, RotateCcw, Search, Trash2, Edit3, X, Upload } from 'lucide-react';
-import { parseBulkVocabulary } from '../data/englishWords100';
+import { 
+  BookOpen, 
+  Plus, 
+  RotateCcw, 
+  Search, 
+  Trash2, 
+  Edit3, 
+  X, 
+  Sparkles, 
+  CheckCircle2,
+  Tag
+} from 'lucide-react';
+import { 
+  TOEIC_TOPICS, 
+  loadEnglishWords, 
+  saveEnglishWords, 
+  resetEnglishWords, 
+  aiAutoEnrichWord 
+} from '../data/englishWords100';
 
 export default function VocabularyManagerModal({
-  words,
+  words: initialWords,
   onSaveWords,
   onResetWords,
   onClose
 }) {
+  const [words, setWords] = useState(() => initialWords || loadEnglishWords());
+  const [selectedTopic, setSelectedTopic] = useState('Tất cả');
   const [search, setSearch] = useState('');
+  
+  // Form inputs
   const [editingId, setEditingId] = useState(null);
   const [wordInput, setWordInput] = useState('');
+  const [topicInput, setTopicInput] = useState('Văn phòng & Công việc');
+  const [posInput, setPosInput] = useState('noun');
   const [ipaInput, setIpaInput] = useState('');
   const [meaningInput, setMeaningInput] = useState('');
   const [exampleInput, setExampleInput] = useState('');
-
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkText, setBulkText] = useState('');
-  const [bulkMode, setBulkMode] = useState('append'); // 'append' | 'replace'
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSuccessMsg, setAiSuccessMsg] = useState(null);
 
   const filtered = useMemo(() => {
+    let list = words;
+    if (selectedTopic !== 'Tất cả') {
+      list = list.filter((w) => w.topic === selectedTopic);
+    }
     const q = search.trim().toLowerCase();
-    if (!q) return words;
-    return words.filter(
+    if (!q) return list;
+    return list.filter(
       (item) =>
         item.word.toLowerCase().includes(q) ||
-        item.meaning.toLowerCase().includes(q)
+        item.meaning.toLowerCase().includes(q) ||
+        (item.topic && item.topic.toLowerCase().includes(q))
     );
-  }, [words, search]);
+  }, [words, selectedTopic, search]);
+
+  function persistList(newList) {
+    setWords(newList);
+    saveEnglishWords(newList);
+    if (onSaveWords) onSaveWords(newList);
+  }
+
+  function handleReset() {
+    if (window.confirm('Bạn có chắc muốn đặt lại về 100 từ TOEIC chuẩn không?')) {
+      const reset = resetEnglishWords();
+      setWords(reset);
+      if (onResetWords) onResetWords(reset);
+      if (onSaveWords) onSaveWords(reset);
+    }
+  }
+
+  function handleDelete(id) {
+    if (words.length <= 1) return;
+    const updated = words.filter((w) => w.id !== id);
+    persistList(updated);
+  }
 
   function startEdit(item) {
     setEditingId(item.id);
     setWordInput(item.word);
+    setTopicInput(item.topic || 'Văn phòng & Công việc');
+    setPosInput(item.pos || 'noun');
     setIpaInput(item.ipa || '');
     setMeaningInput(item.meaning);
     setExampleInput(item.example || '');
@@ -40,16 +89,58 @@ export default function VocabularyManagerModal({
   function clearForm() {
     setEditingId(null);
     setWordInput('');
+    setTopicInput('Văn phòng & Công việc');
+    setPosInput('noun');
     setIpaInput('');
     setMeaningInput('');
     setExampleInput('');
+    setAiSuccessMsg(null);
+  }
+
+  // Chức năng AI Tự động hoàn thiện (Phân loại chủ đề, IPA, Ví dụ)
+  function handleAiAutoEnrich() {
+    const raw = wordInput.trim();
+    if (!raw) {
+      alert('Vui lòng nhập từ tiếng Anh trước khi bấm AI hoàn thiện!');
+      return;
+    }
+    setAiLoading(true);
+
+    setTimeout(() => {
+      const enriched = aiAutoEnrichWord(raw);
+      setTopicInput(enriched.topic);
+      setPosInput(enriched.pos);
+      setIpaInput(enriched.ipa);
+      if (!meaningInput.trim()) {
+        setMeaningInput(enriched.meaning);
+      }
+      setExampleInput(enriched.example);
+      setAiLoading(false);
+      setAiSuccessMsg(`✨ AI đã tự phân loại chủ đề "${enriched.topic}", phiên âm IPA và câu ví dụ!`);
+      setTimeout(() => setAiSuccessMsg(null), 4000);
+    }, 250);
   }
 
   function handleSaveSingle(e) {
     e.preventDefault();
     const cleanWord = wordInput.trim();
-    const cleanMeaning = meaningInput.trim();
-    if (!cleanWord || !cleanMeaning) return;
+    let cleanMeaning = meaningInput.trim();
+    if (!cleanWord) return;
+
+    // Nếu người dùng chưa điền đầy đủ, tự động chạy AI để bổ sung
+    let finalTopic = topicInput;
+    let finalIpa = ipaInput.trim();
+    let finalPos = posInput;
+    let finalExample = exampleInput.trim();
+
+    if (!finalIpa || !cleanMeaning || !finalExample) {
+      const enriched = aiAutoEnrichWord(cleanWord);
+      if (!finalTopic) finalTopic = enriched.topic;
+      if (!finalPos) finalPos = enriched.pos;
+      if (!finalIpa) finalIpa = enriched.ipa;
+      if (!cleanMeaning) cleanMeaning = enriched.meaning;
+      if (!finalExample) finalExample = enriched.example;
+    }
 
     if (editingId) {
       const updated = words.map((w) =>
@@ -57,90 +148,164 @@ export default function VocabularyManagerModal({
           ? {
               ...w,
               word: cleanWord,
-              ipa: ipaInput.trim(),
+              topic: finalTopic,
+              pos: finalPos,
+              ipa: finalIpa,
               meaning: cleanMeaning,
-              example: exampleInput.trim()
+              example: finalExample
             }
           : w
       );
-      onSaveWords(updated);
+      persistList(updated);
       clearForm();
       return;
     }
 
     const newItem = {
-      id: `custom-${Date.now()}`,
+      id: `word-${Date.now()}`,
       word: cleanWord,
-      ipa: ipaInput.trim(),
-      pos: '',
+      topic: finalTopic,
+      pos: finalPos,
+      ipa: finalIpa,
       meaning: cleanMeaning,
-      example: exampleInput.trim()
+      example: finalExample
     };
-    onSaveWords([newItem, ...words]);
+    persistList([newItem, ...words]);
     clearForm();
   }
 
-  function handleBulkApply() {
-    const parsed = parseBulkVocabulary(bulkText);
-    if (parsed.length === 0) return;
-    if (bulkMode === 'replace') {
-      onSaveWords(parsed);
-    } else {
-      onSaveWords([...parsed, ...words]);
-    }
-    setBulkText('');
-    setBulkOpen(false);
-  }
-
   return (
-    <div className="standby-backdrop" role="dialog" aria-modal="true" aria-label="Kho từ vựng tiếng Anh offline">
-      <div className="standby-panel vocab-modal-panel">
-        <div className="card-title" style={{ marginBottom: 10 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <BookOpen size={18} color="var(--primary-ink)" />
-            Kho {words.length} từ tiếng Anh (Offline)
-          </span>
+    <div className="standby-backdrop" role="dialog" aria-modal="true" aria-label="Kho từ vựng tiếng Anh TOEIC">
+      <div className="standby-panel vocab-modal-panel max-w-4xl" style={{ maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
+        {/* Header */}
+        <div className="card-title" style={{ marginBottom: 8, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ width: 36, height: 36, borderRadius: 12, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
+              <BookOpen size={20} />
+            </div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <strong style={{ fontSize: 16 }}>Kho từ vựng TOEIC 600+</strong>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(99, 102, 241, 0.14)', color: '#6366f1' }}>
+                  {words.length} từ
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
+                Chuẩn 5 chủ đề cốt lõi · AI tự động phân loại chủ đề, phiên âm & ví dụ
+              </p>
+            </div>
+          </div>
           <button type="button" className="drawer-close-btn" onClick={onClose} aria-label="Đóng kho từ vựng">
             <X size={16} />
           </button>
         </div>
 
-        <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
-          Mỗi lần màn hình sáng lại trong chế độ Màn hình chờ, hệ thống hiển thị ngẫu nhiên 1 từ từ kho lưu ngay trên máy. Bạn có thể bổ sung hoặc thay thế tùy thích.
-        </p>
+        {/* Lọc theo 5 chủ đề cốt lõi */}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+          {['Tất cả', ...TOEIC_TOPICS].map((topic) => {
+            const active = selectedTopic === topic;
+            return (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => setSelectedTopic(topic)}
+                className={`btn ${active ? 'btn-primary' : 'btn-secondary'}`}
+                style={{
+                  fontSize: 12,
+                  padding: '4px 11px',
+                  borderRadius: 999,
+                  fontWeight: active ? 700 : 500
+                }}
+              >
+                {topic}
+              </button>
+            );
+          })}
+        </div>
 
-        <form onSubmit={handleSaveSingle} className="vocab-form-box">
-          <div className="grid-2" style={{ gap: 8 }}>
+        {/* Form thêm / sửa từ vựng có hỗ trợ AI Auto-enrich */}
+        <form onSubmit={handleSaveSingle} className="vocab-form-box" style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 14 }}>
+          {aiSuccessMsg && (
+            <div style={{ marginBottom: 8, padding: '6px 12px', borderRadius: 8, background: 'rgba(16, 185, 129, 0.12)', color: '#059669', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={14} />
+              <span>{aiSuccessMsg}</span>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 1fr auto', gap: 8, marginBottom: 8 }}>
             <input
               className="input"
-              placeholder="Từ tiếng Anh (vd: diligence)"
+              placeholder="Nhập từ tiếng Anh (vd: negotiate, budget, invoice...)"
               value={wordInput}
               onChange={(e) => setWordInput(e.target.value)}
               required
             />
+            <select
+              className="select"
+              value={topicInput}
+              onChange={(e) => setTopicInput(e.target.value)}
+            >
+              {TOEIC_TOPICS.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+            <select
+              className="select"
+              value={posInput}
+              onChange={(e) => setPosInput(e.target.value)}
+            >
+              <option value="noun">Danh từ (n)</option>
+              <option value="verb">Động từ (v)</option>
+              <option value="adjective">Tính từ (adj)</option>
+              <option value="adverb">Trạng từ (adv)</option>
+            </select>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleAiAutoEnrich}
+              disabled={aiLoading || !wordInput.trim()}
+              style={{
+                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(236, 72, 153, 0.15))',
+                border: '1px solid rgba(99, 102, 241, 0.3)',
+                color: '#6366f1',
+                fontWeight: 700,
+                fontSize: 12.5,
+                whiteSpace: 'nowrap'
+              }}
+              title="AI tự động phân loại chủ đề, điền phiên âm IPA, nghĩa và câu ví dụ"
+            >
+              <Sparkles size={14} style={{ marginRight: 4 }} />
+              {aiLoading ? 'Đang phân tích...' : '🤖 AI Hoàn thiện'}
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 2fr', gap: 8, marginBottom: 8 }}>
             <input
               className="input"
-              placeholder="Phiên âm IPA (tùy chọn)"
+              placeholder="Phiên âm IPA (vd: /nɪˈɡoʊ.ʃi.eɪt/)"
               value={ipaInput}
               onChange={(e) => setIpaInput(e.target.value)}
             />
+            <input
+              className="input"
+              placeholder="Nghĩa tiếng Việt (vd: đàm phán, thương lượng)"
+              value={meaningInput}
+              onChange={(e) => setMeaningInput(e.target.value)}
+              required
+            />
           </div>
+
           <input
             className="input"
-            placeholder="Nghĩa tiếng Việt (vd: sự siêng năng)"
-            value={meaningInput}
-            onChange={(e) => setMeaningInput(e.target.value)}
-            required
-          />
-          <input
-            className="input"
-            placeholder="Câu ví dụ ngắn (tùy chọn)"
+            placeholder="Câu ví dụ thực tế (vd: They negotiated a new contract with suppliers.)"
             value={exampleInput}
             onChange={(e) => setExampleInput(e.target.value)}
+            style={{ marginBottom: 10 }}
           />
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="submit" className="btn btn-primary" style={{ padding: '8px 14px', fontSize: 13 }}>
-              <Plus size={14} /> {editingId ? 'Lưu thay thế từ' : 'Bổ sung từ mới'}
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="submit" className="btn btn-primary" style={{ padding: '7px 15px', fontSize: 13, fontWeight: 700 }}>
+              <Plus size={14} /> {editingId ? 'Lưu thay thế từ' : 'Thêm từ vựng mới'}
             </button>
             {editingId && (
               <button type="button" className="btn btn-secondary" onClick={clearForm}>
@@ -150,46 +315,16 @@ export default function VocabularyManagerModal({
             <button
               type="button"
               className="btn btn-secondary"
-              style={{ marginLeft: 'auto' }}
-              onClick={() => setBulkOpen((v) => !v)}
+              style={{ marginLeft: 'auto', fontSize: 12 }}
+              onClick={handleReset}
+              title="Khôi phục lại 100 từ TOEIC chuẩn ban đầu"
             >
-              <Upload size={14} /> Nhập / Thay thế hàng loạt
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={onResetWords}>
-              <RotateCcw size={14} /> 100 từ gốc
+              <RotateCcw size={13} style={{ marginRight: 4 }} /> Khôi phục 100 từ gốc
             </button>
           </div>
         </form>
 
-        {bulkOpen && (
-          <div className="vocab-bulk-box">
-            <div style={{ fontSize: 12.5, fontWeight: 700, marginBottom: 6 }}>
-              Dán mỗi dòng theo dạng: <code>word | nghĩa tiếng Việt | /ipa/ | ví dụ</code>
-            </div>
-            <textarea
-              className="textarea"
-              rows={4}
-              value={bulkText}
-              onChange={(e) => setBulkText(e.target.value)}
-              placeholder={'focus | tập trung | /ˈfəʊkəs/ | Keep your focus.\nsugar | đường ngọt'}
-            />
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-              <select
-                className="select"
-                style={{ width: 230 }}
-                value={bulkMode}
-                onChange={(e) => setBulkMode(e.target.value)}
-              >
-                <option value="append">Bổ sung vào danh sách hiện tại</option>
-                <option value="replace">Thay thế toàn bộ bộ từ</option>
-              </select>
-              <button type="button" className="btn btn-primary" onClick={handleBulkApply}>
-                Áp dụng danh sách
-              </button>
-            </div>
-          </div>
-        )}
-
+        {/* Ô tìm kiếm */}
         <div style={{ position: 'relative', marginBottom: 10 }}>
           <Search
             size={14}
@@ -201,27 +336,53 @@ export default function VocabularyManagerModal({
             style={{ paddingLeft: 32 }}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm trong kho từ tiếng Anh..."
+            placeholder={`Tìm kiếm trong ${filtered.length} từ vựng (từ vựng, nghĩa, chủ đề)...`}
           />
         </div>
 
-        <div className="vocab-list-scroll">
+        {/* Danh sách từ vựng */}
+        <div className="vocab-list-scroll" style={{ flex: 1, overflowY: 'auto' }}>
           {filtered.map((item) => (
-            <div key={item.id} className="list-item" style={{ padding: '10px 12px' }}>
+            <div key={item.id} className="list-item" style={{ padding: '10px 14px', alignItems: 'flex-start' }}>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: 14.5 }}>{item.word}</strong>
-                  {item.ipa && <span className="muted" style={{ fontSize: 12 }}>{item.ipa}</span>}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 3 }}>
+                  <strong style={{ fontSize: 15, color: 'var(--text)' }}>{item.word}</strong>
+                  {item.pos && (
+                    <span style={{ fontSize: 11, fontStyle: 'italic', color: 'var(--muted)', background: 'var(--surface-2)', padding: '1px 6px', borderRadius: 4 }}>
+                      {item.pos}
+                    </span>
+                  )}
+                  {item.ipa && (
+                    <span className="muted" style={{ fontSize: 12.5, fontFamily: 'monospace' }}>
+                      {item.ipa}
+                    </span>
+                  )}
+                  {item.topic && (
+                    <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: 'rgba(99, 102, 241, 0.1)', color: '#6366f1', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                      <Tag size={10} />
+                      {item.topic}
+                    </span>
+                  )}
                 </div>
-                <div className="muted" style={{ marginTop: 2 }}>{item.meaning}</div>
+                
+                <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>
+                  {item.meaning}
+                </div>
+
+                {item.example && (
+                  <div style={{ fontSize: 12, color: 'var(--muted)', fontStyle: 'italic', background: 'var(--surface-2)', padding: '4px 8px', borderRadius: 6, marginTop: 4 }}>
+                    "{item.example}"
+                  </div>
+                )}
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
+
+              <div style={{ display: 'flex', gap: 6, marginLeft: 10, alignSelf: 'center' }}>
                 <button
                   type="button"
                   className="btn btn-secondary"
                   style={{ padding: '6px 9px' }}
                   onClick={() => startEdit(item)}
-                  title="Sửa / Thay thế từ này"
+                  title="Sửa từ này"
                 >
                   <Edit3 size={13} />
                 </button>
@@ -229,15 +390,21 @@ export default function VocabularyManagerModal({
                   type="button"
                   className="btn btn-danger"
                   style={{ padding: '6px 9px' }}
-                  onClick={() => onSaveWords(words.filter((w) => w.id !== item.id))}
+                  onClick={() => handleDelete(item.id)}
                   disabled={words.length <= 1}
-                  title="Xóa từ"
+                  title="Xóa từ này"
                 >
                   <Trash2 size={13} />
                 </button>
               </div>
             </div>
           ))}
+
+          {filtered.length === 0 && (
+            <div style={{ textAlign: 'center', padding: '30px 20px', color: 'var(--muted)' }}>
+              Không tìm thấy từ vựng phù hợp với từ khóa "{search}".
+            </div>
+          )}
         </div>
       </div>
     </div>

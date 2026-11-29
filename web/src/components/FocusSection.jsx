@@ -1,25 +1,35 @@
-import React, { useEffect, useState } from 'react';
-import { Target, Play, Trash2, Zap, BookOpen, Monitor, Clock } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { 
+  Target, 
+  Play, 
+  Trash2, 
+  Zap, 
+  BookOpen, 
+  Monitor, 
+  Clock, 
+  Shirt, 
+  Sparkles,
+  Award
+} from 'lucide-react';
 import { api } from '../api';
 import AntNestScene from './AntNestScene';
 import FocusStandbyModal from './FocusStandbyModal';
 import VocabularyManagerModal from './VocabularyManagerModal';
-import { loadEnglishWords } from '../data/englishWords100';
+import AntWardrobeModal from './AntWardrobeModal';
+import { loadEnglishWords, saveEnglishWords, resetEnglishWords } from '../data/englishWords100';
+import { 
+  getFoodByMinutes, 
+  getAntInventory, 
+  addFoodEarnings 
+} from '../data/antCustomData';
 
-/* ─── Quick-preset buttons ─── */
+/* ─── Nút chọn thời gian nhanh ─── */
 const PRESETS = [
   { label: '5 phút', h: 0, m: 5, s: 0 },
   { label: '15 phút', h: 0, m: 15, s: 0 },
   { label: '25 phút', h: 0, m: 25, s: 0 },
   { label: '45 phút', h: 0, m: 45, s: 0 },
   { label: '90 phút', h: 1, m: 30, s: 0 },
-];
-
-const FOOD_MODES = [
-  { key: 'mix', emoji: '🍪', label: 'Bánh quy' },
-  { key: 'seed', emoji: '🌾', label: 'Hạt giống' },
-  { key: 'sugar', emoji: '🍬', label: 'Đường' },
-  { key: 'salt', emoji: '🧂', label: 'Muối' },
 ];
 
 function formatCountdown(remainingMs) {
@@ -32,25 +42,30 @@ function formatCountdown(remainingMs) {
 }
 
 export default function FocusSection({ timers = [], onReload }) {
-  // Duration state in hours, minutes, seconds (styled like Schedule time selector)
+  // Trạng thái đếm giờ (Giờ : Phút : Giây)
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(25);
   const [seconds, setSeconds] = useState(0);
 
   const [sessionLabel, setSessionLabel] = useState('Phiên tập trung');
-  const [foodMode, setFoodMode] = useState('mix');
   const [creating, setCreating] = useState(false);
   const [standbyOpen, setStandbyOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  
+  // Dữ liệu từ vựng & tủ đồ kiến
   const [words, setWords] = useState([]);
   const [currentWord, setCurrentWord] = useState(null);
+  const [inventory, setInventory] = useState(() => getAntInventory());
   const [tick, setTick] = useState(0);
+  const completedTimersRef = useRef(new Set());
 
-  /* pick a random word on page-visibility change */
+  /* Tải từ vựng ban đầu */
   useEffect(() => {
     setWords(loadEnglishWords());
   }, []);
 
+  /* Đổi từ vựng khi màn hình sáng lại */
   useEffect(() => {
     function onVisible() {
       if (document.visibilityState === 'visible' && words.length > 0) {
@@ -61,13 +76,17 @@ export default function FocusSection({ timers = [], onReload }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [words]);
 
-  /* countdown tick */
+  /* Countdown tick */
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
   }, []);
 
+  const totalMinutes = hours * 60 + minutes + Math.floor(seconds / 60);
   const totalSeconds = hours * 3600 + minutes * 60 + seconds;
+
+  // Tính tự động món ăn theo số phút người dùng chọn
+  const activeFood = getFoodByMinutes(totalMinutes);
 
   async function createTimer() {
     if (totalSeconds < 10) return;
@@ -98,17 +117,28 @@ export default function FocusSection({ timers = [], onReload }) {
     setSeconds(p.s);
   }
 
-  /* active timers sorted by remaining */
+  /* Active timers sorted by remaining */
   const now = Date.now();
   const activeTimers = [...timers]
     .filter((t) => !t.completedAt)
     .sort((a, b) => new Date(a.targetTime) - new Date(b.targetTime));
 
-  /* find the most-recent running timer for the ant scene */
   const topTimer = activeTimers[0];
   const topRemaining = topTimer ? Math.max(0, new Date(topTimer.targetTime) - now) / 1000 : 0;
   const topDuration = topTimer ? topTimer.durationSeconds : totalSeconds || 1500;
   const progress = topTimer ? 1 - topRemaining / topDuration : 0;
+  const isTopCompleted = topTimer ? topRemaining <= 0 : false;
+
+  // Tặng thưởng thức ăn tích lũy khi phiên hoàn thành
+  useEffect(() => {
+    if (topTimer && topRemaining <= 0 && !completedTimersRef.current.has(topTimer.id)) {
+      completedTimersRef.current.add(topTimer.id);
+      const sessionMins = Math.round(topDuration / 60);
+      const foodEarned = getFoodByMinutes(sessionMins);
+      const newInv = addFoodEarnings(foodEarned.avgMg);
+      setInventory(newInv);
+    }
+  }, [topTimer, topRemaining, topDuration]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -119,21 +149,45 @@ export default function FocusSection({ timers = [], onReload }) {
             <Target size={18} color="var(--primary)" />
             Tập trung & Hành trình Kiến tha mồi
           </span>
-          <span
-            style={{
-              fontSize: 11.5,
-              fontWeight: 700,
-              padding: '2px 8px',
-              borderRadius: 999,
-              background: 'rgba(56, 189, 248, 0.14)',
-              color: 'var(--accent)'
-            }}
-          >
-            Offline · Tự đồng bộ
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {/* Huy hiệu hiển thị thức ăn tích lũy */}
+            <button
+              type="button"
+              onClick={() => setWardrobeOpen(true)}
+              style={{
+                fontSize: 11.5,
+                fontWeight: 700,
+                padding: '3px 10px',
+                borderRadius: 999,
+                background: 'rgba(245, 158, 11, 0.15)',
+                color: '#d97706',
+                border: '1px solid rgba(245, 158, 11, 0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                cursor: 'pointer'
+              }}
+              title="Xem tủ đồ & kho thức ăn của kiến"
+            >
+              <span>🌾 Kho: {inventory.totalFoodMg} mg</span>
+              <Shirt size={13} />
+            </button>
+            <span
+              style={{
+                fontSize: 11.5,
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: 999,
+                background: 'rgba(56, 189, 248, 0.14)',
+                color: 'var(--accent)'
+              }}
+            >
+              Offline · Tự đồng bộ
+            </span>
+          </div>
         </div>
 
-        {/* Đồng hồ chọn thời gian tập trung - Thiết kế chuẩn ô nhập cân đối như bên Lịch hẹn */}
+        {/* Đồng hồ chọn thời gian tập trung - Cân đối như bên Lịch hẹn */}
         <div style={{ marginBottom: 14 }}>
           <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 8 }}>
             <Clock size={14} style={{ display: 'inline', marginRight: 5, verticalAlign: 'middle' }} />
@@ -192,7 +246,7 @@ export default function FocusSection({ timers = [], onReload }) {
           </div>
         </div>
 
-        {/* Quick presets (5p, 15p, 25p, 45p, 90p) */}
+        {/* Nút chọn nhanh (5p, 15p, 25p, 45p, 90p) */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
           {PRESETS.map((p) => {
             const isSelected = hours === p.h && minutes === p.m && seconds === p.s;
@@ -210,39 +264,96 @@ export default function FocusSection({ timers = [], onReload }) {
           })}
         </div>
 
-        {/* Label input */}
+        {/* Tên phiên tập trung */}
         <div style={{ marginBottom: 14 }}>
           <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
             Tên phiên tập trung
           </label>
           <input
             className="input"
-            placeholder="Tên phiên (vd: Học từ vựng, Đọc sách, Viết báo cáo...)"
+            placeholder="Tên phiên (vd: Học từ vựng TOEIC, Đọc tài liệu, Viết code...)"
             value={sessionLabel}
             onChange={(e) => setSessionLabel(e.target.value)}
           />
         </div>
 
-        {/* Food mode */}
+        {/* HIỂN THỊ MÓN ĂN TỰ ĐỘNG THEO SỐ PHÚT CHỌN (12 CẤP BẬC, MỖI 10 PHÚT) */}
         <div style={{ marginBottom: 16 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 8 }}>
-            Loại thức ăn cõng trên lưng kiến
+          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
+            Thức ăn kiến sẽ tha về (Tự động mở khóa theo số phút chọn)
           </label>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {FOOD_MODES.map((f) => {
-              const active = foodMode === f.key;
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  className={`btn ${active ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ borderRadius: 999, fontSize: 12.5, padding: '6px 14px' }}
-                  onClick={() => setFoodMode(f.key)}
-                >
-                  <span style={{ marginRight: 4 }}>{f.emoji}</span> {f.label}
-                </button>
-              );
-            })}
+          <div
+            style={{
+              padding: '12px 14px',
+              borderRadius: 14,
+              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(99, 102, 241, 0.08))',
+              border: '1px solid rgba(245, 158, 11, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  background: 'var(--surface)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 24,
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
+                }}
+              >
+                {activeFood.icon}
+              </div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <strong style={{ fontSize: 14.5, color: 'var(--text)' }}>
+                    {activeFood.name}
+                  </strong>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      background: 'rgba(245, 158, 11, 0.2)',
+                      color: '#d97706'
+                    }}
+                  >
+                    {activeFood.weightRange}
+                  </span>
+                  <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                    (Cấp {activeFood.tier}/12)
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                  {activeFood.desc} (Mỗi 10 phút tập trung tha về mồi to và nặng hơn)
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setWardrobeOpen(true)}
+              style={{
+                fontSize: 12,
+                padding: '6px 12px',
+                borderRadius: 10,
+                whiteSpace: 'nowrap',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5
+              }}
+            >
+              <Shirt size={14} />
+              <span>Tủ đồ & Custom</span>
+            </button>
           </div>
         </div>
 
@@ -280,20 +391,31 @@ export default function FocusSection({ timers = [], onReload }) {
             style={{ padding: '9px 15px' }}
           >
             <BookOpen size={15} style={{ marginRight: 5 }} />
-            Từ vựng (100 từ)
+            Từ vựng (100 từ TOEIC)
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setWardrobeOpen(true)}
+            style={{ padding: '9px 15px', color: '#6366f1' }}
+          >
+            <Shirt size={15} style={{ marginRight: 5 }} />
+            Tủ đồ Kiến (Custom)
           </button>
         </div>
       </div>
 
-      {/* ── Bản đồ Hành trình Kiến tha mồi về tổ (Tự vẽ 100% Vector) ── */}
+      {/* ── Bản đồ Hành trình Kiến tha mồi về tổ (100% Vector Tự vẽ) ── */}
       <div className="card" style={{ padding: '16px' }}>
         <AntNestScene
           progress={progress}
           remainingSeconds={Math.round(topRemaining)}
           totalSeconds={topDuration}
-          foodMode={foodMode}
+          selectedMinutes={topTimer ? Math.round(topDuration / 60) : totalMinutes}
           isRunning={!!topTimer}
-          isCompleted={topTimer ? topRemaining <= 0 : false}
+          isCompleted={isTopCompleted}
+          inventoryState={inventory}
+          onOpenWardrobe={() => setWardrobeOpen(true)}
         />
       </div>
 
@@ -310,6 +432,8 @@ export default function FocusSection({ timers = [], onReload }) {
             {activeTimers.map((t) => {
               const rem = Math.max(0, new Date(t.targetTime) - now);
               const pct = Math.min(100, Math.round((1 - rem / (t.durationSeconds * 1000)) * 100));
+              const currentFood = getFoodByMinutes(Math.round(t.durationSeconds / 60));
+
               return (
                 <div
                   key={t.id}
@@ -321,7 +445,14 @@ export default function FocusSection({ timers = [], onReload }) {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--text)' }}>{t.label}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: 18 }}>{currentFood.icon}</span>
+                      <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--text)' }}>{t.label}</span>
+                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                        ({currentFood.name} · {currentFood.weightRange})
+                      </span>
+                    </div>
+
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span
                         style={{
@@ -374,7 +505,8 @@ export default function FocusSection({ timers = [], onReload }) {
           countdownText={formatCountdown(topRemaining * 1000)}
           progress={progress}
           totalPieces={24}
-          foodMode={foodMode}
+          selectedMinutes={topTimer ? Math.round(topDuration / 60) : totalMinutes}
+          inventoryState={inventory}
           word={currentWord}
           wordIndex={0}
           totalWords={words.length}
@@ -391,15 +523,32 @@ export default function FocusSection({ timers = [], onReload }) {
         />
       )}
 
-      {/* Vocabulary Modal */}
+      {/* Vocabulary Modal (100 từ TOEIC, AI phân loại & phiên âm) */}
       {vocabOpen && (
         <VocabularyManagerModal
+          words={words}
+          onSaveWords={(newWords) => {
+            saveEnglishWords(newWords);
+            setWords(newWords);
+          }}
+          onResetWords={(resetWords) => {
+            setWords(resetWords);
+          }}
           onClose={() => {
             setVocabOpen(false);
             setWords(loadEnglishWords());
           }}
         />
       )}
+
+      {/* Ant Wardrobe Modal (Mũ, Áo, Giày, Loài Kiến) */}
+      <AntWardrobeModal
+        isOpen={wardrobeOpen}
+        onClose={() => setWardrobeOpen(false)}
+        onInventoryChange={(newInv) => {
+          setInventory({ ...newInv });
+        }}
+      />
     </div>
   );
 }
