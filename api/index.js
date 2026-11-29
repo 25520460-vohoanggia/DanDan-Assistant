@@ -11,6 +11,7 @@ async function getApp() {
       .then(({ app }) => app)
       .catch((err) => {
         appPromise = null;
+        console.error('[Vercel Serverless Init Error]:', err);
         throw err;
       });
   }
@@ -18,6 +19,19 @@ async function getApp() {
 }
 
 export default async function handler(req, res) {
-  const app = await getApp();
-  return app(req, res);
+  try {
+    const app = await getApp();
+    // Normalize URL: Ensure Express receives /api prefix even if Vercel rewrite strips it
+    if (req.url && !req.url.startsWith('/api')) {
+      req.url = `/api${req.url.startsWith('/') ? '' : '/'}${req.url}`;
+    }
+    return app(req, res);
+  } catch (err) {
+    console.error('[Vercel Handler Error]:', err);
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'Lỗi khởi động máy chủ API trên Vercel: ' + (err.message || String(err))
+      });
+    }
+  }
 }

@@ -44,10 +44,11 @@ async function request(path, options = {}) {
     data = {};
   }
   if (!res.ok) {
+    const serverMessage = data.error || (typeof rawText === 'string' && rawText.trim() && rawText.length < 200 ? rawText.trim() : null);
     throw new Error(
-      data.error ||
+      serverMessage ||
         (res.status >= 500
-          ? 'Máy chủ API chưa sẵn sàng hoặc đang gặp lỗi.'
+          ? `Máy chủ API chưa sẵn sàng (${res.status}).`
           : `Lỗi máy chủ (${res.status})`)
     );
   }
