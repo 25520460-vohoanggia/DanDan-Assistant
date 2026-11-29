@@ -15,7 +15,9 @@ import {
   ChevronRight,
   BellRing,
   Wallet,
-  Heart
+  Heart,
+  Moon,
+  Sun
 } from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import { applyWebTheme, getSavedWebThemeColor } from './theme';
@@ -28,6 +30,8 @@ import NewsDigestSection from './components/NewsDigestSection';
 import EmailTriageSection from './components/EmailTriageSection';
 import FinanceSection from './components/FinanceSection';
 import HealthSection from './components/HealthSection';
+import DashboardEmailCard from './components/DashboardEmailCard';
+import DashboardNewsCard from './components/DashboardNewsCard';
 import ThemeCustomizerCard from './components/ThemeCustomizerCard';
 import './focus-styles.css';
 
@@ -103,12 +107,30 @@ export default function App() {
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
   const [widgetPreview, setWidgetPreview] = useState(null); function handleThemeChange(hex) { setThemeColor(hex); applyWebTheme(hex); }
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    const saved = localStorage.getItem('life_os_dark_mode');
+    if (saved !== null) return saved === 'true';
+    return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches || false;
+  });
   const [pendingEmailCount, setPendingEmailCount] = useState(0);
   const [newsCount, setNewsCount] = useState(0);
+  const [dashboardNews, setDashboardNews] = useState([]);
+  const [dashboardEmails, setDashboardEmails] = useState({ messages: [], stats: {}, pendingEventCount: 0 });
   const [stage2Tick, setStage2Tick] = useState(0);
   const [booting, setBooting] = useState(true);
   const [refreshingAll, setRefreshingAll] = useState(false);
   const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.documentElement.classList.add('dark');
+      document.body.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.body.classList.remove('dark');
+    }
+    localStorage.setItem('life_os_dark_mode', String(isDarkMode));
+  }, [isDarkMode]);
 
   const loadAll = useCallback(async () => {
     setLoadError('');
@@ -134,9 +156,15 @@ export default function App() {
         api.fetchEmails(token, {})
       ]);
       if (newsRes.status === 'fulfilled') {
+        setDashboardNews(newsRes.value.items || []);
         setNewsCount(newsRes.value.stats?.total ?? newsRes.value.items?.length ?? 0);
       }
       if (emailsRes.status === 'fulfilled') {
+        setDashboardEmails({
+          messages: emailsRes.value.messages || [],
+          stats: emailsRes.value.stats || {},
+          pendingEventCount: emailsRes.value.pendingEventCount ?? 0
+        });
         setPendingEmailCount(emailsRes.value.pendingEventCount ?? 0);
       }
       setStage2Tick((n) => n + 1);
@@ -272,13 +300,13 @@ export default function App() {
             )}
             <button
               type="button"
-              className="btn btn-secondary"
-              style={{ padding: '8px 13px', fontSize: 13 }}
-              disabled={refreshingAll}
-              onClick={() => loadAll().catch((err) => setLoadError(err.message))}
+              className="btn btn-secondary dark-mode-toggle"
+              onClick={() => setIsDarkMode((prev) => !prev)}
+              title={isDarkMode ? 'Chuyển sang Giao diện Sáng' : 'Chuyển sang Giao diện Tối'}
+              aria-label="Toggle Dark Mode"
             >
-              <RefreshCw size={14} className={refreshingAll ? 'spin' : ''} />
-              {refreshingAll ? 'Đang đồng bộ...' : 'Làm mới dữ liệu'}
+              {isDarkMode ? <Sun size={15} color="#fbbf24" /> : <Moon size={15} color="#818cf8" />}
+              <span className="dark-mode-label">{isDarkMode ? 'Giao diện Tối' : 'Giao diện Sáng'}</span>
             </button>
           </div>
         </div>
@@ -371,25 +399,26 @@ export default function App() {
 
         {tab === 'dashboard' && (
           <div style={{ display: 'grid', gap: 20 }}>
-            <div className="grid-2">
-              <WeatherCard weather={weather} onRefresh={loadAll} />
-              <FocusSection timers={timers.slice(0, 4)} onReload={loadAll} />
+            {/* Hàng 1: Thời tiết gọn gàng (~30-32%) + Hộp thư phân loại & Tin tức AI mới nhất (~68%) */}
+            <div className="dashboard-top-grid">
+              <WeatherCard weather={weather} />
+              <div className="dashboard-digest-stack">
+                <DashboardEmailCard
+                  emailData={dashboardEmails}
+                  onOpenEmails={() => selectTab('emails')}
+                  onScheduleCreated={loadAll}
+                />
+                <DashboardNewsCard
+                  newsItems={dashboardNews}
+                  onOpenNews={() => selectTab('news')}
+                />
+              </div>
             </div>
-            <ScheduleSection schedules={schedules} onReload={loadAll} compact />
-            <div className="grid-2">
-              <NewsDigestSection
-                compact
-                refreshTrigger={stage2Tick}
-                onStatsChange={(s) => setNewsCount(s?.total ?? 0)}
-                onOpenFull={() => selectTab('news')}
-              />
-              <EmailTriageSection
-                compact
-                refreshTrigger={stage2Tick}
-                onPendingCountChange={setPendingEmailCount}
-                onScheduleCreated={loadAll}
-                onOpenFull={() => selectTab('emails')}
-              />
+
+            {/* Hàng 2: Lịch hẹn ưu tiên & Chế độ Tập trung / Mini Game Tổ Kiến */}
+            <div className="dashboard-bottom-grid">
+              <ScheduleSection schedules={schedules} onReload={loadAll} compact />
+              <FocusSection timers={timers.slice(0, 4)} onReload={loadAll} />
             </div>
           </div>
         )}
