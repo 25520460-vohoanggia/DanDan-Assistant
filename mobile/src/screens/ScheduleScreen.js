@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -10,11 +10,13 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Notifications from 'expo-notifications';
 import { enqueueOfflineAction, mobileApi, refreshNativeWidget } from '../services/api';
 
 const ROBOTO = Platform.OS === 'android' ? 'Roboto' : 'System';
+const WHEEL_ITEM_HEIGHT = 44;
+const WHEEL_VISIBLE_COUNT = 5;
+const WHEEL_PADDING = WHEEL_ITEM_HEIGHT * 2;
 
 const PRIORITY_OPTIONS = [
   {
@@ -47,12 +49,6 @@ function getPriorityMeta(priorityId) {
   return PRIORITY_OPTIONS.find((p) => p.id === priorityId) || PRIORITY_OPTIONS[0];
 }
 
-function getDefaultDate() {
-  const d = new Date(Date.now() + 60 * 60 * 1000);
-  d.setMinutes(0, 0, 0);
-  return d;
-}
-
 function pad2(n) {
   return String(Number(n) || 0).padStart(2, '0');
 }
@@ -65,69 +61,115 @@ function formatTimeHm(date) {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
+function clampDay(year, month, day) {
+  const maxDay = new Date(year, month, 0).getDate();
+  return Math.max(1, Math.min(maxDay, day));
+}
+
+function WheelColumn({ label, values, selectedValue, onSelect, formatItem = pad2 }) {
+  const scrollRef = useRef(null);
+  const selectedIndex = Math.max(0, values.indexOf(selectedValue));
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      scrollRef.current?.scrollTo({
+        y: selectedIndex * WHEEL_ITEM_HEIGHT,
+        animated: false
+      });
+    }, 30);
+    return () => clearTimeout(timer);
+  }, [selectedIndex, values.length]);
+
+  function commitScrollOffset(offsetY) {
+    const idx = Math.max(0, Math.min(values.length - 1, Math.round(offsetY / WHEEL_ITEM_HEIGHT)));
+    const nextVal = values[idx];
+    if (nextVal !== undefined && nextVal !== selectedValue) {
+      onSelect(nextVal);
+    }
+  }
+
+  return (
+    <View style={styles.wheelCol}>
+      <Text style={styles.wheelColLabel}>{label}</Text>
+      <View style={styles.wheelViewport}>
+        <View pointerEvents="none" style={styles.wheelHighlightBand} />
+        <ScrollView
+          ref={scrollRef}
+          showsVerticalScrollIndicator={false}
+          snapToInterval={WHEEL_ITEM_HEIGHT}
+          decelerationRate="fast"
+          nestedScrollEnabled
+          contentContainerStyle={{ paddingVertical: WHEEL_PADDING }}
+          onMomentumScrollEnd={(e) => commitScrollOffset(e.nativeEvent.contentOffset.y)}
+          onScrollEndDrag={(e) => commitScrollOffset(e.nativeEvent.contentOffset.y)}
+        >
+          {values.map((val, idx) => {
+            const active = val === selectedValue;
+            return (
+              <TouchableOpacity
+                key={val}
+                style={styles.wheelItem}
+                activeOpacity={0.75}
+                onPress={() => {
+                  onSelect(val);
+                  scrollRef.current?.scrollTo({
+                    y: idx * WHEEL_ITEM_HEIGHT,
+                    animated: true
+                  });
+                }}
+              >
+                <Text style={[styles.wheelItemText, active && styles.wheelItemTextActive]}>
+                  {formatItem(val)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
 export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate }) {
   const [title, setTitle] = useState('');
-  const [selectedDate, setSelectedDate] = useState(() => getDefaultDate());
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [priority, setPriority] = useState('important_urgent');
   const [priorityOpen, setPriorityOpen] = useState(false);
   const [sortMode, setSortMode] = useState('time_priority'); // 'time_priority' | 'priority_time'
 
-  // Fallback modal picker for non-Android environments
-  const [fallbackModalVisible, setFallbackModalVisible] = useState(false);
+  // 'date' | 'time' | null
+  const [wheelModalMode, setWheelModalMode] = useState(null);
+  const [draftDay, setDraftDay] = useState(selectedDate.getDate());
+  const [draftMonth, setDraftMonth] = useState(selectedDate.getMonth() + 1);
+  const [draftYear, setDraftYear] = useState(selectedDate.getFullYear());
+  const [draftHour, setDraftHour] = useState(selectedDate.getHours());
+  const [draftMinute, setDraftMinute] = useState(selectedDate.getMinutes());
 
-  function applyQuickOffset(daysOffset) {
-    setSelectedDate((prev) => {
-      const next = new Date();
-      next.setDate(next.getDate() + daysOffset);
-      next.setHours(prev.getHours(), prev.getMinutes(), 0, 0);
-      return next;
-    });
+  function openDateWheel() {
+    setDraftDay(selectedDate.getDate());
+    setDraftMonth(selectedDate.getMonth() + 1);
+    setDraftYear(selectedDate.getFullYear());
+    setWheelModalMode('date');
   }
 
-  function openMaterialTimePicker(baseDate = selectedDate) {
-    if (Platform.OS === 'android' && DateTimePickerAndroid?.open) {
-      DateTimePickerAndroid.open({
-        value: baseDate,
-        mode: 'time',
-        is24Hour: true,
-        onChange: (event, pickedTime) => {
-          if (event?.type === 'set' && pickedTime) {
-            setSelectedDate((prev) => {
-              const merged = new Date(baseDate);
-              merged.setHours(pickedTime.getHours(), pickedTime.getMinutes(), 0, 0);
-              return merged;
-            });
-          }
-        }
-      });
-      return;
-    }
-    setFallbackModalVisible(true);
+  function openTimeWheel() {
+    setDraftHour(selectedDate.getHours());
+    setDraftMinute(selectedDate.getMinutes());
+    setWheelModalMode('time');
   }
 
-  function openMaterialDatePicker({ chainTime = true } = {}) {
-    if (Platform.OS === 'android' && DateTimePickerAndroid?.open) {
-      DateTimePickerAndroid.open({
-        value: selectedDate,
-        mode: 'date',
-        onChange: (event, pickedDate) => {
-          if (event?.type === 'set' && pickedDate) {
-            const nextDate = new Date(selectedDate);
-            nextDate.setFullYear(
-              pickedDate.getFullYear(),
-              pickedDate.getMonth(),
-              pickedDate.getDate()
-            );
-            setSelectedDate(nextDate);
-            if (chainTime) {
-              openMaterialTimePicker(nextDate);
-            }
-          }
-        }
-      });
-      return;
+  function confirmWheelSelection() {
+    if (wheelModalMode === 'date') {
+      const safeDay = clampDay(draftYear, draftMonth, draftDay);
+      const next = new Date(selectedDate);
+      next.setFullYear(draftYear, draftMonth - 1, safeDay);
+      setSelectedDate(next);
+    } else if (wheelModalMode === 'time') {
+      const next = new Date(selectedDate);
+      next.setHours(draftHour, draftMinute, 0, 0);
+      setSelectedDate(next);
     }
-    setFallbackModalVisible(true);
+    setWheelModalMode(null);
   }
 
   async function scheduleLocalAlarm(itemTitle, startDate) {
@@ -163,6 +205,7 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
       await mobileApi.createSchedule(payload);
       await scheduleLocalAlarm(cleanTitle, startDate);
       setTitle('');
+      setSelectedDate(new Date());
       setPriority('important_urgent');
       setPriorityOpen(false);
       await onReload();
@@ -177,6 +220,7 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
           isCompleted: false
         };
         setTitle('');
+        setSelectedDate(new Date());
         setPriority('important_urgent');
         setPriorityOpen(false);
         if (onOfflineUpdate) {
@@ -256,6 +300,19 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
   }, [schedules, sortMode]);
 
   const activePriorityMeta = getPriorityMeta(priority);
+  const currentYear = new Date().getFullYear();
+  const yearOptions = useMemo(
+    () => Array.from({ length: 10 }, (_, i) => currentYear - 1 + i),
+    [currentYear]
+  );
+  const monthOptions = useMemo(() => Array.from({ length: 12 }, (_, i) => i + 1), []);
+  const maxDaysInDraft = new Date(draftYear, draftMonth, 0).getDate();
+  const dayOptions = useMemo(
+    () => Array.from({ length: maxDaysInDraft }, (_, i) => i + 1),
+    [maxDaysInDraft]
+  );
+  const hourOptions = useMemo(() => Array.from({ length: 24 }, (_, i) => i), []);
+  const minuteOptions = useMemo(() => Array.from({ length: 60 }, (_, i) => i), []);
 
   return (
     <View style={styles.root}>
@@ -272,42 +329,28 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
             onChangeText={setTitle}
           />
 
-          <View style={styles.labelRow}>
-            <Text style={styles.fieldLabel}>Thời gian</Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <TouchableOpacity style={styles.quickBtn} onPress={() => applyQuickOffset(0)}>
-                <Text style={styles.quickBtnText}>Hôm nay</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.quickBtn} onPress={() => applyQuickOffset(1)}>
-                <Text style={styles.quickBtnText}>Ngày mai</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Material 3 Outlined DateTimePicker Trigger */}
-          <View style={styles.m3PickerRow}>
+          <Text style={styles.fieldLabel}>Thời gian</Text>
+          <View style={styles.pickerSplitRow}>
             <TouchableOpacity
-              style={[styles.m3FieldBox, { flex: 1.25 }]}
-              onPress={() => openMaterialDatePicker({ chainTime: true })}
-              activeOpacity={0.8}
+              style={[styles.pickerBox, { flex: 1.15 }]}
+              onPress={openDateWheel}
+              activeOpacity={0.82}
             >
-              <Text style={styles.m3FieldLabel}>Ngày / Tháng / Năm</Text>
-              <Text style={styles.m3FieldValue}>{formatDateDmy(selectedDate)}</Text>
+              <Text style={styles.pickerBoxLabel}>Ngày / Tháng / Năm</Text>
+              <Text style={styles.pickerBoxValue}>{formatDateDmy(selectedDate)}</Text>
             </TouchableOpacity>
 
-            <Text style={styles.arrowText}>=&gt;</Text>
-
             <TouchableOpacity
-              style={[styles.m3FieldBox, { flex: 0.9 }]}
-              onPress={() => openMaterialTimePicker(selectedDate)}
-              activeOpacity={0.8}
+              style={[styles.pickerBox, { flex: 0.85 }]}
+              onPress={openTimeWheel}
+              activeOpacity={0.82}
             >
-              <Text style={styles.m3FieldLabel}>Giờ : Phút</Text>
-              <Text style={styles.m3FieldValue}>{formatTimeHm(selectedDate)}</Text>
+              <Text style={styles.pickerBoxLabel}>Thời gian</Text>
+              <Text style={styles.pickerBoxValue}>{formatTimeHm(selectedDate)}</Text>
             </TouchableOpacity>
           </View>
 
-          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Mức độ ưu tiên</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Mức độ ưu tiên</Text>
           <TouchableOpacity
             style={[styles.dropdownTrigger, { borderColor: activePriorityMeta.border }]}
             onPress={() => setPriorityOpen((v) => !v)}
@@ -410,42 +453,72 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
         )}
       </ScrollView>
 
-      {/* Non-Android / fallback Material 3 style quick adjuster */}
+      {/* Scrollable Wheel Picker Modal */}
       <Modal
-        visible={fallbackModalVisible}
+        visible={Boolean(wheelModalMode)}
         transparent
         animationType="fade"
-        onRequestClose={() => setFallbackModalVisible(false)}
+        onRequestClose={() => setWheelModalMode(null)}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Chọn ngày &amp; giờ (Material 3)</Text>
-            <Text style={[styles.muted, { textAlign: 'center', marginBottom: 12 }]}>
-              {formatDateDmy(selectedDate)} =&gt; {formatTimeHm(selectedDate)}
+            <Text style={styles.modalTitle}>
+              {wheelModalMode === 'date' ? 'Chọn Ngày / Tháng / Năm' : 'Chọn Thời gian'}
             </Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-              <TouchableOpacity
-                style={styles.stepBtn}
-                onPress={() => applyQuickOffset(0)}
-              >
-                <Text style={styles.stepBtnText}>Hôm nay</Text>
+
+            {wheelModalMode === 'date' ? (
+              <View style={styles.wheelRow}>
+                <WheelColumn
+                  label="Ngày"
+                  values={dayOptions}
+                  selectedValue={clampDay(draftYear, draftMonth, draftDay)}
+                  onSelect={setDraftDay}
+                />
+                <WheelColumn
+                  label="Tháng"
+                  values={monthOptions}
+                  selectedValue={draftMonth}
+                  onSelect={(nextMonth) => {
+                    setDraftMonth(nextMonth);
+                    setDraftDay((d) => clampDay(draftYear, nextMonth, d));
+                  }}
+                />
+                <WheelColumn
+                  label="Năm"
+                  values={yearOptions}
+                  selectedValue={draftYear}
+                  formatItem={(v) => String(v)}
+                  onSelect={(nextYear) => {
+                    setDraftYear(nextYear);
+                    setDraftDay((d) => clampDay(nextYear, draftMonth, d));
+                  }}
+                />
+              </View>
+            ) : (
+              <View style={styles.wheelRow}>
+                <WheelColumn
+                  label="Giờ"
+                  values={hourOptions}
+                  selectedValue={draftHour}
+                  onSelect={setDraftHour}
+                />
+                <WheelColumn
+                  label="Phút"
+                  values={minuteOptions}
+                  selectedValue={draftMinute}
+                  onSelect={setDraftMinute}
+                />
+              </View>
+            )}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setWheelModalMode(null)}>
+                <Text style={styles.cancelBtnText}>Hủy</Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.stepBtn}
-                onPress={() => applyQuickOffset(1)}
-              >
-                <Text style={styles.stepBtnText}>Ngày mai</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.stepBtn}
-                onPress={() => setSelectedDate((d) => new Date(d.getTime() + 60 * 60 * 1000))}
-              >
-                <Text style={styles.stepBtnText}>+1 Giờ</Text>
+              <TouchableOpacity style={styles.confirmBtn} onPress={confirmWheelSelection}>
+                <Text style={styles.btnText}>Xong</Text>
               </TouchableOpacity>
             </View>
-            <TouchableOpacity style={styles.btn} onPress={() => setFallbackModalVisible(false)}>
-              <Text style={styles.btnText}>Xong</Text>
-            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -455,8 +528,8 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0b1020' },
-  container: { flex: 1, padding: 16 },
-  heading: { color: '#f8fafc', fontSize: 22, fontWeight: '700', marginBottom: 14, fontFamily: ROBOTO },
+  container: { flex: 1, padding: 14 },
+  heading: { color: '#f8fafc', fontSize: 21, fontWeight: '700', marginBottom: 12, fontFamily: ROBOTO },
   card: {
     backgroundColor: '#131a2e',
     padding: 14,
@@ -466,59 +539,45 @@ const styles = StyleSheet.create({
     borderColor: '#1e293b'
   },
   fieldLabel: { color: '#cbd5e1', fontSize: 12.5, fontWeight: '700', marginBottom: 6, fontFamily: ROBOTO },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-    marginBottom: 6
-  },
-  quickBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: '#1b2440',
-    borderWidth: 1,
-    borderColor: '#334155'
-  },
-  quickBtnText: { color: '#a5b4fc', fontSize: 11, fontWeight: '700', fontFamily: ROBOTO },
   input: {
     backgroundColor: '#0e1425',
     color: '#fff',
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     borderRadius: 12,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: '#334155',
+    fontSize: 14,
     fontFamily: ROBOTO
   },
-  m3PickerRow: {
+  pickerSplitRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8
+    alignItems: 'stretch',
+    gap: 10
   },
-  m3FieldBox: {
+  pickerBox: {
     backgroundColor: '#0e1425',
     borderWidth: 1,
     borderColor: '#4f46e5',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 9
+    paddingVertical: 10,
+    justifyContent: 'center'
   },
-  m3FieldLabel: {
+  pickerBoxLabel: {
     color: '#94a3b8',
-    fontSize: 10.5,
+    fontSize: 11,
     fontWeight: '500',
     marginBottom: 2,
     fontFamily: ROBOTO
   },
-  m3FieldValue: {
+  pickerBoxValue: {
     color: '#f8fafc',
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
     fontFamily: ROBOTO
   },
-  arrowText: { color: '#818cf8', fontWeight: '700', fontSize: 13, fontFamily: ROBOTO },
   dropdownTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -558,7 +617,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 14
   },
-  btnText: { color: '#fff', fontWeight: '700', fontSize: 15, fontFamily: ROBOTO },
+  btnText: { color: '#fff', fontWeight: '700', fontSize: 14.5, fontFamily: ROBOTO },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -566,7 +625,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 8
   },
-  sortLabel: { color: '#e2e8f0', fontSize: 14, fontWeight: '700', fontFamily: ROBOTO },
+  sortLabel: { color: '#e2e8f0', fontSize: 13.5, fontWeight: '700', fontFamily: ROBOTO },
   sortToggle: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -575,7 +634,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155'
   },
-  sortToggleText: { color: '#a5b4fc', fontSize: 11.5, fontWeight: '700', fontFamily: ROBOTO },
+  sortToggleText: { color: '#a5b4fc', fontSize: 11, fontWeight: '700', fontFamily: ROBOTO },
   emptyCard: {
     backgroundColor: '#131a2e',
     padding: 18,
@@ -600,19 +659,19 @@ const styles = StyleSheet.create({
     marginBottom: 5
   },
   priorityPillText: { fontSize: 10.5, fontWeight: '700', fontFamily: ROBOTO },
-  itemTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '700', fontFamily: ROBOTO },
+  itemTitle: { color: '#f8fafc', fontSize: 14.5, fontWeight: '700', fontFamily: ROBOTO },
   muted: { color: '#94a3b8', fontSize: 12, marginTop: 4, fontFamily: ROBOTO },
   delBtn: { padding: 8, backgroundColor: 'rgba(239,68,68,0.16)', borderRadius: 8 },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(2, 6, 23, 0.78)',
+    backgroundColor: 'rgba(2, 6, 23, 0.8)',
     justifyContent: 'center',
     padding: 20
   },
   modalCard: {
     backgroundColor: '#131a2e',
     borderRadius: 20,
-    padding: 18,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#334155'
   },
@@ -620,18 +679,82 @@ const styles = StyleSheet.create({
     color: '#f8fafc',
     fontSize: 16,
     fontWeight: '700',
-    marginBottom: 8,
+    marginBottom: 12,
     textAlign: 'center',
     fontFamily: ROBOTO
   },
-  stepBtn: {
+  wheelRow: {
+    flexDirection: 'row',
+    gap: 10,
+    justifyContent: 'center'
+  },
+  wheelCol: {
     flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#0e1425',
-    borderWidth: 1,
-    borderColor: '#334155',
     alignItems: 'center'
   },
-  stepBtnText: { color: '#e2e8f0', fontSize: 12.5, fontWeight: '700', fontFamily: ROBOTO }
+  wheelColLabel: {
+    color: '#94a3b8',
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginBottom: 6,
+    fontFamily: ROBOTO
+  },
+  wheelViewport: {
+    width: '100%',
+    height: WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_COUNT,
+    backgroundColor: '#0e1425',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    overflow: 'hidden',
+    position: 'relative'
+  },
+  wheelHighlightBand: {
+    position: 'absolute',
+    left: 6,
+    right: 6,
+    top: WHEEL_ITEM_HEIGHT * 2,
+    height: WHEEL_ITEM_HEIGHT,
+    borderRadius: 10,
+    backgroundColor: 'rgba(99, 102, 241, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(129, 140, 248, 0.45)'
+  },
+  wheelItem: {
+    height: WHEEL_ITEM_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  wheelItemText: {
+    color: '#64748b',
+    fontSize: 16,
+    fontWeight: '500',
+    fontFamily: ROBOTO
+  },
+  wheelItemTextActive: {
+    color: '#ffffff',
+    fontSize: 19,
+    fontWeight: '700',
+    fontFamily: ROBOTO
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14
+  },
+  cancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#1e293b',
+    alignItems: 'center'
+  },
+  cancelBtnText: { color: '#cbd5e1', fontSize: 14, fontWeight: '700', fontFamily: ROBOTO },
+  confirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#6366f1',
+    alignItems: 'center'
+  }
 });
