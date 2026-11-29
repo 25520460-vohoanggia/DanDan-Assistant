@@ -30,8 +30,20 @@ export async function createApp({
 } = {}) {
   let store;
   if (databaseUrl.trim()) {
-    const db = await initDatabase({ databaseUrl, dbPath });
-    store = createSqlStore(db);
+    try {
+      const db = await initDatabase({ databaseUrl, dbPath });
+      store = createSqlStore(db);
+    } catch (err) {
+      console.warn('[Database Fallback] Failed connecting PostgreSQL DATABASE_URL:', err.message);
+      if (!useLocalSqlite && supabaseUrl.trim() && supabaseKey.trim()) {
+        console.info('[Database Fallback] Gracefully falling back to Supabase API Store.');
+        store = createSupabaseApiStore({ supabaseUrl: supabaseUrl.trim(), supabaseKey: supabaseKey.trim() });
+      } else {
+        console.info('[Database Fallback] Gracefully falling back to SQLite Store.');
+        const db = await initDatabase({ databaseUrl: '', dbPath });
+        store = createSqlStore(db);
+      }
+    }
   } else if (!useLocalSqlite && supabaseUrl.trim() && supabaseKey.trim()) {
     store = createSupabaseApiStore({ supabaseUrl: supabaseUrl.trim(), supabaseKey: supabaseKey.trim() });
   } else {
