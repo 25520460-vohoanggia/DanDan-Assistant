@@ -24,7 +24,7 @@ export async function createApp({
   supabaseUrl = process.env.SUPABASE_URL ?? DEFAULT_SUPABASE_URL,
   supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? DEFAULT_SUPABASE_PUBLISHABLE_KEY,
   useLocalSqlite = process.env.USE_LOCAL_SQLITE === 'true',
-  dbPath = process.env.DB_PATH || './data/life_os.db',
+  dbPath = process.env.DB_PATH || (process.env.VERCEL ? '/tmp/life_os.db' : './data/life_os.db'),
   jwtSecret = process.env.JWT_SECRET || 'dev-secret-change-me',
   mountFrontend = null
 } = {}) {

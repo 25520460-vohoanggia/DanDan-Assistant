@@ -1,5 +1,6 @@
 mobile/
 backend/data/
+backend/tests/
 *.db
 *.db-wal
 *.db-shm
