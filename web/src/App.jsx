@@ -399,7 +399,7 @@ export default function App() {
 
         {tab === 'dashboard' && (
           <div style={{ display: 'grid', gap: 20 }}>
-            {/* Hàng 1: Thời tiết gọn gàng (~30-32%) + Hộp thư phân loại & Tin tức AI mới nhất (~68%) */}
+            {/* Giao diện Tổng quan tinh gọn: Thời tiết (~30-32%) + Hộp thư phân loại & Tin tức AI mới nhất (~68%) */}
             <div className="dashboard-top-grid">
               <WeatherCard weather={weather} />
               <div className="dashboard-digest-stack">
@@ -413,12 +413,6 @@ export default function App() {
                   onOpenNews={() => selectTab('news')}
                 />
               </div>
-            </div>
-
-            {/* Hàng 2: Lịch hẹn ưu tiên & Chế độ Tập trung / Mini Game Tổ Kiến */}
-            <div className="dashboard-bottom-grid">
-              <ScheduleSection schedules={schedules} onReload={loadAll} compact />
-              <FocusSection timers={timers.slice(0, 4)} onReload={loadAll} />
             </div>
           </div>
         )}
