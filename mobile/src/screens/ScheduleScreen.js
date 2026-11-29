@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,8 +10,11 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as Notifications from 'expo-notifications';
 import { enqueueOfflineAction, mobileApi, refreshNativeWidget } from '../services/api';
+
+const ROBOTO = Platform.OS === 'android' ? 'Roboto' : 'System';
 
 const PRIORITY_OPTIONS = [
   {
@@ -40,54 +44,90 @@ const PRIORITY_OPTIONS = [
 ];
 
 function getPriorityMeta(priorityId) {
-  return PRIORITY_OPTIONS.find((p) => p.id === priorityId) || PRIORITY_OPTIONS[2];
+  return PRIORITY_OPTIONS.find((p) => p.id === priorityId) || PRIORITY_OPTIONS[0];
 }
 
-function getDefaultDateParts() {
+function getDefaultDate() {
   const d = new Date(Date.now() + 60 * 60 * 1000);
   d.setMinutes(0, 0, 0);
-  return {
-    day: d.getDate(),
-    month: d.getMonth() + 1,
-    year: d.getFullYear(),
-    hour: d.getHours(),
-    minute: d.getMinutes()
-  };
+  return d;
 }
 
 function pad2(n) {
   return String(Number(n) || 0).padStart(2, '0');
 }
 
+function formatDateDmy(date) {
+  return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+function formatTimeHm(date) {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
 export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate }) {
-  const initial = useMemo(() => getDefaultDateParts(), []);
   const [title, setTitle] = useState('');
-  const [day, setDay] = useState(initial.day);
-  const [month, setMonth] = useState(initial.month);
-  const [year, setYear] = useState(initial.year);
-  const [hour, setHour] = useState(initial.hour);
-  const [minute, setMinute] = useState(initial.minute);
+  const [selectedDate, setSelectedDate] = useState(() => getDefaultDate());
   const [priority, setPriority] = useState('important_urgent');
+  const [priorityOpen, setPriorityOpen] = useState(false);
   const [sortMode, setSortMode] = useState('time_priority'); // 'time_priority' | 'priority_time'
 
-  const [pickerTarget, setPickerTarget] = useState(null); // null | 'day' | 'month' | 'year' | 'hour' | 'minute'
+  // Fallback modal picker for non-Android environments
+  const [fallbackModalVisible, setFallbackModalVisible] = useState(false);
 
   function applyQuickOffset(daysOffset) {
-    const base = new Date();
-    base.setDate(base.getDate() + daysOffset);
-    setDay(base.getDate());
-    setMonth(base.getMonth() + 1);
-    setYear(base.getFullYear());
+    setSelectedDate((prev) => {
+      const next = new Date();
+      next.setDate(next.getDate() + daysOffset);
+      next.setHours(prev.getHours(), prev.getMinutes(), 0, 0);
+      return next;
+    });
   }
 
-  function buildTargetDate() {
-    const safeYear = Math.max(2024, Math.min(2035, Number(year) || new Date().getFullYear()));
-    const safeMonth = Math.max(1, Math.min(12, Number(month) || 1));
-    const maxDay = new Date(safeYear, safeMonth, 0).getDate();
-    const safeDay = Math.max(1, Math.min(maxDay, Number(day) || 1));
-    const safeHour = Math.max(0, Math.min(23, Number(hour) || 0));
-    const safeMinute = Math.max(0, Math.min(59, Number(minute) || 0));
-    return new Date(safeYear, safeMonth - 1, safeDay, safeHour, safeMinute, 0, 0);
+  function openMaterialTimePicker(baseDate = selectedDate) {
+    if (Platform.OS === 'android' && DateTimePickerAndroid?.open) {
+      DateTimePickerAndroid.open({
+        value: baseDate,
+        mode: 'time',
+        is24Hour: true,
+        onChange: (event, pickedTime) => {
+          if (event?.type === 'set' && pickedTime) {
+            setSelectedDate((prev) => {
+              const merged = new Date(baseDate);
+              merged.setHours(pickedTime.getHours(), pickedTime.getMinutes(), 0, 0);
+              return merged;
+            });
+          }
+        }
+      });
+      return;
+    }
+    setFallbackModalVisible(true);
+  }
+
+  function openMaterialDatePicker({ chainTime = true } = {}) {
+    if (Platform.OS === 'android' && DateTimePickerAndroid?.open) {
+      DateTimePickerAndroid.open({
+        value: selectedDate,
+        mode: 'date',
+        onChange: (event, pickedDate) => {
+          if (event?.type === 'set' && pickedDate) {
+            const nextDate = new Date(selectedDate);
+            nextDate.setFullYear(
+              pickedDate.getFullYear(),
+              pickedDate.getMonth(),
+              pickedDate.getDate()
+            );
+            setSelectedDate(nextDate);
+            if (chainTime) {
+              openMaterialTimePicker(nextDate);
+            }
+          }
+        }
+      });
+      return;
+    }
+    setFallbackModalVisible(true);
   }
 
   async function scheduleLocalAlarm(itemTitle, startDate) {
@@ -108,7 +148,9 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
       return;
     }
 
-    const startDate = buildTargetDate();
+    const startDate = new Date(selectedDate);
+    startDate.setSeconds(0, 0);
+
     const payload = {
       title: cleanTitle,
       startTime: startDate.toISOString(),
@@ -121,6 +163,8 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
       await mobileApi.createSchedule(payload);
       await scheduleLocalAlarm(cleanTitle, startDate);
       setTitle('');
+      setPriority('important_urgent');
+      setPriorityOpen(false);
       await onReload();
       await refreshNativeWidget();
     } catch (err) {
@@ -133,6 +177,8 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
           isCompleted: false
         };
         setTitle('');
+        setPriority('important_urgent');
+        setPriorityOpen(false);
         if (onOfflineUpdate) {
           await onOfflineUpdate([optimisticItem, ...schedules]);
         }
@@ -196,8 +242,8 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
       }
       const timeA = Date.parse(a.startTime) || 0;
       const timeB = Date.parse(b.startTime) || 0;
-      const rankA = getPriorityMeta(a.priority).rank;
-      const rankB = getPriorityMeta(b.priority).rank;
+      const rankA = getPriorityMeta(a.priority || 'other').rank;
+      const rankB = getPriorityMeta(b.priority || 'other').rank;
 
       if (sortMode === 'priority_time') {
         if (rankA !== rankB) return rankA - rankB;
@@ -209,37 +255,7 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
     return list;
   }, [schedules, sortMode]);
 
-  function getPickerChoices() {
-    if (pickerTarget === 'day') {
-      const maxDay = new Date(year, month, 0).getDate();
-      return Array.from({ length: maxDay }, (_, i) => i + 1);
-    }
-    if (pickerTarget === 'month') return Array.from({ length: 12 }, (_, i) => i + 1);
-    if (pickerTarget === 'year') {
-      const cur = new Date().getFullYear();
-      return Array.from({ length: 6 }, (_, i) => cur + i);
-    }
-    if (pickerTarget === 'hour') return Array.from({ length: 24 }, (_, i) => i);
-    if (pickerTarget === 'minute') return Array.from({ length: 12 }, (_, i) => i * 5);
-    return [];
-  }
-
-  function applyPickerChoice(val) {
-    if (pickerTarget === 'day') setDay(val);
-    if (pickerTarget === 'month') setMonth(val);
-    if (pickerTarget === 'year') setYear(val);
-    if (pickerTarget === 'hour') setHour(val);
-    if (pickerTarget === 'minute') setMinute(val);
-    setPickerTarget(null);
-  }
-
-  const pickerTitleMap = {
-    day: 'Chọn Ngày',
-    month: 'Chọn Tháng',
-    year: 'Chọn Năm',
-    hour: 'Chọn Giờ',
-    minute: 'Chọn Phút'
-  };
+  const activePriorityMeta = getPriorityMeta(priority);
 
   return (
     <View style={styles.root}>
@@ -257,7 +273,7 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
           />
 
           <View style={styles.labelRow}>
-            <Text style={styles.fieldLabel}>Thời gian (Ngày / Tháng / Năm =&gt; Giờ : Phút)</Text>
+            <Text style={styles.fieldLabel}>Thời gian</Text>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <TouchableOpacity style={styles.quickBtn} onPress={() => applyQuickOffset(0)}>
                 <Text style={styles.quickBtnText}>Hôm nay</Text>
@@ -268,60 +284,75 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
             </View>
           </View>
 
-          <View style={styles.dateFlowBox}>
-            <View style={styles.pickerGroup}>
-              <TouchableOpacity style={styles.dateBox} onPress={() => setPickerTarget('day')}>
-                <Text style={styles.dateBoxLabel}>Ngày</Text>
-                <Text style={styles.dateBoxValue}>{pad2(day)}</Text>
-              </TouchableOpacity>
-              <Text style={styles.sep}>/</Text>
-              <TouchableOpacity style={styles.dateBox} onPress={() => setPickerTarget('month')}>
-                <Text style={styles.dateBoxLabel}>Tháng</Text>
-                <Text style={styles.dateBoxValue}>{pad2(month)}</Text>
-              </TouchableOpacity>
-              <Text style={styles.sep}>/</Text>
-              <TouchableOpacity style={[styles.dateBox, { minWidth: 62 }]} onPress={() => setPickerTarget('year')}>
-                <Text style={styles.dateBoxLabel}>Năm</Text>
-                <Text style={styles.dateBoxValue}>{year}</Text>
-              </TouchableOpacity>
-            </View>
+          {/* Material 3 Outlined DateTimePicker Trigger */}
+          <View style={styles.m3PickerRow}>
+            <TouchableOpacity
+              style={[styles.m3FieldBox, { flex: 1.25 }]}
+              onPress={() => openMaterialDatePicker({ chainTime: true })}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.m3FieldLabel}>Ngày / Tháng / Năm</Text>
+              <Text style={styles.m3FieldValue}>{formatDateDmy(selectedDate)}</Text>
+            </TouchableOpacity>
 
             <Text style={styles.arrowText}>=&gt;</Text>
 
-            <View style={styles.pickerGroup}>
-              <TouchableOpacity style={styles.dateBox} onPress={() => setPickerTarget('hour')}>
-                <Text style={styles.dateBoxLabel}>Giờ</Text>
-                <Text style={styles.dateBoxValue}>{pad2(hour)}</Text>
-              </TouchableOpacity>
-              <Text style={styles.sep}>:</Text>
-              <TouchableOpacity style={styles.dateBox} onPress={() => setPickerTarget('minute')}>
-                <Text style={styles.dateBoxLabel}>Phút</Text>
-                <Text style={styles.dateBoxValue}>{pad2(minute)}</Text>
-              </TouchableOpacity>
-            </View>
+            <TouchableOpacity
+              style={[styles.m3FieldBox, { flex: 0.9 }]}
+              onPress={() => openMaterialTimePicker(selectedDate)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.m3FieldLabel}>Giờ : Phút</Text>
+              <Text style={styles.m3FieldValue}>{formatTimeHm(selectedDate)}</Text>
+            </TouchableOpacity>
           </View>
 
-          <Text style={[styles.fieldLabel, { marginTop: 12 }]}>Mức độ ưu tiên</Text>
-          <View style={styles.priorityList}>
-            {PRIORITY_OPTIONS.map((opt) => {
-              const active = priority === opt.id;
-              return (
-                <TouchableOpacity
-                  key={opt.id}
-                  style={[
-                    styles.priorityBtn,
-                    active && { backgroundColor: opt.bg, borderColor: opt.border }
-                  ]}
-                  onPress={() => setPriority(opt.id)}
-                >
-                  <View style={[styles.priorityDot, { backgroundColor: opt.border }]} />
-                  <Text style={[styles.priorityText, active && { color: opt.text, fontWeight: '800' }]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Mức độ ưu tiên</Text>
+          <TouchableOpacity
+            style={[styles.dropdownTrigger, { borderColor: activePriorityMeta.border }]}
+            onPress={() => setPriorityOpen((v) => !v)}
+            activeOpacity={0.85}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 }}>
+              <View style={[styles.priorityDot, { backgroundColor: activePriorityMeta.border }]} />
+              <Text style={[styles.dropdownValue, { color: activePriorityMeta.text }]}>
+                {activePriorityMeta.label}
+              </Text>
+            </View>
+            <Text style={styles.dropdownChevron}>{priorityOpen ? '▲' : '▼'}</Text>
+          </TouchableOpacity>
+
+          {priorityOpen && (
+            <View style={styles.dropdownMenu}>
+              {PRIORITY_OPTIONS.map((opt) => {
+                const selected = priority === opt.id;
+                return (
+                  <TouchableOpacity
+                    key={opt.id}
+                    style={[
+                      styles.dropdownOption,
+                      selected && { backgroundColor: opt.bg }
+                    ]}
+                    onPress={() => {
+                      setPriority(opt.id);
+                      setPriorityOpen(false);
+                    }}
+                  >
+                    <View style={[styles.priorityDot, { backgroundColor: opt.border }]} />
+                    <Text
+                      style={[
+                        styles.dropdownOptionText,
+                        selected && { color: opt.text, fontWeight: '700' }
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {selected ? <Text style={[styles.checkMark, { color: opt.text }]}>✓</Text> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
           <TouchableOpacity style={styles.btn} onPress={handleCreate}>
             <Text style={styles.btnText}>Tạo lịch hẹn</Text>
@@ -348,7 +379,7 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
           </View>
         ) : (
           sortedSchedules.map((item) => {
-            const pMeta = getPriorityMeta(item.priority);
+            const pMeta = getPriorityMeta(item.priority || 'other');
             return (
               <View key={item.id} style={[styles.item, item.isCompleted && { opacity: 0.55 }]}>
                 <TouchableOpacity style={{ flex: 1 }} onPress={() => handleToggle(item)}>
@@ -369,7 +400,9 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => handleDelete(item.id)} style={styles.delBtn}>
-                  <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700' }}>Xóa</Text>
+                  <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700', fontFamily: ROBOTO }}>
+                    Xóa
+                  </Text>
                 </TouchableOpacity>
               </View>
             );
@@ -377,32 +410,41 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
         )}
       </ScrollView>
 
+      {/* Non-Android / fallback Material 3 style quick adjuster */}
       <Modal
-        visible={Boolean(pickerTarget)}
+        visible={fallbackModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setPickerTarget(null)}
+        onRequestClose={() => setFallbackModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{pickerTitleMap[pickerTarget] || 'Chọn giá trị'}</Text>
-            <ScrollView style={{ maxHeight: 260 }}>
-              <View style={styles.choiceGrid}>
-                {getPickerChoices().map((val) => (
-                  <TouchableOpacity
-                    key={val}
-                    style={styles.choiceBtn}
-                    onPress={() => applyPickerChoice(val)}
-                  >
-                    <Text style={styles.choiceBtnText}>
-                      {pickerTarget === 'year' ? String(val) : pad2(val)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setPickerTarget(null)}>
-              <Text style={styles.muted}>Đóng</Text>
+            <Text style={styles.modalTitle}>Chọn ngày &amp; giờ (Material 3)</Text>
+            <Text style={[styles.muted, { textAlign: 'center', marginBottom: 12 }]}>
+              {formatDateDmy(selectedDate)} =&gt; {formatTimeHm(selectedDate)}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={() => applyQuickOffset(0)}
+              >
+                <Text style={styles.stepBtnText}>Hôm nay</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={() => applyQuickOffset(1)}
+              >
+                <Text style={styles.stepBtnText}>Ngày mai</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.stepBtn}
+                onPress={() => setSelectedDate((d) => new Date(d.getTime() + 60 * 60 * 1000))}
+              >
+                <Text style={styles.stepBtnText}>+1 Giờ</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity style={styles.btn} onPress={() => setFallbackModalVisible(false)}>
+              <Text style={styles.btnText}>Xong</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -414,84 +456,109 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0b1020' },
   container: { flex: 1, padding: 16 },
-  heading: { color: '#f8fafc', fontSize: 22, fontWeight: '800', marginBottom: 14 },
+  heading: { color: '#f8fafc', fontSize: 22, fontWeight: '700', marginBottom: 14, fontFamily: ROBOTO },
   card: {
     backgroundColor: '#131a2e',
     padding: 14,
-    borderRadius: 14,
+    borderRadius: 16,
     marginBottom: 16,
     borderWidth: 1,
     borderColor: '#1e293b'
   },
-  fieldLabel: { color: '#cbd5e1', fontSize: 12.5, fontWeight: '700', marginBottom: 6 },
+  fieldLabel: { color: '#cbd5e1', fontSize: 12.5, fontWeight: '700', marginBottom: 6, fontFamily: ROBOTO },
   labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    flexWrap: 'wrap',
     gap: 6,
     marginBottom: 6
   },
   quickBtn: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 7,
+    borderRadius: 999,
     backgroundColor: '#1b2440',
     borderWidth: 1,
     borderColor: '#334155'
   },
-  quickBtnText: { color: '#a5b4fc', fontSize: 11, fontWeight: '700' },
+  quickBtnText: { color: '#a5b4fc', fontSize: 11, fontWeight: '700', fontFamily: ROBOTO },
   input: {
     backgroundColor: '#0e1425',
     color: '#fff',
     padding: 12,
-    borderRadius: 10,
+    borderRadius: 12,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#1e293b'
+    borderColor: '#334155',
+    fontFamily: ROBOTO
   },
-  dateFlowBox: {
+  m3PickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    backgroundColor: '#0e1425',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    gap: 8
   },
-  pickerGroup: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dateBox: {
-    backgroundColor: '#131a2e',
+  m3FieldBox: {
+    backgroundColor: '#0e1425',
+    borderWidth: 1,
+    borderColor: '#4f46e5',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9
+  },
+  m3FieldLabel: {
+    color: '#94a3b8',
+    fontSize: 10.5,
+    fontWeight: '500',
+    marginBottom: 2,
+    fontFamily: ROBOTO
+  },
+  m3FieldValue: {
+    color: '#f8fafc',
+    fontSize: 15,
+    fontWeight: '700',
+    fontFamily: ROBOTO
+  },
+  arrowText: { color: '#818cf8', fontWeight: '700', fontSize: 13, fontFamily: ROBOTO },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#0e1425',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12
+  },
+  priorityDot: { width: 9, height: 9, borderRadius: 5 },
+  dropdownValue: { fontSize: 13.5, fontWeight: '700', fontFamily: ROBOTO },
+  dropdownChevron: { color: '#94a3b8', fontSize: 11, fontFamily: ROBOTO },
+  dropdownMenu: {
+    marginTop: 6,
+    backgroundColor: '#0e1425',
     borderWidth: 1,
     borderColor: '#334155',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    alignItems: 'center',
-    minWidth: 44
+    borderRadius: 12,
+    overflow: 'hidden'
   },
-  dateBoxLabel: { color: '#64748b', fontSize: 9.5, fontWeight: '700' },
-  dateBoxValue: { color: '#f8fafc', fontSize: 14, fontWeight: '800' },
-  sep: { color: '#64748b', fontWeight: '800', fontSize: 14 },
-  arrowText: { color: '#818cf8', fontWeight: '800', fontSize: 13, marginHorizontal: 2 },
-  priorityList: { gap: 8, marginBottom: 14 },
-  priorityBtn: {
+  dropdownOption: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 9,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#0e1425',
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    paddingVertical: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b'
   },
-  priorityDot: { width: 9, height: 9, borderRadius: 5 },
-  priorityText: { color: '#cbd5e1', fontSize: 13, fontWeight: '600' },
-  btn: { backgroundColor: '#6366f1', padding: 13, borderRadius: 11, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  dropdownOptionText: { color: '#cbd5e1', fontSize: 13, flex: 1, fontFamily: ROBOTO },
+  checkMark: { fontSize: 14, fontWeight: '700', fontFamily: ROBOTO },
+  btn: {
+    backgroundColor: '#6366f1',
+    padding: 13,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 14
+  },
+  btnText: { color: '#fff', fontWeight: '700', fontSize: 15, fontFamily: ROBOTO },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -499,7 +566,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 8
   },
-  sortLabel: { color: '#e2e8f0', fontSize: 14, fontWeight: '700' },
+  sortLabel: { color: '#e2e8f0', fontSize: 14, fontWeight: '700', fontFamily: ROBOTO },
   sortToggle: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -508,7 +575,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155'
   },
-  sortToggleText: { color: '#a5b4fc', fontSize: 11.5, fontWeight: '700' },
+  sortToggleText: { color: '#a5b4fc', fontSize: 11.5, fontWeight: '700', fontFamily: ROBOTO },
   emptyCard: {
     backgroundColor: '#131a2e',
     padding: 18,
@@ -520,7 +587,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#131a2e',
     padding: 14,
-    borderRadius: 12,
+    borderRadius: 14,
     marginBottom: 10,
     borderWidth: 1,
     borderColor: '#1e293b'
@@ -532,9 +599,9 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     marginBottom: 5
   },
-  priorityPillText: { fontSize: 10.5, fontWeight: '700' },
-  itemTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '600' },
-  muted: { color: '#94a3b8', fontSize: 12, marginTop: 4 },
+  priorityPillText: { fontSize: 10.5, fontWeight: '700', fontFamily: ROBOTO },
+  itemTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '700', fontFamily: ROBOTO },
+  muted: { color: '#94a3b8', fontSize: 12, marginTop: 4, fontFamily: ROBOTO },
   delBtn: { padding: 8, backgroundColor: 'rgba(239,68,68,0.16)', borderRadius: 8 },
   modalOverlay: {
     flex: 1,
@@ -544,15 +611,21 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: '#131a2e',
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 20,
+    padding: 18,
     borderWidth: 1,
     borderColor: '#334155'
   },
-  modalTitle: { color: '#f8fafc', fontSize: 16, fontWeight: '800', marginBottom: 12, textAlign: 'center' },
-  choiceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  choiceBtn: {
-    width: 56,
+  modalTitle: {
+    color: '#f8fafc',
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 8,
+    textAlign: 'center',
+    fontFamily: ROBOTO
+  },
+  stepBtn: {
+    flex: 1,
     paddingVertical: 10,
     borderRadius: 10,
     backgroundColor: '#0e1425',
@@ -560,6 +633,5 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
     alignItems: 'center'
   },
-  choiceBtnText: { color: '#f8fafc', fontWeight: '700', fontSize: 14 },
-  modalCloseBtn: { marginTop: 12, alignItems: 'center', paddingVertical: 6 }
+  stepBtnText: { color: '#e2e8f0', fontSize: 12.5, fontWeight: '700', fontFamily: ROBOTO }
 });

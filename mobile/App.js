@@ -4,14 +4,26 @@ import {
   AppState,
   Dimensions,
   PanResponder,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View
 } from 'react-native';
+
+const APP_FONT = Platform.OS === 'android' ? 'Roboto' : 'System';
+try {
+  if (!Text.defaultProps) Text.defaultProps = {};
+  Text.defaultProps.style = [{ fontFamily: APP_FONT }, Text.defaultProps.style];
+  if (!TextInput.defaultProps) TextInput.defaultProps = {};
+  TextInput.defaultProps.style = [{ fontFamily: APP_FONT }, TextInput.defaultProps.style];
+} catch {
+  // Safe fallback if host disables defaultProps mutation
+}
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import {
