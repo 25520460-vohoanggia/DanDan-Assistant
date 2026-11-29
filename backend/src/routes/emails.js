@@ -1,11 +1,16 @@
 import express from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { mapEmailMessage, mapSchedule } from '../store.js';
+import { decryptSecret, encryptSecret } from '../services/cryptoService.js';
 import {
   EMAIL_CATEGORIES,
+  IMAP_PROVIDER_PRESETS,
   VALID_EVENT_CATEGORIES,
+  VALID_PRIORITIES,
   fetchEmailsFromImap,
   getSampleEmails,
+  resolveImapOptions,
+  testImapConnection,
   triageEmail
 } from '../services/emailTriageService.js';
 
@@ -29,6 +34,73 @@ function buildDedupeKey(item) {
   return `ss:${String(item.sender || '').trim().toLowerCase()}|${String(item.subject || '').trim().toLowerCase()}`;
 }
 
+function normalizeSearchText(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
+async function resolveEffectiveImapForUser(store, userCtx) {
+  const prefs =
+    typeof store.getUserPreferences === 'function' ? await store.getUserPreferences(userCtx) : null;
+  const userPass = prefs?.imapPassEnc ? decryptSecret(prefs.imapPassEnc) : '';
+
+  if (prefs?.imapHost && prefs?.imapUser && userPass) {
+    return {
+      source: 'user',
+      prefs,
+      config: {
+        provider: prefs.imapProvider || 'gmail',
+        host: prefs.imapHost,
+        port: prefs.imapPort || 993,
+        secure: prefs.imapUseTls !== false,
+        user: prefs.imapUser,
+        pass: userPass
+      }
+    };
+  }
+
+  const envHost = String(process.env.IMAP_HOST || '').trim();
+  const envUser = String(process.env.IMAP_USER || '').trim();
+  const envPass = String(process.env.IMAP_PASS || '').trim();
+  if (envHost && envUser && envPass) {
+    return {
+      source: 'env',
+      prefs,
+      config: {
+        provider: 'custom',
+        host: envHost,
+        port: Number(process.env.IMAP_PORT || 993),
+        secure: Number(process.env.IMAP_PORT || 993) === 993,
+        user: envUser,
+        pass: envPass
+      }
+    };
+  }
+
+  return { source: 'none', prefs, config: null };
+}
+
+function buildSafeImapSettingsDto(resolved) {
+  const { source, prefs, config } = resolved;
+  return {
+    configured: source !== 'none',
+    source,
+    provider: config?.provider || prefs?.imapProvider || 'gmail',
+    host: config?.host || prefs?.imapHost || 'imap.gmail.com',
+    port: config?.port || prefs?.imapPort || 993,
+    email: config?.user || prefs?.imapUser || '',
+    useTls: config ? Boolean(config.secure) : prefs?.imapUseTls !== false,
+    hasPassword: Boolean(config?.pass),
+    lastSyncAt: prefs?.imapLastSyncAt || null,
+    lastError: prefs?.imapLastError || '',
+    presets: IMAP_PROVIDER_PRESETS
+  };
+}
+
 export function createEmailsRouter(store, requireAuth) {
   const router = express.Router();
 
@@ -38,36 +110,176 @@ export function createEmailsRouter(store, requireAuth) {
     asyncHandler(async (req, res) => {
       const category = req.query?.category ? String(req.query.category).trim() : '';
       const proposalStatus = req.query?.proposalStatus ? String(req.query.proposalStatus).trim() : '';
+      const priority = req.query?.priority ? String(req.query.priority).trim().toLowerCase() : '';
+      const archivedParam = req.query?.archived ? String(req.query.archived).trim().toLowerCase() : 'active';
+      const searchQuery = req.query?.q ? normalizeSearchText(req.query.q).trim() : '';
 
-      const allRows = await store.listEmailMessages(req.user, {});
+      const allRows = await store.listEmailMessages(req.user, { archived: 'all' });
       const allEmails = allRows.map(toEmailDto);
+      const activeEmails = allEmails.filter((item) => !item.isArchived);
+      const archivedCount = allEmails.length - activeEmails.length;
 
       const countsByCategory = {};
       for (const cat of EMAIL_CATEGORIES) {
         countsByCategory[cat] = 0;
       }
       let pendingEventCount = 0;
+      let highPriorityCount = 0;
 
-      for (const email of allEmails) {
+      for (const email of activeEmails) {
         const cat = countsByCategory[email.category] !== undefined ? email.category : 'Khác';
         countsByCategory[cat] = (countsByCategory[cat] || 0) + 1;
         if (email.proposalStatus === 'pending') {
           pendingEventCount += 1;
         }
+        if (email.priority === 'high') {
+          highPriorityCount += 1;
+        }
       }
 
-      let filtered = allEmails;
+      let filtered =
+        archivedParam === 'only'
+          ? allEmails.filter((item) => item.isArchived)
+          : archivedParam === 'all'
+            ? allEmails
+            : activeEmails;
+
       if (category && category !== 'all' && category !== 'Tất cả') {
         filtered = filtered.filter((item) => item.category === category);
       }
       if (proposalStatus && proposalStatus !== 'all') {
         filtered = filtered.filter((item) => item.proposalStatus === proposalStatus);
       }
+      if (priority && priority !== 'all' && VALID_PRIORITIES.includes(priority)) {
+        filtered = filtered.filter((item) => item.priority === priority);
+      }
+      if (searchQuery) {
+        filtered = filtered.filter((item) => {
+          const hay = normalizeSearchText(`${item.sender} ${item.subject} ${item.snippet}`);
+          return hay.includes(searchQuery);
+        });
+      }
+
+      const imapResolved = await resolveEffectiveImapForUser(store, req.user);
 
       return res.json({
         emails: filtered,
         pendingEventCount,
-        countsByCategory
+        highPriorityCount,
+        archivedCount,
+        countsByCategory,
+        imapConfigured: imapResolved.source !== 'none',
+        imapEmail: imapResolved.config?.user || ''
+      });
+    })
+  );
+
+  router.get(
+    '/settings',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const resolved = await resolveEffectiveImapForUser(store, req.user);
+      return res.json(buildSafeImapSettingsDto(resolved));
+    })
+  );
+
+  router.post(
+    '/settings/test',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const resolved = await resolveEffectiveImapForUser(store, req.user);
+      const rawPassword = String(req.body?.appPassword ?? req.body?.password ?? '').trim();
+      const effectivePass = rawPassword || resolved.config?.pass || '';
+
+      const opts = resolveImapOptions({
+        provider: req.body?.provider || resolved.config?.provider || 'gmail',
+        host: req.body?.host || resolved.config?.host,
+        port: req.body?.port || resolved.config?.port,
+        secure: req.body?.useTls ?? resolved.config?.secure,
+        user: req.body?.email || req.body?.user || resolved.config?.user,
+        pass: effectivePass
+      });
+
+      const result = await testImapConnection(opts);
+      if (!result.ok) {
+        return res.status(400).json({ error: result.error });
+      }
+      return res.json(result);
+    })
+  );
+
+  router.put(
+    '/settings',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const resolved = await resolveEffectiveImapForUser(store, req.user);
+      const rawPassword = String(req.body?.appPassword ?? req.body?.password ?? '').trim();
+      const existingPass = resolved.source === 'user' ? resolved.config?.pass || '' : '';
+      const effectivePass = rawPassword || existingPass;
+
+      const opts = resolveImapOptions({
+        provider: req.body?.provider || resolved.prefs?.imapProvider || 'gmail',
+        host: req.body?.host,
+        port: req.body?.port,
+        secure: req.body?.useTls,
+        user: req.body?.email || req.body?.user,
+        pass: effectivePass
+      });
+
+      if (!opts.user || !opts.user.includes('@')) {
+        return res.status(400).json({ error: 'Vui lòng nhập địa chỉ email hợp lệ.' });
+      }
+      if (!opts.host) {
+        return res.status(400).json({ error: 'Vui lòng nhập địa chỉ máy chủ IMAP (ví dụ imap.gmail.com).' });
+      }
+      if (!opts.pass) {
+        return res.status(400).json({ error: 'Vui lòng nhập Mật khẩu ứng dụng (App Password) để kết nối IMAP.' });
+      }
+
+      if (req.body?.testConnection !== false) {
+        const testRes = await testImapConnection(opts);
+        if (!testRes.ok) {
+          return res.status(400).json({ error: testRes.error });
+        }
+      }
+
+      const encrypted = encryptSecret(opts.pass);
+      await store.upsertUserPreferences(req.user, {
+        imapProvider: opts.provider,
+        imapHost: opts.host,
+        imapPort: opts.port,
+        imapUser: opts.user,
+        imapPassEnc: encrypted,
+        imapUseTls: opts.secure,
+        imapLastError: ''
+      });
+
+      const updated = await resolveEffectiveImapForUser(store, req.user);
+      return res.json({
+        ...buildSafeImapSettingsDto(updated),
+        message: `Đã lưu kết nối IMAP cho ${opts.user}.`
+      });
+    })
+  );
+
+  router.delete(
+    '/settings',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      await store.upsertUserPreferences(req.user, {
+        imapProvider: 'gmail',
+        imapHost: '',
+        imapPort: 993,
+        imapUser: '',
+        imapPassEnc: '',
+        imapUseTls: true,
+        imapLastSyncAt: null,
+        imapLastError: ''
+      });
+      const resolved = await resolveEffectiveImapForUser(store, req.user);
+      return res.json({
+        ...buildSafeImapSettingsDto(resolved),
+        message: 'Đã ngắt kết nối hộp thư IMAP.'
       });
     })
   );
@@ -108,18 +320,45 @@ export function createEmailsRouter(store, requireAuth) {
     '/sync',
     requireAuth,
     asyncHandler(async (req, res) => {
+      const requestedMode = String(req.body?.mode || 'auto').trim().toLowerCase();
+      const limit = Math.max(1, Math.min(30, Number(req.body?.limit || 15)));
+
       let source = 'sample-inbox';
       let rawFeed = [];
+      let notice = '';
 
-      const imapResult = await fetchEmailsFromImap();
-      if (imapResult.available && imapResult.emails.length > 0) {
-        source = 'imap';
-        rawFeed = imapResult.emails;
+      const imapResolved = await resolveEffectiveImapForUser(store, req.user);
+      if (requestedMode !== 'sample' && imapResolved.config) {
+        const imapResult = await fetchEmailsFromImap({ ...imapResolved.config, limit });
+        if (imapResult.available) {
+          source = 'imap';
+          rawFeed = imapResult.emails;
+          if (typeof store.upsertUserPreferences === 'function') {
+            await store.upsertUserPreferences(req.user, {
+              imapLastSyncAt: new Date().toISOString(),
+              imapLastError: ''
+            });
+          }
+          notice =
+            rawFeed.length > 0
+              ? `Đã quét ${rawFeed.length} email mới nhất từ ${imapResolved.config.user}.`
+              : `Hộp thư ${imapResolved.config.user} hiện chưa có email nào.`;
+        } else {
+          if (typeof store.upsertUserPreferences === 'function') {
+            await store.upsertUserPreferences(req.user, {
+              imapLastError: imapResult.warning || 'Không thể kết nối IMAP.'
+            });
+          }
+          return res.status(400).json({
+            error: imapResult.warning || 'Không thể đồng bộ hộp thư IMAP đã cấu hình.'
+          });
+        }
       } else {
         rawFeed = getSampleEmails(new Date());
+        notice = 'Đang dùng 4 email mẫu (chưa kết nối Gmail/IMAP thật).';
       }
 
-      const existingRows = await store.listEmailMessages(req.user, {});
+      const existingRows = await store.listEmailMessages(req.user, { archived: 'all' });
       const existingKeys = new Set(existingRows.map((row) => buildDedupeKey(toEmailDto(row))));
 
       const freshFeed = rawFeed.filter((item) => !existingKeys.has(buildDedupeKey(item)));
@@ -127,6 +366,7 @@ export function createEmailsRouter(store, requireAuth) {
         return res.json({
           addedCount: 0,
           source,
+          notice,
           emails: []
         });
       }
@@ -138,8 +378,46 @@ export function createEmailsRouter(store, requireAuth) {
       return res.json({
         addedCount: emails.length,
         source,
+        notice,
         emails
       });
+    })
+  );
+
+  router.patch(
+    '/:id/archive',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isFinite(id) || id <= 0) {
+        return res.status(400).json({ error: 'ID email không hợp lệ.' });
+      }
+
+      const isArchived = req.body?.isArchived !== undefined ? Boolean(req.body.isArchived) : true;
+      const updated = await store.updateEmailArchive(req.user, id, isArchived);
+      if (!updated) {
+        return res.status(404).json({ error: 'Không tìm thấy email.' });
+      }
+
+      return res.json({ email: toEmailDto(updated) });
+    })
+  );
+
+  router.delete(
+    '/:id',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const id = Number(req.params.id);
+      if (!Number.isFinite(id) || id <= 0) {
+        return res.status(400).json({ error: 'ID email không hợp lệ.' });
+      }
+
+      const deleted = await store.deleteEmailMessage(req.user, id);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Không tìm thấy email.' });
+      }
+
+      return res.json({ deleted: true, id });
     })
   );
 

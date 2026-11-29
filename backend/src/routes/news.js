@@ -1,11 +1,22 @@
 import express from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
-import { mapNewsItem } from '../store.js';
+import { DEFAULT_NEWS_TOPICS, mapNewsItem } from '../store.js';
 import {
+  AVAILABLE_NEWS_TOPICS,
   computeNextDigestIso,
   computeNextMidnightIso,
-  runDigestForUser
+  runDigestForUser,
+  validateCustomRssFeed
 } from '../services/newsDigestService.js';
+
+function normalizeSearchText(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
 
 function toMappedNewsItem(row) {
   if (!row || typeof row !== 'object') return row;
@@ -24,6 +35,7 @@ export function createNewsRouter(store, requireAuth, scheduler) {
     asyncHandler(async (req, res) => {
       const rawCategory = req.query?.category ? String(req.query.category).trim() : undefined;
       const rawSavedOnly = req.query?.savedOnly;
+      const searchQuery = req.query?.q ? normalizeSearchText(req.query.q).trim() : '';
       const savedOnly =
         rawSavedOnly === 'true' || rawSavedOnly === '1'
           ? true
@@ -41,7 +53,13 @@ export function createNewsRouter(store, requireAuth, scheduler) {
           ? await store.listNewsItems(req.user, {})
           : filteredRows;
 
-      const items = filteredRows.map(toMappedNewsItem);
+      let items = filteredRows.map(toMappedNewsItem);
+      if (searchQuery) {
+        items = items.filter((item) => {
+          const hay = normalizeSearchText(`${item.title} ${item.summary} ${item.source}`);
+          return hay.includes(searchQuery);
+        });
+      }
       const allMapped = allRows.map(toMappedNewsItem);
       const total = allMapped.length;
       const savedCount = allMapped.filter((item) => Boolean(item.isSaved)).length;
@@ -60,6 +78,71 @@ export function createNewsRouter(store, requireAuth, scheduler) {
           nextDigestAt,
           nextCleanupAt
         }
+      });
+    })
+  );
+
+  router.get(
+    '/preferences',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const prefs =
+        typeof store.getUserPreferences === 'function'
+          ? await store.getUserPreferences(req.user)
+          : { newsTopics: [...DEFAULT_NEWS_TOPICS], customRssFeeds: [] };
+      return res.json({
+        topics: prefs.newsTopics?.length ? prefs.newsTopics : [...DEFAULT_NEWS_TOPICS],
+        customFeeds: prefs.customRssFeeds || [],
+        availableTopics: AVAILABLE_NEWS_TOPICS
+      });
+    })
+  );
+
+  router.put(
+    '/preferences',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const validIds = new Set(AVAILABLE_NEWS_TOPICS.map((t) => t.id));
+      const requestedTopics = Array.isArray(req.body?.topics)
+        ? Array.from(
+            new Set(
+              req.body.topics.map((t) => String(t || '').trim().toLowerCase()).filter((t) => validIds.has(t))
+            )
+          )
+        : undefined;
+
+      if (requestedTopics && requestedTopics.length === 0) {
+        return res.status(400).json({ error: 'Vui lòng chọn ít nhất 1 chủ đề tin tức.' });
+      }
+
+      let sanitizedFeeds;
+      if (req.body?.customFeeds !== undefined) {
+        if (!Array.isArray(req.body.customFeeds)) {
+          return res.status(400).json({ error: 'Danh sách nguồn RSS tùy chỉnh không hợp lệ.' });
+        }
+        const deduped = new Map();
+        for (const rawFeed of req.body.customFeeds.slice(0, 15)) {
+          const valid = validateCustomRssFeed(rawFeed);
+          if (!valid) {
+            return res.status(400).json({
+              error: `URL nguồn RSS không hợp lệ hoặc không an toàn: ${String(rawFeed?.url || '(trống)')}`
+            });
+          }
+          deduped.set(valid.url.toLowerCase(), valid);
+        }
+        sanitizedFeeds = Array.from(deduped.values());
+      }
+
+      const updated = await store.upsertUserPreferences(req.user, {
+        ...(requestedTopics ? { newsTopics: requestedTopics } : {}),
+        ...(sanitizedFeeds !== undefined ? { customRssFeeds: sanitizedFeeds } : {})
+      });
+
+      return res.json({
+        topics: updated.newsTopics,
+        customFeeds: updated.customRssFeeds,
+        availableTopics: AVAILABLE_NEWS_TOPICS,
+        message: 'Đã lưu tùy chọn chủ đề và nguồn tin RSS.'
       });
     })
   );

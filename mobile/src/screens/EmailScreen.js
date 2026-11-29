@@ -13,15 +13,28 @@ import {
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import {
+  archiveEmail,
   confirmEmailEvent,
+  deleteEmail,
+  deleteEmailSettings,
   dismissEmailEvent,
   fetchEmails,
+  fetchEmailSettings,
   ingestEmail,
   refreshNativeWidget,
-  syncEmails
+  saveEmailSettings,
+  syncEmails,
+  testEmailSettings
 } from '../services/api';
 
 const CATEGORIES = ['Tất cả', 'Quan trọng', 'Công việc', 'Hóa đơn', 'Khuyến mãi'];
+
+const PROVIDERS = [
+  { id: 'gmail', label: 'Gmail', host: 'imap.gmail.com', port: '993' },
+  { id: 'outlook', label: 'Outlook', host: 'outlook.office365.com', port: '993' },
+  { id: 'yahoo', label: 'Yahoo', host: 'imap.mail.yahoo.com', port: '993' },
+  { id: 'custom', label: 'Tùy chỉnh', host: '', port: '993' }
+];
 
 function getCategoryStyle(category) {
   switch (category) {
@@ -76,13 +89,26 @@ async function triggerPendingEventNotification(email) {
 
 export default function EmailScreen({ onScheduleCreated, onPendingCountChange }) {
   const [selectedCategory, setSelectedCategory] = useState('Tất cả');
+  const [highOnly, setHighOnly] = useState(false);
+  const [archivedMode, setArchivedMode] = useState('active');
+  const [searchText, setSearchText] = useState('');
   const [emails, setEmails] = useState([]);
   const [pendingCount, setPendingCount] = useState(0);
+  const [archivedCount, setArchivedCount] = useState(0);
   const [countsByCategory, setCountsByCategory] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
+
+  const [imapStatus, setImapStatus] = useState(null);
+  const [imapModalVisible, setImapModalVisible] = useState(false);
+  const [imapProvider, setImapProvider] = useState('gmail');
+  const [imapHost, setImapHost] = useState('imap.gmail.com');
+  const [imapPort, setImapPort] = useState('993');
+  const [imapEmail, setImapEmail] = useState('');
+  const [imapPassword, setImapPassword] = useState('');
+  const [savingImap, setSavingImap] = useState(false);
 
   const [testModalVisible, setTestModalVisible] = useState(false);
   const [senderInput, setSenderInput] = useState('hr@techcorp.vn');
@@ -107,12 +133,30 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
     }
   }, []);
 
+  const loadImapSettings = useCallback(async () => {
+    try {
+      const data = await fetchEmailSettings();
+      setImapStatus(data);
+      setImapProvider(data.provider || 'gmail');
+      setImapHost(data.host || 'imap.gmail.com');
+      setImapPort(String(data.port || 993));
+      setImapEmail(data.email || '');
+    } catch {
+      // Ignore if offline
+    }
+  }, []);
+
   const loadEmails = useCallback(
     async (category = selectedCategory) => {
       setError('');
       try {
         const queryCat = category === 'Tất cả' ? undefined : category;
-        const data = await fetchEmails({ category: queryCat });
+        const data = await fetchEmails({
+          category: queryCat,
+          priority: highOnly ? 'high' : undefined,
+          archived: archivedMode,
+          q: searchText.trim() || undefined
+        });
         const list = Array.isArray(data?.emails) ? data.emails : [];
         const pendingTotal =
           typeof data?.pendingEventCount === 'number'
@@ -121,6 +165,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
 
         setEmails(list);
         setPendingCount(pendingTotal);
+        setArchivedCount(data?.archivedCount ?? 0);
         setCountsByCategory(data?.countsByCategory || {});
         onPendingCountChange?.(pendingTotal);
         notifyNewPending(list);
@@ -131,8 +176,12 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
         setRefreshing(false);
       }
     },
-    [notifyNewPending, onPendingCountChange, selectedCategory]
+    [notifyNewPending, onPendingCountChange, selectedCategory, highOnly, archivedMode, searchText]
   );
+
+  useEffect(() => {
+    loadImapSettings();
+  }, [loadImapSettings]);
 
   useEffect(() => {
     setLoading(true);
@@ -144,15 +193,88 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
     await loadEmails(selectedCategory);
   }
 
+  function handleSelectProvider(providerObj) {
+    setImapProvider(providerObj.id);
+    if (providerObj.id !== 'custom') {
+      setImapHost(providerObj.host);
+      setImapPort(providerObj.port);
+    }
+  }
+
+  async function handleTestImap() {
+    setSavingImap(true);
+    try {
+      const res = await testEmailSettings({
+        provider: imapProvider,
+        host: imapHost.trim(),
+        port: Number(imapPort) || 993,
+        useTls: Number(imapPort) === 993,
+        email: imapEmail.trim(),
+        appPassword: imapPassword.trim() || undefined
+      });
+      Alert.alert('Kết nối thành công', res?.message || 'Kết nối IMAP hợp lệ.');
+    } catch (err) {
+      Alert.alert('Kiểm tra thất bại', err.message);
+    } finally {
+      setSavingImap(false);
+    }
+  }
+
+  async function handleSaveImap() {
+    setSavingImap(true);
+    try {
+      const saved = await saveEmailSettings({
+        provider: imapProvider,
+        host: imapHost.trim(),
+        port: Number(imapPort) || 993,
+        useTls: Number(imapPort) === 993,
+        email: imapEmail.trim(),
+        appPassword: imapPassword.trim() || undefined,
+        testConnection: true
+      });
+      setImapStatus(saved);
+      setImapPassword('');
+      setImapModalVisible(false);
+      const syncRes = await syncEmails({ mode: 'imap', limit: 15 });
+      await loadEmails(selectedCategory);
+      Alert.alert(
+        'Đã kết nối Email thật',
+        syncRes?.notice || `Đã quét thêm ${syncRes?.addedCount ?? 0} email mới.`
+      );
+    } catch (err) {
+      Alert.alert('Lỗi lưu IMAP', err.message);
+    } finally {
+      setSavingImap(false);
+    }
+  }
+
+  async function handleDisconnectImap() {
+    setSavingImap(true);
+    try {
+      const res = await deleteEmailSettings();
+      setImapStatus(res);
+      setImapPassword('');
+      setImapModalVisible(false);
+      Alert.alert('Đã ngắt kết nối', res?.message || 'Đã xóa kết nối IMAP.');
+    } catch (err) {
+      Alert.alert('Lỗi', err.message);
+    } finally {
+      setSavingImap(false);
+    }
+  }
+
   async function handleSyncEmails() {
     setSyncing(true);
     setError('');
     try {
       const res = await syncEmails();
+      await loadImapSettings();
       await loadEmails(selectedCategory);
       Alert.alert(
         'Quét Email hoàn tất',
-        `Đã quét và thêm ${res?.addedCount ?? 0} email mới vào hộp thư phân loại.`
+        res?.notice
+          ? `${res.notice} (Thêm ${res?.addedCount ?? 0} email mới)`
+          : `Đã quét và thêm ${res?.addedCount ?? 0} email mới vào hộp thư phân loại.`
       );
     } catch (err) {
       Alert.alert('Lỗi quét Email', err.message);
@@ -218,6 +340,24 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
     }
   }
 
+  async function handleToggleArchive(email) {
+    try {
+      await archiveEmail(email.id, !email.isArchived);
+      await loadEmails(selectedCategory);
+    } catch (err) {
+      Alert.alert('Lỗi', err.message);
+    }
+  }
+
+  async function handleDeleteEmail(email) {
+    try {
+      await deleteEmail(email.id);
+      await loadEmails(selectedCategory);
+    } catch (err) {
+      Alert.alert('Lỗi', err.message);
+    }
+  }
+
   return (
     <View style={styles.root}>
       <ScrollView
@@ -228,13 +368,15 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heading}>Hộp thư AI</Text>
-            <Text style={styles.sub}>Phân loại tự động & trích xuất lịch hẹn</Text>
+            <Text style={styles.sub}>
+              {imapStatus?.configured ? `IMAP: ${imapStatus.email}` : 'Chế độ Email mẫu'}
+            </Text>
           </View>
-          <TouchableOpacity
-            style={styles.testBtn}
-            onPress={() => setTestModalVisible(true)}
-          >
-            <Text style={styles.testBtnText}>+ Thử Email</Text>
+          <TouchableOpacity style={styles.testBtn} onPress={() => setImapModalVisible(true)}>
+            <Text style={styles.testBtnText}>IMAP</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.testBtn} onPress={() => setTestModalVisible(true)}>
+            <Text style={styles.testBtnText}>+ Thử</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.primaryBtn, syncing && styles.btnDisabled]}
@@ -260,6 +402,14 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
           </View>
         ) : null}
 
+        <TextInput
+          style={styles.searchInput}
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Tìm theo người gửi, tiêu đề..."
+          placeholderTextColor="#64748b"
+        />
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -267,13 +417,16 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
           style={{ marginBottom: 14 }}
         >
           {CATEGORIES.map((cat) => {
-            const active = selectedCategory === cat;
+            const active = selectedCategory === cat && archivedMode === 'active';
             const count = cat === 'Tất cả' ? undefined : countsByCategory?.[cat];
             return (
               <TouchableOpacity
                 key={cat}
                 style={[styles.catPill, active && styles.catPillActive]}
-                onPress={() => setSelectedCategory(cat)}
+                onPress={() => {
+                  setSelectedCategory(cat);
+                  setArchivedMode('active');
+                }}
               >
                 <Text style={[styles.catText, active && styles.catTextActive]}>
                   {cat}
@@ -282,6 +435,20 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
               </TouchableOpacity>
             );
           })}
+          <TouchableOpacity
+            style={[styles.catPill, highOnly && styles.catPillActive]}
+            onPress={() => setHighOnly((v) => !v)}
+          >
+            <Text style={[styles.catText, highOnly && styles.catTextActive]}>Ưu tiên cao</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.catPill, archivedMode === 'only' && styles.catPillActive]}
+            onPress={() => setArchivedMode((m) => (m === 'only' ? 'active' : 'only'))}
+          >
+            <Text style={[styles.catText, archivedMode === 'only' && styles.catTextActive]}>
+              Lưu trữ ({archivedCount})
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
 
         {error ? (
@@ -299,7 +466,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Chưa có email nào trong mục này</Text>
             <Text style={styles.muted}>
-              Nhấn "Quét Email" để đồng bộ hộp thư mẫu hoặc "+ Thử Email" để kiểm tra AI trích xuất lịch hẹn.
+              Nhấn "Quét Email" để đồng bộ hoặc "IMAP" để kết nối Gmail/Outlook thật.
             </Text>
           </View>
         ) : (
@@ -308,10 +475,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
             const catStyle = getCategoryStyle(email.category);
 
             return (
-              <View
-                key={email.id}
-                style={[styles.card, isPending && styles.cardHighlighted]}
-              >
+              <View key={email.id} style={[styles.card, isPending && styles.cardHighlighted]}>
                 <View style={styles.metaRow}>
                   <View style={[styles.catBadge, { backgroundColor: catStyle.bg }]}>
                     <Text style={[styles.catBadgeText, { color: catStyle.text }]}>
@@ -346,16 +510,10 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
                       <Text style={styles.proposalReason}>{email.extractedEvent.reason}</Text>
                     ) : null}
                     <View style={styles.proposalActions}>
-                      <TouchableOpacity
-                        style={styles.confirmBtn}
-                        onPress={() => handleConfirmEvent(email)}
-                      >
+                      <TouchableOpacity style={styles.confirmBtn} onPress={() => handleConfirmEvent(email)}>
                         <Text style={styles.confirmBtnText}>Xác nhận thêm lịch</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.dismissBtn}
-                        onPress={() => handleDismissEvent(email)}
-                      >
+                      <TouchableOpacity style={styles.dismissBtn} onPress={() => handleDismissEvent(email)}>
                         <Text style={styles.dismissBtnText}>Bỏ qua</Text>
                       </TouchableOpacity>
                     </View>
@@ -369,11 +527,105 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
                     <Text style={styles.statusTagDismissedText}>Đã bỏ qua đề xuất lịch</Text>
                   </View>
                 ) : null}
+
+                <View style={styles.cardFooterRow}>
+                  <TouchableOpacity style={styles.smallActionBtn} onPress={() => handleToggleArchive(email)}>
+                    <Text style={styles.smallActionText}>{email.isArchived ? 'Khôi phục' : 'Lưu trữ'}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.smallDeleteBtn} onPress={() => handleDeleteEmail(email)}>
+                    <Text style={styles.smallDeleteText}>Xóa</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             );
           })
         )}
       </ScrollView>
+
+      <Modal
+        visible={imapModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setImapModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Kết nối Email thật (IMAP)</Text>
+            <Text style={styles.guideText}>
+              Với Gmail: bật Xác minh 2 bước → tạo Mật khẩu ứng dụng 16 ký tự tại myaccount.google.com/apppasswords.
+            </Text>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+              {PROVIDERS.map((p) => (
+                <TouchableOpacity
+                  key={p.id}
+                  style={[styles.catPill, imapProvider === p.id && styles.catPillActive]}
+                  onPress={() => handleSelectProvider(p)}
+                >
+                  <Text style={[styles.catText, imapProvider === p.id && styles.catTextActive]}>{p.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={imapHost}
+                onChangeText={setImapHost}
+                placeholder="imap.gmail.com"
+                placeholderTextColor="#64748b"
+                autoCapitalize="none"
+              />
+              <TextInput
+                style={[styles.input, { width: 76 }]}
+                value={imapPort}
+                onChangeText={setImapPort}
+                placeholder="993"
+                placeholderTextColor="#64748b"
+                keyboardType="numeric"
+              />
+            </View>
+            <TextInput
+              style={styles.input}
+              value={imapEmail}
+              onChangeText={setImapEmail}
+              placeholder="tenban@gmail.com"
+              placeholderTextColor="#64748b"
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+            <TextInput
+              style={styles.input}
+              value={imapPassword}
+              onChangeText={setImapPassword}
+              placeholder={imapStatus?.hasPassword ? 'Đã lưu App Password (để trống nếu giữ)' : 'App Password 16 ký tự'}
+              placeholderTextColor="#64748b"
+              secureTextEntry
+            />
+
+            <View style={styles.modalActions}>
+              {imapStatus?.configured && imapStatus?.source === 'user' ? (
+                <TouchableOpacity style={styles.smallDeleteBtn} onPress={handleDisconnectImap} disabled={savingImap}>
+                  <Text style={styles.smallDeleteText}>Ngắt</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity style={styles.dismissBtn} onPress={handleTestImap} disabled={savingImap}>
+                <Text style={styles.dismissBtnText}>Kiểm tra</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmBtn, savingImap && styles.btnDisabled]}
+                onPress={handleSaveImap}
+                disabled={savingImap}
+              >
+                <Text style={styles.confirmBtnText}>{savingImap ? 'Đang lưu...' : 'Lưu & Quét'}</Text>
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity style={{ marginTop: 10, alignItems: 'center' }} onPress={() => setImapModalVisible(false)}>
+              <Text style={styles.muted}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={testModalVisible}
@@ -439,21 +691,21 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0b1020' },
   container: { flex: 1 },
   content: { padding: 16, paddingBottom: 28 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  heading: { color: '#f8fafc', fontSize: 21, fontWeight: '800' },
-  sub: { color: '#94a3b8', fontSize: 12, marginTop: 2 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
+  heading: { color: '#f8fafc', fontSize: 20, fontWeight: '800' },
+  sub: { color: '#94a3b8', fontSize: 11.5, marginTop: 2 },
   testBtn: {
     backgroundColor: '#1b2440',
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 9,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#334155'
   },
-  testBtnText: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
+  testBtnText: { color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' },
   primaryBtn: {
     backgroundColor: '#6366f1',
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 9,
     borderRadius: 10,
     alignItems: 'center',
@@ -471,6 +723,17 @@ const styles = StyleSheet.create({
   },
   pendingBannerTitle: { color: '#e0e7ff', fontSize: 13, fontWeight: '800' },
   pendingBannerSub: { color: '#c7d2fe', fontSize: 12, marginTop: 4 },
+  searchInput: {
+    backgroundColor: '#131a2e',
+    color: '#ffffff',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#1e293b',
+    marginBottom: 10,
+    fontSize: 13
+  },
   categoryList: { flexDirection: 'row', gap: 8 },
   catPill: {
     paddingHorizontal: 13,
@@ -578,6 +841,29 @@ const styles = StyleSheet.create({
     borderRadius: 6
   },
   statusTagDismissedText: { color: '#94a3b8', fontSize: 11, fontWeight: '600' },
+  cardFooterRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b'
+  },
+  smallActionBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 7,
+    backgroundColor: '#1b2440'
+  },
+  smallActionText: { color: '#cbd5e1', fontSize: 11.5, fontWeight: '600' },
+  smallDeleteBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 7,
+    backgroundColor: 'rgba(239, 68, 68, 0.16)'
+  },
+  smallDeleteText: { color: '#fca5a5', fontSize: 11.5, fontWeight: '700' },
   muted: { color: '#94a3b8', fontSize: 12, textAlign: 'center' },
   modalOverlay: {
     flex: 1,
@@ -592,7 +878,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155'
   },
-  modalTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '800', marginBottom: 12 },
+  modalTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '800', marginBottom: 10 },
+  guideText: { color: '#c7d2fe', fontSize: 11.5, lineHeight: 16, marginBottom: 10 },
   modalLabel: { color: '#cbd5e1', fontSize: 12, fontWeight: '600', marginBottom: 4 },
   input: {
     backgroundColor: '#0e1425',

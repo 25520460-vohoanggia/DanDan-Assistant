@@ -84,8 +84,11 @@ export const mobileApi = {
   syncGoogleCalendar: () => request('/api/calendar/google/sync', { method: 'POST' }),
 
   // Stage 2: AI News Digest & 00:00 / 7-day retention
-  fetchNews: ({ category, savedOnly } = {}) =>
-    request(`/api/news${buildQuery({ category, savedOnly: savedOnly ? 'true' : undefined })}`),
+  fetchNews: ({ category, savedOnly, q } = {}) =>
+    request(`/api/news${buildQuery({ category, savedOnly: savedOnly ? 'true' : undefined, q })}`),
+  fetchNewsPreferences: () => request('/api/news/preferences'),
+  updateNewsPreferences: (payload) =>
+    request('/api/news/preferences', { method: 'PUT', body: JSON.stringify(payload || {}) }),
   refreshNews: () => request('/api/news/refresh', { method: 'POST' }),
   toggleSaveNews: (id, isSaved) =>
     request(`/api/news/${id}/save`, { method: 'PATCH', body: JSON.stringify({ isSaved: Boolean(isSaved) }) }),
@@ -94,9 +97,19 @@ export const mobileApi = {
     request('/api/news/cleanup', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Stage 2: Email Triage & Schedule Extraction
-  fetchEmails: ({ category, proposalStatus } = {}) =>
-    request(`/api/emails${buildQuery({ category, proposalStatus })}`),
-  syncEmails: () => request('/api/emails/sync', { method: 'POST' }),
+  fetchEmails: ({ category, proposalStatus, priority, archived, q } = {}) =>
+    request(`/api/emails${buildQuery({ category, proposalStatus, priority, archived, q })}`),
+  syncEmails: (payload) =>
+    request('/api/emails/sync', { method: 'POST', ...(payload ? { body: JSON.stringify(payload) } : {}) }),
+  fetchEmailSettings: () => request('/api/emails/settings'),
+  saveEmailSettings: (payload) =>
+    request('/api/emails/settings', { method: 'PUT', body: JSON.stringify(payload || {}) }),
+  testEmailSettings: (payload) =>
+    request('/api/emails/settings/test', { method: 'POST', body: JSON.stringify(payload || {}) }),
+  deleteEmailSettings: () => request('/api/emails/settings', { method: 'DELETE' }),
+  archiveEmail: (id, isArchived = true) =>
+    request(`/api/emails/${id}/archive`, { method: 'PATCH', body: JSON.stringify({ isArchived: Boolean(isArchived) }) }),
+  deleteEmail: (id) => request(`/api/emails/${id}`, { method: 'DELETE' }),
   ingestEmail: (payload) => request('/api/emails/ingest', { method: 'POST', body: JSON.stringify(payload) }),
   confirmEmailEvent: (id, overrides = {}) =>
     request(`/api/emails/${id}/confirm-event`, { method: 'POST', body: JSON.stringify(overrides) }),
@@ -104,12 +117,20 @@ export const mobileApi = {
 };
 
 export const fetchNews = (params) => mobileApi.fetchNews(params);
+export const fetchNewsPreferences = () => mobileApi.fetchNewsPreferences();
+export const updateNewsPreferences = (payload) => mobileApi.updateNewsPreferences(payload);
 export const refreshNews = () => mobileApi.refreshNews();
 export const toggleSaveNews = (id, isSaved) => mobileApi.toggleSaveNews(id, isSaved);
 export const deleteNews = (id) => mobileApi.deleteNews(id);
 export const cleanupNews = (payload) => mobileApi.cleanupNews(payload);
 export const fetchEmails = (params) => mobileApi.fetchEmails(params);
-export const syncEmails = () => mobileApi.syncEmails();
+export const syncEmails = (payload) => mobileApi.syncEmails(payload);
+export const fetchEmailSettings = () => mobileApi.fetchEmailSettings();
+export const saveEmailSettings = (payload) => mobileApi.saveEmailSettings(payload);
+export const testEmailSettings = (payload) => mobileApi.testEmailSettings(payload);
+export const deleteEmailSettings = () => mobileApi.deleteEmailSettings();
+export const archiveEmail = (id, isArchived) => mobileApi.archiveEmail(id, isArchived);
+export const deleteEmail = (id) => mobileApi.deleteEmail(id);
 export const ingestEmail = (payload) => mobileApi.ingestEmail(payload);
 export const confirmEmailEvent = (id, overrides) => mobileApi.confirmEmailEvent(id, overrides);
 export const dismissEmailEvent = (id) => mobileApi.dismissEmailEvent(id);

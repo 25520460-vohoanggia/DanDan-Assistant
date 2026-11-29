@@ -74,12 +74,28 @@ function unpackOptionalToken(first, second) {
 
 export function fetchNews(tokenOrParams, maybeParams) {
   const { token, arg } = unpackOptionalToken(tokenOrParams, maybeParams);
-  const { category, savedOnly } = arg || {};
+  const { category, savedOnly, q } = arg || {};
   const query = buildQuery({
     category,
-    savedOnly: savedOnly ? 'true' : undefined
+    savedOnly: savedOnly ? 'true' : undefined,
+    q: q ? String(q).trim() : undefined
   });
   return request(`/api/news${query}`, { token });
+}
+
+export function fetchNewsPreferences(token) {
+  return request('/api/news/preferences', {
+    token: typeof token === 'string' ? token : undefined
+  });
+}
+
+export function updateNewsPreferences(tokenOrPayload, maybePayload) {
+  const { token, arg } = unpackOptionalToken(tokenOrPayload, maybePayload);
+  return request('/api/news/preferences', {
+    method: 'PUT',
+    token,
+    body: JSON.stringify(arg || {})
+  });
 }
 
 export function refreshNews(token) {
@@ -132,15 +148,85 @@ export function cleanupNews(tokenOrPayload, maybePayload) {
 
 export function fetchEmails(tokenOrParams, maybeParams) {
   const { token, arg } = unpackOptionalToken(tokenOrParams, maybeParams);
-  const { category, proposalStatus } = arg || {};
-  const query = buildQuery({ category, proposalStatus });
+  const { category, proposalStatus, priority, archived, q } = arg || {};
+  const query = buildQuery({
+    category,
+    proposalStatus,
+    priority,
+    archived,
+    q: q ? String(q).trim() : undefined
+  });
   return request(`/api/emails${query}`, { token });
 }
 
-export function syncEmails(token) {
+export function syncEmails(tokenOrPayload, maybePayload) {
+  const { token, arg } = unpackOptionalToken(tokenOrPayload, maybePayload);
   return request('/api/emails/sync', {
     method: 'POST',
+    token,
+    ...(arg ? { body: JSON.stringify(arg) } : {})
+  });
+}
+
+export function fetchEmailSettings(token) {
+  return request('/api/emails/settings', {
     token: typeof token === 'string' ? token : undefined
+  });
+}
+
+export function saveEmailSettings(tokenOrPayload, maybePayload) {
+  const { token, arg } = unpackOptionalToken(tokenOrPayload, maybePayload);
+  return request('/api/emails/settings', {
+    method: 'PUT',
+    token,
+    body: JSON.stringify(arg || {})
+  });
+}
+
+export function testEmailSettings(tokenOrPayload, maybePayload) {
+  const { token, arg } = unpackOptionalToken(tokenOrPayload, maybePayload);
+  return request('/api/emails/settings/test', {
+    method: 'POST',
+    token,
+    body: JSON.stringify(arg || {})
+  });
+}
+
+export function deleteEmailSettings(token) {
+  return request('/api/emails/settings', {
+    method: 'DELETE',
+    token: typeof token === 'string' ? token : undefined
+  });
+}
+
+export function archiveEmail(tokenOrId, idOrArchived, maybeArchived) {
+  let token;
+  let id;
+  let isArchived = true;
+  if (maybeArchived !== undefined) {
+    token = tokenOrId;
+    id = idOrArchived;
+    isArchived = Boolean(maybeArchived);
+  } else if (typeof idOrArchived === 'boolean') {
+    id = tokenOrId;
+    isArchived = idOrArchived;
+  } else {
+    token = tokenOrId;
+    id = idOrArchived;
+  }
+  return request(`/api/emails/${encodeURIComponent(id)}/archive`, {
+    method: 'PATCH',
+    token,
+    body: JSON.stringify({ isArchived })
+  });
+}
+
+export function deleteEmail(tokenOrId, maybeId) {
+  const token = maybeId !== undefined ? tokenOrId : undefined;
+  const id = maybeId !== undefined ? maybeId : tokenOrId;
+  return request(`/api/emails/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    token
   });
 }
 
@@ -214,12 +300,20 @@ export const api = {
   importIcs: (icsContent) => request('/api/calendar/ics/import', { method: 'POST', body: JSON.stringify({ icsContent }) }),
 
   fetchNews,
+  fetchNewsPreferences,
+  updateNewsPreferences,
   refreshNews,
   toggleSaveNews,
   deleteNews,
   cleanupNews,
   fetchEmails,
   syncEmails,
+  fetchEmailSettings,
+  saveEmailSettings,
+  testEmailSettings,
+  deleteEmailSettings,
+  archiveEmail,
+  deleteEmail,
   ingestEmail,
   confirmEmailEvent,
   dismissEmailEvent

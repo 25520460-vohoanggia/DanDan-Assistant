@@ -161,6 +161,7 @@ CREATE TABLE IF NOT EXISTS public.email_messages (
   proposal_status TEXT NOT NULL DEFAULT 'none'
     CHECK (proposal_status IN ('none', 'pending', 'confirmed', 'dismissed')),
   linked_schedule_id BIGINT REFERENCES public.schedules(id) ON DELETE SET NULL,
+  is_archived INTEGER NOT NULL DEFAULT 0,
   received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -175,11 +176,37 @@ CREATE INDEX IF NOT EXISTS idx_email_messages_user_status
 CREATE INDEX IF NOT EXISTS idx_email_messages_auth_uid
   ON public.email_messages(auth_uid, proposal_status, received_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_email_messages_linked_schedule
+  ON public.email_messages(linked_schedule_id)
+  WHERE linked_schedule_id IS NOT NULL;
+
+-- Giai đoạn 2 (mở rộng): Tùy chọn chủ đề Tin tức/RSS & Kết nối Email IMAP riêng của người dùng
+CREATE TABLE IF NOT EXISTS public.user_preferences (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
+  auth_uid UUID DEFAULT auth.uid(),
+  news_topics JSONB NOT NULL DEFAULT '["tech","vietnam","business","world"]'::jsonb,
+  custom_rss_feeds JSONB NOT NULL DEFAULT '[]'::jsonb,
+  imap_provider TEXT NOT NULL DEFAULT 'gmail',
+  imap_host TEXT NOT NULL DEFAULT '',
+  imap_port INTEGER NOT NULL DEFAULT 993,
+  imap_user TEXT NOT NULL DEFAULT '',
+  imap_pass_enc TEXT NOT NULL DEFAULT '',
+  imap_use_tls INTEGER NOT NULL DEFAULT 1,
+  imap_last_sync_at TIMESTAMPTZ,
+  imap_last_error TEXT DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_preferences_auth_uid
+  ON public.user_preferences(auth_uid);
+
 ALTER TABLE public.news_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.email_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_preferences ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE public.news_items, public.email_messages FROM anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.news_items, public.email_messages TO authenticated;
+REVOKE ALL ON TABLE public.news_items, public.email_messages, public.user_preferences FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.news_items, public.email_messages, public.user_preferences TO authenticated;
 
 CREATE POLICY "news_items_select_own" ON public.news_items
   FOR SELECT TO authenticated USING ((select auth.uid()) = auth_uid);
@@ -197,4 +224,13 @@ CREATE POLICY "email_messages_insert_own" ON public.email_messages
 CREATE POLICY "email_messages_update_own" ON public.email_messages
   FOR UPDATE TO authenticated USING ((select auth.uid()) = auth_uid) WITH CHECK ((select auth.uid()) = auth_uid);
 CREATE POLICY "email_messages_delete_own" ON public.email_messages
+  FOR DELETE TO authenticated USING ((select auth.uid()) = auth_uid);
+
+CREATE POLICY "user_preferences_select_own" ON public.user_preferences
+  FOR SELECT TO authenticated USING ((select auth.uid()) = auth_uid);
+CREATE POLICY "user_preferences_insert_own" ON public.user_preferences
+  FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = auth_uid);
+CREATE POLICY "user_preferences_update_own" ON public.user_preferences
+  FOR UPDATE TO authenticated USING ((select auth.uid()) = auth_uid) WITH CHECK ((select auth.uid()) = auth_uid);
+CREATE POLICY "user_preferences_delete_own" ON public.user_preferences
   FOR DELETE TO authenticated USING ((select auth.uid()) = auth_uid);

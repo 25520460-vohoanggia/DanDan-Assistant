@@ -51,6 +51,7 @@ export function mapTimer(row) {
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const DEFAULT_NEWS_TOPICS = ['tech', 'vietnam', 'business', 'world'];
 
 export function computeNextMidnightIso(now = new Date()) {
   const date = now instanceof Date ? now : new Date(now);
@@ -127,8 +128,50 @@ export function mapEmailMessage(row) {
     extractedEvent: parseJsonObject(row.extracted_event_json),
     proposalStatus: row.proposal_status || 'none',
     linkedScheduleId: row.linked_schedule_id ?? null,
+    isArchived: Boolean(row.is_archived),
     receivedAt: toIso(row.received_at),
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at
+  };
+}
+
+export function mapUserPreferences(row) {
+  const topics = parseJsonArray(row?.news_topics).filter(Boolean);
+  const customFeeds = parseJsonArray(row?.custom_rss_feeds).filter((f) => f && f.url);
+  return {
+    newsTopics: topics.length > 0 ? topics : [...DEFAULT_NEWS_TOPICS],
+    customRssFeeds: customFeeds,
+    imapProvider: row?.imap_provider || 'gmail',
+    imapHost: row?.imap_host || '',
+    imapPort: Number(row?.imap_port || 993),
+    imapUser: row?.imap_user || '',
+    imapPassEnc: row?.imap_pass_enc || '',
+    imapUseTls: row?.imap_use_tls === undefined ? true : Boolean(row.imap_use_tls),
+    imapLastSyncAt: toIso(row?.imap_last_sync_at),
+    imapLastError: row?.imap_last_error || '',
+    updatedAt: toIso(row?.updated_at)
+  };
+}
+
+function mergeUserPreferencesData(currentRow, patch = {}) {
+  const current = mapUserPreferences(currentRow);
+  const newsTopics =
+    Array.isArray(patch.newsTopics) && patch.newsTopics.length > 0 ? patch.newsTopics : current.newsTopics;
+  const customRssFeeds = Array.isArray(patch.customRssFeeds) ? patch.customRssFeeds : current.customRssFeeds;
+
+  return {
+    news_topics: newsTopics,
+    custom_rss_feeds: customRssFeeds,
+    imap_provider: patch.imapProvider !== undefined ? String(patch.imapProvider || 'gmail') : current.imapProvider,
+    imap_host: patch.imapHost !== undefined ? String(patch.imapHost || '').trim() : current.imapHost,
+    imap_port: patch.imapPort !== undefined ? Number(patch.imapPort) || 993 : current.imapPort,
+    imap_user: patch.imapUser !== undefined ? String(patch.imapUser || '').trim() : current.imapUser,
+    imap_pass_enc: patch.imapPassEnc !== undefined ? String(patch.imapPassEnc || '') : current.imapPassEnc,
+    imap_use_tls:
+      patch.imapUseTls !== undefined ? (patch.imapUseTls ? 1 : 0) : current.imapUseTls ? 1 : 0,
+    imap_last_sync_at:
+      patch.imapLastSyncAt !== undefined ? patch.imapLastSyncAt : current.imapLastSyncAt,
+    imap_last_error:
+      patch.imapLastError !== undefined ? String(patch.imapLastError || '') : current.imapLastError
   };
 }
 
@@ -433,7 +476,7 @@ export function createSqlStore(db) {
       };
     },
 
-    async listEmailMessages(userCtx, { category, proposalStatus } = {}) {
+    async listEmailMessages(userCtx, { category, proposalStatus, priority, archived } = {}) {
       let sql = 'SELECT * FROM email_messages WHERE user_id = ?';
       const params = [userCtx.id];
       if (category && category !== 'all' && category !== 'Tất cả') {
@@ -443,6 +486,15 @@ export function createSqlStore(db) {
       if (proposalStatus && proposalStatus !== 'all') {
         sql += ' AND proposal_status = ?';
         params.push(proposalStatus);
+      }
+      if (priority && priority !== 'all') {
+        sql += ' AND priority = ?';
+        params.push(priority);
+      }
+      if (archived === 'only') {
+        sql += ' AND is_archived = 1';
+      } else if (archived !== 'all') {
+        sql += ' AND (is_archived = 0 OR is_archived IS NULL)';
       }
       sql += ' ORDER BY received_at DESC, id DESC';
       return db.all(sql, params);
@@ -503,6 +555,64 @@ export function createSqlStore(db) {
          WHERE id = ? AND user_id = ? RETURNING *`,
         [status, linkedScheduleId ?? null, id, userCtx.id]
       );
+    },
+    async updateEmailArchive(userCtx, id, isArchived) {
+      return db.get(
+        `UPDATE email_messages
+         SET is_archived = ?
+         WHERE id = ? AND user_id = ? RETURNING *`,
+        [isArchived ? 1 : 0, id, userCtx.id]
+      );
+    },
+    async deleteEmailMessage(userCtx, id) {
+      const res = await db.run('DELETE FROM email_messages WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      return res.changes > 0;
+    },
+    async getUserPreferences(userCtx) {
+      const row = await db.get('SELECT * FROM user_preferences WHERE user_id = ?', [userCtx.id]);
+      return mapUserPreferences(row);
+    },
+    async upsertUserPreferences(userCtx, patch = {}) {
+      const current = await db.get('SELECT * FROM user_preferences WHERE user_id = ?', [userCtx.id]);
+      const merged = mergeUserPreferencesData(current, patch);
+      const topicsValue = db.dialect === 'sqlite' ? JSON.stringify(merged.news_topics) : merged.news_topics;
+      const feedsValue = db.dialect === 'sqlite' ? JSON.stringify(merged.custom_rss_feeds) : merged.custom_rss_feeds;
+
+      const row = await db.get(
+        `INSERT INTO user_preferences (
+           user_id, auth_uid, news_topics, custom_rss_feeds, imap_provider, imap_host, imap_port,
+           imap_user, imap_pass_enc, imap_use_tls, imap_last_sync_at, imap_last_error, updated_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+         ON CONFLICT(user_id) DO UPDATE SET
+           news_topics = excluded.news_topics,
+           custom_rss_feeds = excluded.custom_rss_feeds,
+           imap_provider = excluded.imap_provider,
+           imap_host = excluded.imap_host,
+           imap_port = excluded.imap_port,
+           imap_user = excluded.imap_user,
+           imap_pass_enc = excluded.imap_pass_enc,
+           imap_use_tls = excluded.imap_use_tls,
+           imap_last_sync_at = excluded.imap_last_sync_at,
+           imap_last_error = excluded.imap_last_error,
+           updated_at = CURRENT_TIMESTAMP
+         RETURNING *`,
+        [
+          userCtx.id,
+          userCtx.authUid || null,
+          topicsValue,
+          feedsValue,
+          merged.imap_provider,
+          merged.imap_host,
+          merged.imap_port,
+          merged.imap_user,
+          merged.imap_pass_enc,
+          merged.imap_use_tls,
+          merged.imap_last_sync_at,
+          merged.imap_last_error
+        ]
+      );
+      return mapUserPreferences(row);
     }
   };
 }
@@ -991,10 +1101,16 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
       };
     },
 
-    async listEmailMessages(userCtx, { category, proposalStatus } = {}) {
+    async listEmailMessages(userCtx, { category, proposalStatus, priority, archived } = {}) {
       let query = userCtx.sb.from('email_messages').select('*').eq('user_id', userCtx.id);
       if (category && category !== 'all' && category !== 'Tất cả') query = query.eq('category', category);
       if (proposalStatus && proposalStatus !== 'all') query = query.eq('proposal_status', proposalStatus);
+      if (priority && priority !== 'all') query = query.eq('priority', priority);
+      if (archived === 'only') {
+        query = query.eq('is_archived', 1);
+      } else if (archived !== 'all') {
+        query = query.eq('is_archived', 0);
+      }
       query = query.order('received_at', { ascending: false }).order('id', { ascending: false });
       return unwrap(await query);
     },
@@ -1059,6 +1175,51 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
           .select('*')
           .maybeSingle()
       );
+    },
+    async updateEmailArchive(userCtx, id, isArchived) {
+      return unwrap(
+        await userCtx.sb
+          .from('email_messages')
+          .update({ is_archived: isArchived ? 1 : 0 })
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .select('*')
+          .maybeSingle()
+      );
+    },
+    async deleteEmailMessage(userCtx, id) {
+      const deleted = unwrap(
+        await userCtx.sb.from('email_messages').delete().eq('id', id).eq('user_id', userCtx.id).select('id')
+      );
+      return (deleted?.length || 0) > 0;
+    },
+    async getUserPreferences(userCtx) {
+      const row = unwrap(
+        await userCtx.sb.from('user_preferences').select('*').eq('user_id', userCtx.id).maybeSingle()
+      );
+      return mapUserPreferences(row);
+    },
+    async upsertUserPreferences(userCtx, patch = {}) {
+      const current = unwrap(
+        await userCtx.sb.from('user_preferences').select('*').eq('user_id', userCtx.id).maybeSingle()
+      );
+      const merged = mergeUserPreferencesData(current, patch);
+      const row = unwrap(
+        await userCtx.sb
+          .from('user_preferences')
+          .upsert(
+            {
+              user_id: userCtx.id,
+              auth_uid: userCtx.authUid,
+              ...merged,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: 'user_id' }
+          )
+          .select('*')
+          .single()
+      );
+      return mapUserPreferences(row);
     }
   };
 }

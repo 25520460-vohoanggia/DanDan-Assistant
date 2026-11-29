@@ -4,6 +4,14 @@ export const EMAIL_CATEGORIES = ['Quan trọng', 'Công việc', 'Hóa đơn', '
 export const VALID_PRIORITIES = ['high', 'normal', 'low'];
 export const VALID_EVENT_CATEGORIES = ['work', 'personal', 'health', 'reminder'];
 
+export const IMAP_PROVIDER_PRESETS = {
+  gmail: { label: 'Gmail (App Password)', host: 'imap.gmail.com', port: 993, secure: true },
+  outlook: { label: 'Outlook / Hotmail / Live', host: 'outlook.office365.com', port: 993, secure: true },
+  yahoo: { label: 'Yahoo Mail', host: 'imap.mail.yahoo.com', port: 993, secure: true },
+  icloud: { label: 'iCloud Mail', host: 'imap.mail.me.com', port: 993, secure: true },
+  custom: { label: 'IMAP tùy chỉnh', host: '', port: 993, secure: true }
+};
+
 function stripAccents(text) {
   return String(text || '')
     .normalize('NFD')
@@ -13,11 +21,26 @@ function stripAccents(text) {
     .toLowerCase();
 }
 
-export function buildEmailSnippet(body, maxLength = 180) {
-  const cleaned = String(body || '')
+export function htmlToPlainText(html) {
+  return String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<(br|\/p|\/div|\/li|\/tr|\/h[1-6])\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
     .trim();
+}
+
+export function buildEmailSnippet(body, maxLength = 180) {
+  const cleaned = htmlToPlainText(body).replace(/\s+/g, ' ').trim();
   if (cleaned.length <= maxLength) return cleaned;
   return `${cleaned.slice(0, maxLength - 1).trimEnd()}…`;
 }
@@ -62,6 +85,9 @@ const URGENT_IMPORTANT_RULES = [
   ['tạm khóa', 5],
   ['xác minh tài khoản', 4],
   ['security alert', 5],
+  ['critical security', 5],
+  ['new sign-in', 4],
+  ['đăng nhập mới', 4],
   ['otp', 3]
 ];
 
@@ -74,6 +100,8 @@ const BILL_RULES = [
   ['tiền điện', 5],
   ['tiền nước', 5],
   ['tiền internet', 4],
+  ['học phí', 4],
+  ['bảo hiểm', 3],
   ['cước', 4],
   ['sao kê', 4],
   ['dư nợ', 4],
@@ -81,15 +109,21 @@ const BILL_RULES = [
   ['đến hạn', 4],
   ['quá hạn', 5],
   ['biên lai', 3],
+  ['chuyển khoản thành công', 4],
+  ['giao dịch thành công', 4],
   ['invoice', 5],
   ['billing', 4],
   ['payment due', 6],
   ['due date', 4],
   ['receipt', 3],
+  ['order confirmation', 4],
+  ['xác nhận đơn hàng', 4],
   ['evn', 4],
   ['vnpt', 3],
   ['viettel', 3],
   ['fpt telecom', 4],
+  ['momo', 3],
+  ['zalopay', 3],
   ['gia hạn dịch vụ', 3]
 ];
 
@@ -108,12 +142,19 @@ const WORK_RULES = [
   ['báo cáo', 4],
   ['report', 3],
   ['deadline', 4],
+  ['hạn nộp', 4],
   ['kế hoạch', 3],
   ['khách hàng', 3],
   ['đối tác', 3],
+  ['hợp đồng', 3],
   ['google meet', 4],
+  ['google calendar', 4],
+  ['invitation', 4],
   ['zoom', 3],
   ['microsoft teams', 4],
+  ['github', 3],
+  ['pull request', 3],
+  ['vercel', 3],
   ['review', 3],
   ['biên bản', 3],
   ['triển khai', 3],
@@ -139,6 +180,7 @@ const PROMO_RULES = [
   ['black friday', 5],
   ['unsubscribe', 4],
   ['hủy đăng ký', 4],
+  ['newsletter', 3],
   ['promo', 4],
   ['discount', 4],
   ['sale off', 5],
@@ -163,13 +205,20 @@ export function classifyEmailRuleBased({ sender = '', subject = '', body = '' } 
   if (/\[?(khan|khẩn|urgent|quan trong|quan trọng|important)\]?/i.test(normSubject)) {
     urgentMatch.score += 4;
   }
-  if (/(evn|billing|invoice|cskh|vnpay|momo|bank|vietcombank|techcombank|tpbank)/i.test(normSender)) {
+  if (/(accounts\.google\.com|security|noreply.*bank|mbbank|vietcombank|techcombank|tpbank|acb|bidv|vpbank)/i.test(normSender)) {
+    if (/(security|bao mat|tam khoa|otp|dang nhap)/i.test(norm)) {
+      urgentMatch.score += 4;
+    } else {
+      billMatch.score += 3;
+    }
+  }
+  if (/(evn|billing|invoice|cskh|vnpay|momo|zalopay|bank)/i.test(normSender)) {
     billMatch.score += 3;
   }
-  if (/(hr@|talent@|pm@|team@|work|corp|tech|company)/i.test(normSender)) {
-    workMatch.score += 2;
+  if (/(hr@|talent@|pm@|team@|github\.com|vercel\.com|supabase|calendar-notification|work|corp|tech|company)/i.test(normSender)) {
+    workMatch.score += 3;
   }
-  if (/(promo|deals|marketing|newsletter|sale|uudai|shopee|lazada|tiki)/i.test(normSender)) {
+  if (/(promo|deals|marketing|newsletter|sale|uudai|shopee|lazada|tiki|grab|baemin|tiktokshop)/i.test(normSender)) {
     promoMatch.score += 4;
   }
 
@@ -713,22 +762,40 @@ export async function triageEmail(raw) {
   };
 }
 
-/**
- * Optional IMAP ingest hook. Never throws if IMAP credentials or `imapflow` package are missing.
- */
-export async function fetchEmailsFromImap(options = {}) {
-  const host = String(options.host || process.env.IMAP_HOST || '').trim();
-  const port = Number(options.port || process.env.IMAP_PORT || 993);
+export function resolveImapOptions(options = {}) {
+  const provider = String(options.provider || 'gmail').trim().toLowerCase();
+  const preset = IMAP_PROVIDER_PRESETS[provider] || IMAP_PROVIDER_PRESETS.gmail;
+  const host = String(options.host || preset.host || process.env.IMAP_HOST || '').trim();
+  const port = Number(options.port || preset.port || process.env.IMAP_PORT || 993) || 993;
+  const secure = options.secure !== undefined ? Boolean(options.secure) : port === 993;
   const user = String(options.user || process.env.IMAP_USER || '').trim();
-  const pass = String(options.pass || process.env.IMAP_PASS || '').trim();
-  const limit = Math.max(1, Math.min(20, Number(options.limit || 10)));
+  const pass = String(options.pass || process.env.IMAP_PASS || '').replace(/\s+/g, '');
+  const limit = Math.max(1, Math.min(30, Number(options.limit || 15)));
 
+  return { provider, host, port, secure, user, pass, limit };
+}
+
+function formatImapErrorMessage(err) {
+  const raw = String(err?.responseText || err?.message || 'Lỗi kết nối IMAP');
+  const lower = raw.toLowerCase();
+  if (lower.includes('invalid credentials') || lower.includes('authentication failed') || lower.includes('login')) {
+    return 'Sai email hoặc Mật khẩu ứng dụng (App Password). Với Gmail, bạn cần bật Xác minh 2 bước và dùng App Password 16 ký tự thay cho mật khẩu đăng nhập thường.';
+  }
+  if (lower.includes('enotfound') || lower.includes('econnrefused') || lower.includes('timed out')) {
+    return `Không kết nối được tới máy chủ IMAP (${raw}). Vui lòng kiểm tra Host/Port (thường là imap.gmail.com:993).`;
+  }
+  return `Không thể kết nối IMAP (${raw}).`;
+}
+
+/**
+ * Tests IMAP connectivity and returns mailbox counts without importing messages.
+ */
+export async function testImapConnection(options = {}) {
+  const { host, port, secure, user, pass } = resolveImapOptions(options);
   if (!host || !user || !pass) {
     return {
-      configured: false,
-      available: false,
-      emails: [],
-      message: 'Chưa cấu hình IMAP (IMAP_HOST/IMAP_USER/IMAP_PASS).'
+      ok: false,
+      error: 'Vui lòng nhập đầy đủ Máy chủ IMAP, Email và Mật khẩu ứng dụng (App Password).'
     };
   }
 
@@ -737,19 +804,78 @@ export async function fetchEmailsFromImap(options = {}) {
     ({ ImapFlow } = await import('imapflow'));
   } catch {
     return {
-      configured: true,
-      available: false,
-      emails: [],
-      warning: 'Chưa cài đặt gói imapflow; tự động dùng hộp thư mẫu.'
+      ok: false,
+      error: 'Thiếu thư viện imapflow trên server.'
     };
   }
 
   const client = new ImapFlow({
     host,
     port,
-    secure: port === 993,
+    secure,
     auth: { user, pass },
-    logger: false
+    logger: false,
+    connectionTimeout: 10000
+  });
+
+  try {
+    await client.connect();
+    const status = await client.status('INBOX', { messages: true, unseen: true });
+    return {
+      ok: true,
+      host,
+      port,
+      user,
+      totalMessages: Number(status?.messages ?? 0),
+      unseenMessages: Number(status?.unseen ?? 0),
+      message: `Kết nối thành công tới ${user} (${Number(status?.messages ?? 0)} email trong INBOX, ${Number(status?.unseen ?? 0)} chưa đọc).`
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: formatImapErrorMessage(err)
+    };
+  } finally {
+    await client.logout().catch(() => {});
+  }
+}
+
+/**
+ * Fetches and MIME-decodes recent emails from an IMAP INBOX using imapflow + mailparser.
+ */
+export async function fetchEmailsFromImap(options = {}) {
+  const { host, port, secure, user, pass, limit } = resolveImapOptions(options);
+
+  if (!host || !user || !pass) {
+    return {
+      configured: false,
+      available: false,
+      emails: [],
+      message: 'Chưa cấu hình IMAP (host/user/appPassword).'
+    };
+  }
+
+  let ImapFlow;
+  let simpleParser;
+  try {
+    ({ ImapFlow } = await import('imapflow'));
+    ({ simpleParser } = await import('mailparser'));
+  } catch {
+    return {
+      configured: true,
+      available: false,
+      emails: [],
+      warning: 'Chưa cài đặt gói imapflow hoặc mailparser trên backend.'
+    };
+  }
+
+  const client = new ImapFlow({
+    host,
+    port,
+    secure,
+    auth: { user, pass },
+    logger: false,
+    connectionTimeout: 12000
   });
 
   try {
@@ -761,15 +887,45 @@ export async function fetchEmailsFromImap(options = {}) {
       if (total > 0) {
         const startSeq = Math.max(1, total - limit + 1);
         for await (const msg of client.fetch(`${startSeq}:${total}`, { envelope: true, source: true })) {
-          const fromAddr = msg.envelope?.from?.[0]?.address || 'unknown@imap.local';
-          const sourceText = msg.source ? msg.source.toString('utf8').slice(0, 4000) : '';
+          let sender = msg.envelope?.from?.[0]?.address || 'unknown@imap.local';
+          let subject = msg.envelope?.subject || '(Không có tiêu đề)';
+          let body = '';
+          let receivedAt = msg.envelope?.date || new Date().toISOString();
+          let messageId = msg.envelope?.messageId || `imap-${msg.uid}`;
+
+          if (msg.source && typeof simpleParser === 'function') {
+            try {
+              const parsed = await simpleParser(msg.source);
+              const fromValue = parsed.from?.value?.[0];
+              if (fromValue?.address) {
+                sender = fromValue.name ? `${fromValue.name} <${fromValue.address}>` : fromValue.address;
+              } else if (parsed.from?.text) {
+                sender = parsed.from.text;
+              }
+              if (parsed.subject) {
+                subject = parsed.subject;
+              }
+              const rawPlain = parsed.text ? String(parsed.text).trim() : '';
+              const htmlPlain = parsed.html ? htmlToPlainText(parsed.html) : '';
+              body = (rawPlain || htmlPlain).slice(0, 6000);
+              if (parsed.date) {
+                receivedAt = parsed.date.toISOString();
+              }
+              if (parsed.messageId) {
+                messageId = parsed.messageId;
+              }
+            } catch {
+              body = msg.source.toString('utf8').slice(0, 3000);
+            }
+          }
+
           emails.push(
             normalizeIncomingEmail({
-              externalId: msg.envelope?.messageId || `imap-${msg.uid}`,
-              sender: fromAddr,
-              subject: msg.envelope?.subject || '(Không có tiêu đề)',
-              body: sourceText,
-              receivedAt: msg.envelope?.date || new Date().toISOString()
+              externalId: messageId,
+              sender,
+              subject,
+              body,
+              receivedAt
             })
           );
         }
@@ -777,13 +933,14 @@ export async function fetchEmailsFromImap(options = {}) {
     } finally {
       lock.release();
     }
+    emails.reverse();
     return { configured: true, available: true, emails };
   } catch (err) {
     return {
       configured: true,
       available: false,
       emails: [],
-      warning: `Không thể kết nối IMAP (${err.message}); tự động dùng hộp thư mẫu.`
+      warning: formatImapErrorMessage(err)
     };
   } finally {
     await client.logout().catch(() => {});

@@ -150,22 +150,24 @@ npm run build:web
   - Hoàn thiện **Web Dashboard** theo dõi trên máy tính (`web/`).
   - Hoàn thiện khung **Android App (Expo)** + **Native Kotlin Home Screen Widget** (`mobile/android-widget/`).
 
-- **Giai đoạn 2 (Hiện tại — AI News Digest & Email Triage):**
+- **Giai đoạn 2 (Hiện tại — AI News Digest & Email Triage hoàn chỉnh):**
   - **Tổng hợp & tóm tắt tin tức AI mỗi 4 giờ (`/api/news`):**
-    - `GET /api/news` (`?category=&savedOnly=`) — lấy danh sách bản tin kèm `aiHighlights` và thống kê chu kỳ (`nextDigestAt`, `nextCleanupAt`).
-    - `POST /api/news/refresh` — chạy tổng hợp RSS + tóm tắt AI ngay lập tức (có bộ tin dự phòng nếu offline).
+    - `GET /api/news` (`?category=&savedOnly=&q=`) — lấy danh sách bản tin kèm `aiHighlights`, tìm kiếm từ khóa và thống kê chu kỳ (`nextDigestAt`, `nextCleanupAt`).
+    - `GET / PUT /api/news/preferences` — chọn chủ đề quan tâm (`tech`, `vietnam`, `business`, `world`, `science`, `health`, `sports`) và quản lý nguồn RSS tùy chỉnh của riêng từng người dùng.
+    - `POST /api/news/refresh` — chạy tổng hợp RSS theo chủ đề/nguồn tùy chọn + tóm tắt AI ngay lập tức (có bộ tin dự phòng nếu offline).
     - `PATCH /api/news/:id/save` (`{ isSaved }`) — bật/tắt **Lưu 7 ngày**; tin chưa lưu tự xóa lúc `00:00` (`Asia/Ho_Chi_Minh`), tin đã lưu giữ 7 ngày.
     - `DELETE /api/news/:id` — xóa thủ công một bản tin.
     - `POST /api/news/cleanup` (`{ simulatePastIso? }`) — dọn các tin chưa lưu hết hạn 00:00 và tin đã lưu quá 7 ngày.
-  - **Phân loại Email thông minh & Trích xuất Lịch hẹn (`/api/emails`):**
-    - `GET /api/emails` (`?category=&proposalStatus=`) — lấy hộp thư đã phân loại (`Quan trọng`, `Công việc`, `Hóa đơn`, `Khuyến mãi`, `Khác`), số lượng chờ duyệt (`pendingEventCount`) và thống kê theo danh mục.
-    - `POST /api/emails/sync` — quét nhanh hộp thư (dùng bộ email mẫu tiếng Việt sẵn sàng chạy ngay hoặc nguồn cấu hình).
-    - `POST /api/emails/ingest` — gửi email bất kỳ (`{ sender, subject, body, receivedAt }` hoặc `{ emails: [...] }`) để AI phân loại và trích xuất thời gian lịch hẹn.
-    - `POST /api/emails/:id/confirm-event` — xác nhận tạo lịch hẹn mới từ email (`schedules`) và đánh dấu `confirmed`.
-    - `POST /api/emails/:id/dismiss-event` — bỏ qua đề xuất lịch hẹn (`dismissed`).
+  - **Kết nối Email thật (IMAP) + Phân loại thông minh & Trích xuất Lịch hẹn (`/api/emails`):**
+    - `GET /api/emails` (`?category=&proposalStatus=&priority=&archived=&q=`) — lọc theo danh mục (`Quan trọng`, `Công việc`, `Hóa đơn`, `Khuyến mãi`, `Khác`), mức ưu tiên, lưu trữ và tìm kiếm từ khóa.
+    - `GET / PUT / DELETE /api/emails/settings` & `POST /api/emails/settings/test` — cấu hình & kiểm tra kết nối Gmail/Outlook/Yahoo/Custom IMAP theo từng tài khoản (mật khẩu ứng dụng được mã hóa **AES-256-GCM** trước khi lưu vào DB `user_preferences`).
+    - `POST /api/emails/sync` — quét email thật qua `imapflow` + giải mã MIME tiếng Việt qua `mailparser` (hoặc dùng 4 email mẫu nếu chưa kết nối IMAP).
+    - `PATCH /api/emails/:id/archive` & `DELETE /api/emails/:id` — lưu trữ / khôi phục / xóa email.
+    - `POST /api/emails/ingest` — gửi email bất kỳ để AI phân loại và trích xuất thời gian lịch hẹn.
+    - `POST /api/emails/:id/confirm-event` & `POST /api/emails/:id/dismiss-event` — xác nhận tạo lịch hẹn mới (`schedules`) hoặc bỏ qua đề xuất.
   - **Cập nhật Web Dashboard & Mobile App:**
-    - Web (`web/`): thêm tab **Tin tức AI** (`NewsDigestSection`) và **Hộp thư AI** (`EmailTriageSection`), tự đồng bộ lại Lịch hẹn sau khi xác nhận từ email.
-    - Mobile (`mobile/`): thêm tab **Tin tức** (`NewsScreen`) và **Email** (`EmailScreen` có badge đếm đề xuất chờ xác nhận + thông báo cục bộ `expo-notifications`).
+    - Web (`web/`): nâng cấp `NewsDigestSection` (tìm kiếm, chọn chủ đề, thêm RSS tùy chỉnh) và `EmailTriageSection` (cài đặt kết nối Gmail/IMAP thật, lọc ưu tiên/lưu trữ, xóa email).
+    - Mobile (`mobile/`): đồng bộ đầy đủ modal cấu hình **IMAP**, chọn **Chủ đề & RSS**, tìm kiếm, lưu trữ/xóa trên `NewsScreen` và `EmailScreen`.
 
 ---
 

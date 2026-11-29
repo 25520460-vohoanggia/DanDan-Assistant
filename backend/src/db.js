@@ -125,6 +125,7 @@ const SQLITE_SCHEMA = `
     extracted_event_json TEXT,
     proposal_status TEXT NOT NULL DEFAULT 'none',
     linked_schedule_id INTEGER,
+    is_archived INTEGER NOT NULL DEFAULT 0,
     received_at TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -137,6 +138,24 @@ const SQLITE_SCHEMA = `
 
   CREATE INDEX IF NOT EXISTS idx_email_messages_user_status
     ON email_messages(user_id, proposal_status, received_at DESC);
+
+  CREATE TABLE IF NOT EXISTS user_preferences (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    auth_uid TEXT,
+    news_topics TEXT NOT NULL DEFAULT '["tech","vietnam","business","world"]',
+    custom_rss_feeds TEXT NOT NULL DEFAULT '[]',
+    imap_provider TEXT NOT NULL DEFAULT 'gmail',
+    imap_host TEXT NOT NULL DEFAULT '',
+    imap_port INTEGER NOT NULL DEFAULT 993,
+    imap_user TEXT NOT NULL DEFAULT '',
+    imap_pass_enc TEXT NOT NULL DEFAULT '',
+    imap_use_tls INTEGER NOT NULL DEFAULT 1,
+    imap_last_sync_at TEXT,
+    imap_last_error TEXT DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
 `;
 
 const POSTGRES_SCHEMA = `
@@ -242,9 +261,13 @@ const POSTGRES_SCHEMA = `
     extracted_event_json JSONB,
     proposal_status TEXT NOT NULL DEFAULT 'none',
     linked_schedule_id BIGINT REFERENCES public.schedules(id) ON DELETE SET NULL,
+    is_archived INTEGER NOT NULL DEFAULT 0,
     received_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+
+  ALTER TABLE public.email_messages
+    ADD COLUMN IF NOT EXISTS is_archived INTEGER NOT NULL DEFAULT 0;
 
   CREATE UNIQUE INDEX IF NOT EXISTS idx_email_messages_user_external
     ON public.email_messages(user_id, external_id)
@@ -253,12 +276,37 @@ const POSTGRES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_email_messages_user_status
     ON public.email_messages(user_id, proposal_status, received_at DESC);
 
+  CREATE INDEX IF NOT EXISTS idx_email_messages_linked_schedule
+    ON public.email_messages(linked_schedule_id)
+    WHERE linked_schedule_id IS NOT NULL;
+
+  CREATE TABLE IF NOT EXISTS public.user_preferences (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    news_topics JSONB NOT NULL DEFAULT '["tech","vietnam","business","world"]'::jsonb,
+    custom_rss_feeds JSONB NOT NULL DEFAULT '[]'::jsonb,
+    imap_provider TEXT NOT NULL DEFAULT 'gmail',
+    imap_host TEXT NOT NULL DEFAULT '',
+    imap_port INTEGER NOT NULL DEFAULT 993,
+    imap_user TEXT NOT NULL DEFAULT '',
+    imap_pass_enc TEXT NOT NULL DEFAULT '',
+    imap_use_tls INTEGER NOT NULL DEFAULT 1,
+    imap_last_sync_at TIMESTAMPTZ,
+    imap_last_error TEXT DEFAULT '',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_user_preferences_auth_uid
+    ON public.user_preferences(auth_uid);
+
   ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.timers ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.sync_logs ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.news_items ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.email_messages ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.user_preferences ENABLE ROW LEVEL SECURITY;
 `;
 
 /**
@@ -383,6 +431,11 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   sqlite.exec('PRAGMA foreign_keys = ON;');
   sqlite.exec('PRAGMA journal_mode = WAL;');
   sqlite.exec(SQLITE_SCHEMA);
+
+  const emailColumns = sqlite.prepare('PRAGMA table_info(email_messages)').all();
+  if (!emailColumns.some((col) => col.name === 'is_archived')) {
+    sqlite.exec('ALTER TABLE email_messages ADD COLUMN is_archived INTEGER NOT NULL DEFAULT 0;');
+  }
 
   return {
     dialect: 'sqlite',

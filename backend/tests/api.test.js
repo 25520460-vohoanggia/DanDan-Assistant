@@ -13,6 +13,9 @@ import {
   mapNewsItem
 } from '../src/store.js';
 import { createStage2Scheduler } from '../src/services/schedulerService.js';
+import { decryptSecret, encryptSecret } from '../src/services/cryptoService.js';
+import { validateCustomRssFeed } from '../src/services/newsDigestService.js';
+import { htmlToPlainText } from '../src/services/emailTriageService.js';
 
 describe('Life OS Stage 1 & Stage 2 Backend API', () => {
   let server;
@@ -381,6 +384,119 @@ describe('Life OS Stage 1 & Stage 2 Backend API', () => {
     assert.equal(parsed.port, 5432);
     assert.equal(parsed.database, 'postgres');
   });
+
+  it('manages news topic preferences, custom RSS feeds, search, and email archive/delete/IMAP settings', async () => {
+    // 1. News preferences & SSRF guard
+    const prefRes = await fetch(`${baseUrl}/api/news/preferences`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(prefRes.status, 200);
+    const prefBody = await prefRes.json();
+    assert.ok(Array.isArray(prefBody.availableTopics) && prefBody.availableTopics.length >= 4);
+
+    const invalidRssRes = await fetch(`${baseUrl}/api/news/preferences`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        topics: ['tech', 'science'],
+        customFeeds: [{ url: 'http://127.0.0.1:8080/secret.rss' }]
+      })
+    });
+    assert.equal(invalidRssRes.status, 400);
+
+    const updatePrefRes = await fetch(`${baseUrl}/api/news/preferences`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        topics: ['tech', 'science'],
+        customFeeds: [{ url: 'https://vnexpress.net/rss/giao-duc.rss', source: 'Giáo dục', category: 'science' }]
+      })
+    });
+    assert.equal(updatePrefRes.status, 200);
+    const savedPrefs = await updatePrefRes.json();
+    assert.deepEqual(savedPrefs.topics, ['tech', 'science']);
+    assert.equal(savedPrefs.customFeeds.length, 1);
+
+    // Search news (?q=)
+    await fetch(`${baseUrl}/api/news/refresh`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    const searchNewsRes = await fetch(`${baseUrl}/api/news?q=${encodeURIComponent('Trợ lý AI')}`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(searchNewsRes.status, 200);
+    const searchNewsBody = await searchNewsRes.json();
+    assert.ok(searchNewsBody.items.some((item) => item.title.includes('Trợ lý AI')));
+
+    // 2. Email settings (offline validation & encrypted storage without returning password)
+    const saveImapRes = await fetch(`${baseUrl}/api/emails/settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        provider: 'gmail',
+        email: 'myinbox@gmail.com',
+        appPassword: 'abcd efgh ijkl mnop',
+        testConnection: false
+      })
+    });
+    assert.equal(saveImapRes.status, 200);
+    const savedImap = await saveImapRes.json();
+    assert.equal(savedImap.configured, true);
+    assert.equal(savedImap.hasPassword, true);
+    assert.equal(savedImap.host, 'imap.gmail.com');
+    assert.equal('appPassword' in savedImap, false);
+    assert.equal('imapPassEnc' in savedImap, false);
+
+    const delImapRes = await fetch(`${baseUrl}/api/emails/settings`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(delImapRes.status, 200);
+    assert.equal((await delImapRes.json()).configured, false);
+
+    // 3. Email priority search, archive, and delete
+    const highListRes = await fetch(`${baseUrl}/api/emails?priority=high`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(highListRes.status, 200);
+    const highList = await highListRes.json();
+    assert.ok(highList.emails.length >= 1);
+    const targetId = highList.emails[0].id;
+
+    const archiveRes = await fetch(`${baseUrl}/api/emails/${targetId}/archive`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ isArchived: true })
+    });
+    assert.equal(archiveRes.status, 200);
+    assert.equal((await archiveRes.json()).email.isArchived, true);
+
+    const archivedListRes = await fetch(`${baseUrl}/api/emails?archived=only`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    const archivedList = await archivedListRes.json();
+    assert.ok(archivedList.emails.some((e) => e.id === targetId));
+
+    const deleteEmailRes = await fetch(`${baseUrl}/api/emails/${targetId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(deleteEmailRes.status, 200);
+    assert.equal((await deleteEmailRes.json()).deleted, true);
+  });
 });
 
 describe('Life OS Stage 2 Store & Scheduler Unit Tests', () => {
@@ -481,6 +597,15 @@ describe('Life OS Stage 2 Store & Scheduler Unit Tests', () => {
       scheduler.stop();
       if (prevDisable === undefined) delete process.env.DISABLE_BACKGROUND_JOBS;
       else process.env.DISABLE_BACKGROUND_JOBS = prevDisable;
+
+      // Crypto roundtrip, RSS validator, and HTML stripping helpers
+      const encrypted = encryptSecret('secret-app-pw-123', 'unit-key');
+      assert.ok(encrypted.startsWith('v1:'));
+      assert.equal(decryptSecret(encrypted, 'unit-key'), 'secret-app-pw-123');
+      assert.equal(decryptSecret(encrypted, 'wrong-key'), '');
+      assert.equal(validateCustomRssFeed({ url: 'http://localhost:3000/rss' }), null);
+      assert.ok(validateCustomRssFeed({ url: 'https://vnexpress.net/rss/so-hoa.rss', category: 'tech' }));
+      assert.equal(htmlToPlainText('<style>.a{color:red}</style><p>Xin &amp; chào<br>bạn</p>'), 'Xin & chào\nbạn');
     } finally {
       await db.close();
     }

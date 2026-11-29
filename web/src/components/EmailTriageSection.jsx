@@ -9,12 +9,27 @@ import {
   ChevronDown,
   ChevronUp,
   CheckCircle2,
-  Send
+  Send,
+  Settings,
+  Search,
+  Trash2,
+  Archive,
+  ArchiveRestore,
+  Eye,
+  EyeOff,
+  PlugZap,
+  Unplug
 } from 'lucide-react';
 import {
   getToken,
   fetchEmails,
   syncEmails,
+  fetchEmailSettings,
+  saveEmailSettings,
+  testEmailSettings,
+  deleteEmailSettings,
+  archiveEmail,
+  deleteEmail,
   ingestEmail,
   confirmEmailEvent,
   dismissEmailEvent
@@ -34,6 +49,14 @@ const PRIORITY_LABELS = {
   high: { label: 'Ưu tiên cao', color: '#fca5a5' },
   normal: { label: 'Bình thường', color: '#94a3b8' },
   low: { label: 'Thấp', color: '#64748b' }
+};
+
+const PRESET_HOSTS = {
+  gmail: { host: 'imap.gmail.com', port: 993, useTls: true },
+  outlook: { host: 'outlook.office365.com', port: 993, useTls: true },
+  yahoo: { host: 'imap.mail.yahoo.com', port: 993, useTls: true },
+  icloud: { host: 'imap.mail.me.com', port: 993, useTls: true },
+  custom: { host: '', port: 993, useTls: true }
 };
 
 function toDateTimeLocalValue(isoString) {
@@ -59,9 +82,14 @@ export default function EmailTriageSection({
 }) {
   const [emails, setEmails] = useState([]);
   const [pendingCount, setPendingCount] = useState(0);
+  const [archivedCount, setArchivedCount] = useState(0);
+  const [highPriorityCount, setHighPriorityCount] = useState(0);
   const [countsByCategory, setCountsByCategory] = useState({});
   const [categoryFilter, setCategoryFilter] = useState('Tất cả');
   const [pendingOnly, setPendingOnly] = useState(false);
+  const [highPriorityOnly, setHighPriorityOnly] = useState(false);
+  const [archivedMode, setArchivedMode] = useState('active');
+  const [searchText, setSearchText] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -75,19 +103,49 @@ export default function EmailTriageSection({
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
 
+  const [showImapPanel, setShowImapPanel] = useState(false);
+  const [imapStatus, setImapStatus] = useState(null);
+  const [imapProvider, setImapProvider] = useState('gmail');
+  const [imapHost, setImapHost] = useState('imap.gmail.com');
+  const [imapPort, setImapPort] = useState(993);
+  const [imapEmail, setImapEmail] = useState('');
+  const [imapPassword, setImapPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [testingImap, setTestingImap] = useState(false);
+  const [savingImap, setSavingImap] = useState(false);
+
   const [drafts, setDrafts] = useState({});
+
+  const loadImapSettings = useCallback(async () => {
+    if (compact) return;
+    try {
+      const data = await fetchEmailSettings(getToken());
+      setImapStatus(data);
+      setImapProvider(data.provider || 'gmail');
+      setImapHost(data.host || 'imap.gmail.com');
+      setImapPort(data.port || 993);
+      setImapEmail(data.email || '');
+    } catch {
+      // Keep default disconnected UI
+    }
+  }, [compact]);
 
   const loadEmails = useCallback(async () => {
     setError('');
     try {
       const data = await fetchEmails(getToken(), {
         category: categoryFilter !== 'Tất cả' ? categoryFilter : undefined,
-        proposalStatus: pendingOnly ? 'pending' : undefined
+        proposalStatus: pendingOnly ? 'pending' : undefined,
+        priority: highPriorityOnly ? 'high' : undefined,
+        archived: archivedMode,
+        q: searchText.trim() || undefined
       });
       const list = Array.isArray(data.emails) ? data.emails : [];
       setEmails(list);
       const nextPending = data.pendingEventCount ?? list.filter((e) => e.proposalStatus === 'pending').length;
       setPendingCount(nextPending);
+      setArchivedCount(data.archivedCount ?? 0);
+      setHighPriorityCount(data.highPriorityCount ?? 0);
       setCountsByCategory(data.countsByCategory || {});
       if (onPendingCountChange) {
         onPendingCountChange(nextPending);
@@ -112,11 +170,91 @@ export default function EmailTriageSection({
     } finally {
       setLoading(false);
     }
-  }, [categoryFilter, pendingOnly, onPendingCountChange]);
+  }, [categoryFilter, pendingOnly, highPriorityOnly, archivedMode, searchText, onPendingCountChange]);
+
+  useEffect(() => {
+    loadImapSettings();
+  }, [loadImapSettings]);
 
   useEffect(() => {
     loadEmails();
   }, [loadEmails, refreshTrigger]);
+
+  function handleProviderChange(nextProvider) {
+    setImapProvider(nextProvider);
+    const preset = PRESET_HOSTS[nextProvider];
+    if (preset && nextProvider !== 'custom') {
+      setImapHost(preset.host);
+      setImapPort(preset.port);
+    }
+  }
+
+  async function handleTestImap() {
+    setTestingImap(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await testEmailSettings(getToken(), {
+        provider: imapProvider,
+        host: imapHost.trim(),
+        port: Number(imapPort) || 993,
+        useTls: Number(imapPort) === 993,
+        email: imapEmail.trim(),
+        appPassword: imapPassword.trim() || undefined
+      });
+      setMessage(res.message || 'Kết nối IMAP thành công!');
+    } catch (err) {
+      setError(err.message || 'Kiểm tra kết nối IMAP thất bại.');
+    } finally {
+      setTestingImap(false);
+    }
+  }
+
+  async function handleSaveImap(e) {
+    e.preventDefault();
+    setSavingImap(true);
+    setError('');
+    setMessage('');
+    try {
+      const saved = await saveEmailSettings(getToken(), {
+        provider: imapProvider,
+        host: imapHost.trim(),
+        port: Number(imapPort) || 993,
+        useTls: Number(imapPort) === 993,
+        email: imapEmail.trim(),
+        appPassword: imapPassword.trim() || undefined,
+        testConnection: true
+      });
+      setImapStatus(saved);
+      setImapPassword('');
+      const syncRes = await syncEmails(getToken(), { mode: 'imap', limit: 15 });
+      setMessage(
+        `${saved.message} ${syncRes.notice || `Đã quét thêm ${syncRes.addedCount ?? 0} email mới.`}`
+      );
+      setShowImapPanel(false);
+      await loadEmails();
+    } catch (err) {
+      setError(err.message || 'Không thể lưu cấu hình IMAP.');
+    } finally {
+      setSavingImap(false);
+    }
+  }
+
+  async function handleDisconnectImap() {
+    setSavingImap(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await deleteEmailSettings(getToken());
+      setImapStatus(res);
+      setImapPassword('');
+      setMessage(res.message || 'Đã ngắt kết nối IMAP.');
+    } catch (err) {
+      setError(err.message || 'Không thể ngắt kết nối IMAP.');
+    } finally {
+      setSavingImap(false);
+    }
+  }
 
   function updateDraft(emailId, field, value) {
     setDrafts((prev) => ({
@@ -134,7 +272,13 @@ export default function EmailTriageSection({
     setMessage('');
     try {
       const res = await syncEmails(getToken());
-      setMessage(`Đã quét hộp thư (${res.source || 'sync'}): thêm ${res.addedCount ?? 0} email mới.`);
+      const sourceLabel = res.source === 'imap' ? 'Email thật (IMAP)' : 'Email mẫu';
+      setMessage(
+        res.notice
+          ? `${res.notice} (Thêm ${res.addedCount ?? 0} email mới)`
+          : `Đã quét hộp thư (${sourceLabel}): thêm ${res.addedCount ?? 0} email mới.`
+      );
+      await loadImapSettings();
       await loadEmails();
     } catch (err) {
       setError(err.message || 'Không thể quét hộp thư.');
@@ -217,14 +361,50 @@ export default function EmailTriageSection({
     }
   }
 
+  async function handleToggleArchive(email) {
+    setBusyId(email.id);
+    setError('');
+    setMessage('');
+    try {
+      const nextArchived = !email.isArchived;
+      await archiveEmail(getToken(), email.id, nextArchived);
+      setMessage(nextArchived ? 'Đã chuyển email vào mục Lưu trữ.' : 'Đã khôi phục email về hộp thư chính.');
+      await loadEmails();
+    } catch (err) {
+      setError(err.message || 'Không thể cập nhật lưu trữ email.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDeleteEmail(emailId) {
+    setBusyId(emailId);
+    setError('');
+    setMessage('');
+    try {
+      await deleteEmail(getToken(), emailId);
+      setMessage('Đã xóa email khỏi danh sách.');
+      await loadEmails();
+    } catch (err) {
+      setError(err.message || 'Không thể xóa email.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const shownEmails = compact ? emails.slice(0, 3) : emails;
 
   return (
     <div className="card">
       <div className="card-title">
-        <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
           <Mail size={18} color="#a5b4fc" />
           Phân loại Email & Đề xuất Lịch hẹn
+          {!compact && (
+            <span className={`pill ${imapStatus?.configured ? 'pill-personal' : 'pill-info'}`}>
+              {imapStatus?.configured ? `IMAP: ${imapStatus.email}` : 'Chế độ mẫu'}
+            </span>
+          )}
         </span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
@@ -235,17 +415,27 @@ export default function EmailTriageSection({
             disabled={syncing}
           >
             <RefreshCw size={14} className={syncing ? 'spin' : ''} />
-            {syncing ? 'Đang quét...' : 'Quét hộp thư (Sync)'}
+            {syncing ? 'Đang quét...' : imapStatus?.configured ? 'Quét Email thật' : 'Quét hộp thư (Sync)'}
           </button>
           {!compact && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              style={{ padding: '7px 12px', fontSize: 12.5 }}
-              onClick={() => setShowIngestForm((v) => !v)}
-            >
-              <Plus size={14} /> Thử Email tùy chỉnh {showIngestForm ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '7px 12px', fontSize: 12.5 }}
+                onClick={() => setShowImapPanel((v) => !v)}
+              >
+                <Settings size={14} /> Kết nối Email thật {showImapPanel ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ padding: '7px 12px', fontSize: 12.5 }}
+                onClick={() => setShowIngestForm((v) => !v)}
+              >
+                <Plus size={14} /> Thử Email tùy chỉnh {showIngestForm ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+            </>
           )}
           {compact && onOpenFull && (
             <button
@@ -259,6 +449,141 @@ export default function EmailTriageSection({
           )}
         </div>
       </div>
+
+      {!compact && showImapPanel && (
+        <form
+          onSubmit={handleSaveImap}
+          style={{
+            padding: 16,
+            borderRadius: 13,
+            background: 'rgba(15, 23, 42, 0.55)',
+            border: '1px solid var(--border-strong)',
+            marginBottom: 16,
+            display: 'grid',
+            gap: 12
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ fontWeight: 700, fontSize: 14.5 }}>
+              Kết nối hộp thư thật (Gmail / Outlook / Yahoo IMAP)
+            </span>
+            {imapStatus?.lastSyncAt && (
+              <span className="muted" style={{ fontSize: 12 }}>
+                Quét gần nhất: {formatDateTime(imapStatus.lastSyncAt)}
+              </span>
+            )}
+          </div>
+
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: 10,
+              background: 'rgba(99, 102, 241, 0.1)',
+              border: '1px solid rgba(99, 102, 241, 0.28)',
+              fontSize: 12.5,
+              color: '#e0e7ff',
+              lineHeight: 1.5
+            }}
+          >
+            <strong>Hướng dẫn nhanh cho Gmail:</strong> Bật <strong>Xác minh 2 bước (2-Step Verification)</strong> trong Tài khoản Google → vào <strong>myaccount.google.com/apppasswords</strong> tạo <strong>Mật khẩu ứng dụng</strong> (16 ký tự) rồi dán vào ô mật khẩu bên dưới (mật khẩu được mã hóa AES-256-GCM trước khi lưu).
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '180px 1fr 110px', gap: 8 }}>
+            <select
+              className="select"
+              value={imapProvider}
+              onChange={(e) => handleProviderChange(e.target.value)}
+            >
+              <option value="gmail">Gmail (IMAP)</option>
+              <option value="outlook">Outlook / Hotmail</option>
+              <option value="yahoo">Yahoo Mail</option>
+              <option value="icloud">iCloud Mail</option>
+              <option value="custom">IMAP tùy chỉnh</option>
+            </select>
+            <input
+              className="input"
+              placeholder="Máy chủ IMAP (vd: imap.gmail.com)"
+              value={imapHost}
+              onChange={(e) => setImapHost(e.target.value)}
+              required
+            />
+            <input
+              type="number"
+              className="input"
+              placeholder="Port"
+              value={imapPort}
+              onChange={(e) => setImapPort(Number(e.target.value) || 993)}
+              required
+            />
+          </div>
+
+          <div className="grid-2">
+            <input
+              type="email"
+              className="input"
+              placeholder="Email của bạn (vd: tenban@gmail.com)"
+              value={imapEmail}
+              onChange={(e) => setImapEmail(e.target.value)}
+              required
+            />
+            <div style={{ position: 'relative' }}>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                className="input"
+                style={{ paddingRight: 38 }}
+                placeholder={
+                  imapStatus?.hasPassword
+                    ? 'Đã lưu App Password (để trống nếu giữ nguyên)'
+                    : 'Dán Mật khẩu ứng dụng 16 ký tự'
+                }
+                value={imapPassword}
+                onChange={(e) => setImapPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  color: '#94a3b8',
+                  cursor: 'pointer'
+                }}
+                title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              >
+                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div>
+              {imapStatus?.configured && imapStatus?.source === 'user' && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={handleDisconnectImap}
+                  disabled={savingImap}
+                >
+                  <Unplug size={14} /> Ngắt kết nối
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-secondary" onClick={handleTestImap} disabled={testingImap || savingImap}>
+                <PlugZap size={14} /> {testingImap ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={savingImap || testingImap}>
+                <RefreshCw size={14} className={savingImap ? 'spin' : ''} />
+                {savingImap ? 'Đang lưu & quét...' : 'Lưu & Quét ngay'}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
 
       {pendingCount > 0 && (
         <div className="warning-banner">
@@ -338,21 +663,51 @@ export default function EmailTriageSection({
       )}
 
       {!compact && (
-        <div className="filter-pills" style={{ marginBottom: 16 }}>
-          {CATEGORIES.map((cat) => {
-            const count = cat === 'Tất cả' ? undefined : countsByCategory[cat];
-            return (
-              <button
-                key={cat}
-                type="button"
-                className={`filter-pill ${categoryFilter === cat ? 'active' : ''}`}
-                onClick={() => setCategoryFilter(cat)}
-              >
-                {cat}
-                {typeof count === 'number' ? ` (${count})` : ''}
-              </button>
-            );
-          })}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+          <div className="filter-pills">
+            {CATEGORIES.map((cat) => {
+              const count = cat === 'Tất cả' ? undefined : countsByCategory[cat];
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  className={`filter-pill ${categoryFilter === cat && archivedMode === 'active' ? 'active' : ''}`}
+                  onClick={() => {
+                    setCategoryFilter(cat);
+                    setArchivedMode('active');
+                  }}
+                >
+                  {cat}
+                  {typeof count === 'number' ? ` (${count})` : ''}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className={`filter-pill ${highPriorityOnly ? 'active' : ''}`}
+              onClick={() => setHighPriorityOnly((v) => !v)}
+            >
+              Ưu tiên cao ({highPriorityCount})
+            </button>
+            <button
+              type="button"
+              className={`filter-pill ${archivedMode === 'only' ? 'active' : ''}`}
+              onClick={() => setArchivedMode((m) => (m === 'only' ? 'active' : 'only'))}
+            >
+              Đã lưu trữ ({archivedCount})
+            </button>
+          </div>
+
+          <div style={{ position: 'relative', minWidth: 230, flex: '0 1 280px' }}>
+            <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+            <input
+              className="input"
+              style={{ paddingLeft: 32, paddingTop: 7, paddingBottom: 7, fontSize: 13 }}
+              placeholder="Tìm người gửi, tiêu đề..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+            />
+          </div>
         </div>
       )}
 
@@ -363,7 +718,7 @@ export default function EmailTriageSection({
         <div className="muted" style={{ padding: '12px 0' }}>Đang tải hộp thư thông minh...</div>
       ) : shownEmails.length === 0 ? (
         <div className="muted" style={{ padding: '14px 0' }}>
-          Chưa có email nào trong mục này. Bấm &ldquo;Quét hộp thư (Sync)&rdquo; để kiểm tra email mới!
+          Chưa có email nào trong mục này. Bấm &ldquo;{imapStatus?.configured ? 'Quét Email thật' : 'Quét hộp thư (Sync)'}&rdquo; để kiểm tra email mới!
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -397,17 +752,43 @@ export default function EmailTriageSection({
                     <div style={{ fontWeight: 700, fontSize: 15.5, letterSpacing: '-0.01em' }}>{email.subject}</div>
                   </div>
 
-                  {email.proposalStatus === 'confirmed' && (
-                    <span className="pill pill-personal">
-                      <CheckCircle2 size={13} /> Đã thêm vào Lịch
-                    </span>
-                  )}
-                  {email.proposalStatus === 'dismissed' && (
-                    <span className="pill pill-promo">Đã bỏ qua</span>
-                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {email.proposalStatus === 'confirmed' && (
+                      <span className="pill pill-personal">
+                        <CheckCircle2 size={13} /> Đã thêm vào Lịch
+                      </span>
+                    )}
+                    {email.proposalStatus === 'dismissed' && (
+                      <span className="pill pill-promo">Đã bỏ qua</span>
+                    )}
+                    {!compact && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ padding: '6px 9px' }}
+                          onClick={() => handleToggleArchive(email)}
+                          disabled={busyId === email.id}
+                          title={email.isArchived ? 'Khôi phục về hộp thư' : 'Lưu trữ email'}
+                        >
+                          {email.isArchived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          style={{ padding: '6px 9px' }}
+                          onClick={() => handleDeleteEmail(email.id)}
+                          disabled={busyId === email.id}
+                          title="Xóa email"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                <div className="muted" style={{ lineHeight: 1.55, color: '#cbd5e1' }}>
+                <div className="muted" style={{ lineHeight: 1.55, color: '#cbd5e1', whiteSpace: 'pre-line' }}>
                   {compact ? (email.snippet || email.body) : (email.body || email.snippet)}
                 </div>
 

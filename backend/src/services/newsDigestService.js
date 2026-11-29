@@ -1,5 +1,15 @@
 const VN_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+export const AVAILABLE_NEWS_TOPICS = [
+  { id: 'tech', label: 'Công nghệ' },
+  { id: 'vietnam', label: 'Việt Nam' },
+  { id: 'business', label: 'Kinh doanh' },
+  { id: 'world', label: 'Thế giới' },
+  { id: 'science', label: 'Khoa học' },
+  { id: 'health', label: 'Sức khỏe' },
+  { id: 'sports', label: 'Thể thao' }
+];
+
 const DEFAULT_RSS_FEEDS = [
   {
     url: 'https://vnexpress.net/rss/so-hoa.rss',
@@ -17,6 +27,26 @@ const DEFAULT_RSS_FEEDS = [
     category: 'business'
   },
   {
+    url: 'https://vnexpress.net/rss/the-gioi.rss',
+    source: 'VnExpress Thế giới',
+    category: 'world'
+  },
+  {
+    url: 'https://vnexpress.net/rss/khoa-hoc.rss',
+    source: 'VnExpress Khoa học',
+    category: 'science'
+  },
+  {
+    url: 'https://vnexpress.net/rss/suc-khoe.rss',
+    source: 'VnExpress Sức khỏe',
+    category: 'health'
+  },
+  {
+    url: 'https://vnexpress.net/rss/the-thao.rss',
+    source: 'VnExpress Thể thao',
+    category: 'sports'
+  },
+  {
     url: 'https://tuoitre.vn/rss/nhip-song-so.rss',
     source: 'Tuổi Trẻ Công nghệ',
     category: 'tech'
@@ -32,6 +62,45 @@ const DEFAULT_RSS_FEEDS = [
     category: 'tech'
   }
 ];
+
+export function validateCustomRssFeed(entry = {}) {
+  const rawUrl = String(entry?.url || '').trim();
+  if (!rawUrl) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.startsWith('169.254.') ||
+    host.startsWith('10.') ||
+    host.startsWith('192.168.')
+  ) {
+    return null;
+  }
+
+  const validTopicIds = new Set(AVAILABLE_NEWS_TOPICS.map((t) => t.id));
+  const rawCategory = String(entry?.category || 'tech').trim().toLowerCase();
+  const category = validTopicIds.has(rawCategory) ? rawCategory : 'tech';
+  const source = String(entry?.source || parsed.hostname.replace(/^www\./i, '')).trim().slice(0, 60);
+
+  return {
+    url: parsed.toString(),
+    source,
+    category
+  };
+}
 
 const CURATED_FALLBACK_ITEMS = [
   {
@@ -465,15 +534,21 @@ function normalizeCategoriesFilter(categories) {
  * Fetches live RSS feeds with a short timeout and rich curated offline fallback,
  * then produces concise Vietnamese summary + aiHighlights for each news item.
  */
-export async function fetchAndSummarizeNews({ categories, maxItems = 8, timeoutMs = 2000 } = {}) {
+export async function fetchAndSummarizeNews({ categories, customFeeds = [], maxItems = 8, timeoutMs = 2000 } = {}) {
   const limit = Math.max(1, Math.min(20, Number(maxItems) || 8));
   const categoryFilter = normalizeCategoriesFilter(categories);
   const nowIso = new Date().toISOString();
 
-  const targetFeeds =
+  const defaultMatched =
     categoryFilter.length > 0
       ? DEFAULT_RSS_FEEDS.filter((f) => categoryFilter.includes(f.category))
-      : DEFAULT_RSS_FEEDS;
+      : DEFAULT_RSS_FEEDS.filter((f) => ['tech', 'vietnam', 'business', 'world'].includes(f.category));
+
+  const validCustomFeeds = Array.isArray(customFeeds)
+    ? customFeeds.map(validateCustomRssFeed).filter(Boolean)
+    : [];
+
+  const targetFeeds = [...validCustomFeeds, ...defaultMatched];
 
   let collected = [];
   if (process.env.NEWS_OFFLINE_FALLBACK !== 'true' && targetFeeds.length > 0) {
@@ -566,7 +641,28 @@ export async function fetchAndSummarizeNews({ categories, maxItems = 8, timeoutM
  * Runs a news digest fetch and persists deduplicated items for a single user.
  */
 export async function runDigestForUser(store, user, options = {}) {
-  const digestItems = await fetchAndSummarizeNews(options);
+  let categories = options.categories;
+  let customFeeds = options.customFeeds;
+
+  if ((categories === undefined || customFeeds === undefined) && typeof store?.getUserPreferences === 'function') {
+    try {
+      const prefs = await store.getUserPreferences(user);
+      if (categories === undefined && Array.isArray(prefs?.newsTopics) && prefs.newsTopics.length > 0) {
+        categories = prefs.newsTopics;
+      }
+      if (customFeeds === undefined && Array.isArray(prefs?.customRssFeeds)) {
+        customFeeds = prefs.customRssFeeds;
+      }
+    } catch {
+      // Fallback safely to default feeds if preferences lookup is unavailable
+    }
+  }
+
+  const digestItems = await fetchAndSummarizeNews({
+    ...options,
+    categories,
+    customFeeds
+  });
   const batchResult = await store.createNewsBatch(user, digestItems);
 
   let addedCount = 0;
