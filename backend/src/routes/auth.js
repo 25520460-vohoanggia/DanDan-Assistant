@@ -85,6 +85,66 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
     })
   );
 
+  router.post(
+    '/forgot-password',
+    asyncHandler(async (req, res) => {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        return res.status(400).json({ error: 'Vui lòng nhập email đã dùng để tạo tài khoản.' });
+      }
+
+      if (store.mode !== 'supabase-api') {
+        return res.status(400).json({
+          error: 'Chức năng gửi email đặt lại mật khẩu chỉ hoạt động khi kết nối Supabase Cloud.'
+        });
+      }
+
+      const fallbackOrigin = `${req.protocol}://${req.get('host')}`;
+      const redirectTo = String(req.body?.redirectTo || process.env.FRONTEND_URL || fallbackOrigin).trim();
+
+      try {
+        await store.requestPasswordResetSupabase({ email, redirectTo });
+        return res.json({
+          ok: true,
+          message:
+            'Đã gửi email xác thực đặt lại mật khẩu tới Gmail của bạn. Vui lòng kiểm tra Hộp thư đến (hoặc Spam) và bấm vào liên kết.'
+        });
+      } catch (err) {
+        return res.status(err.status || 400).json({
+          error: err.message || 'Không thể gửi email đặt lại mật khẩu. Vui lòng thử lại sau ít phút.'
+        });
+      }
+    })
+  );
+
+  router.post(
+    '/reset-password',
+    asyncHandler(async (req, res) => {
+      const accessToken = String(req.body?.accessToken || '').trim();
+      const newPassword = String(req.body?.newPassword || '');
+
+      if (!accessToken) {
+        return res.status(400).json({ error: 'Thiếu mã xác thực khôi phục mật khẩu.' });
+      }
+      if (newPassword.length < 6) {
+        return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự.' });
+      }
+      if (store.mode !== 'supabase-api') {
+        return res.status(400).json({ error: 'Chỉ hỗ trợ đặt lại mật khẩu qua link email trên Supabase Cloud.' });
+      }
+
+      try {
+        await store.completePasswordResetSupabase({ accessToken, newPassword });
+        return res.json({
+          ok: true,
+          message: 'Đổi mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.'
+        });
+      } catch (err) {
+        return res.status(err.status || 400).json({ error: err.message });
+      }
+    })
+  );
+
   router.get(
     '/me',
     requireAuth,

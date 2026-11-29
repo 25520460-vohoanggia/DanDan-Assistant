@@ -1,35 +1,76 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { mobileApi, refreshNativeWidget } from '../services/api';
+import { enqueueOfflineAction, mobileApi, refreshNativeWidget } from '../services/api';
 
-export default function TimersScreen({ timers, onReload }) {
+export default function TimersScreen({ timers, onReload, onOfflineUpdate }) {
   const [label, setLabel] = useState('Hẹn giờ tập trung');
   const [minutes, setMinutes] = useState('25');
 
-  async function startTimer(mins, customLabel) {
-    const durationSeconds = Math.max(10, Number(mins) * 60);
-    await mobileApi.createTimer({
-      label: customLabel || label,
-      durationSeconds
-    });
-
+  async function scheduleTimerAlarm(timerLabel, durationSeconds) {
     await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Hết giờ!',
-        body: customLabel || label
+        body: timerLabel
       },
       trigger: { type: 'timeInterval', seconds: durationSeconds }
     }).catch(() => {});
+  }
 
-    await onReload();
-    await refreshNativeWidget();
+  async function startTimer(mins, customLabel) {
+    const cleanLabel = String(customLabel || label || 'Hẹn giờ').trim();
+    const durationSeconds = Math.max(10, Number(mins) * 60);
+    const payload = { label: cleanLabel, durationSeconds };
+
+    try {
+      await mobileApi.createTimer(payload);
+      await scheduleTimerAlarm(cleanLabel, durationSeconds);
+      await onReload();
+      await refreshNativeWidget();
+    } catch (err) {
+      if (err?.isNetworkError) {
+        await enqueueOfflineAction({ type: 'createTimer', payload });
+        await scheduleTimerAlarm(cleanLabel, durationSeconds);
+        const optimisticTimer = {
+          id: `offline-timer-${Date.now()}`,
+          label: cleanLabel,
+          durationSeconds,
+          targetTime: new Date(Date.now() + durationSeconds * 1000).toISOString(),
+          status: 'running'
+        };
+        if (onOfflineUpdate) {
+          await onOfflineUpdate([optimisticTimer, ...timers]);
+        }
+        Alert.alert('Đã đặt hẹn giờ Offline', 'Bộ đếm vẫn báo chuông đúng giờ và sẽ tự đồng bộ khi có mạng.');
+        return;
+      }
+      Alert.alert('Lỗi', err.message);
+    }
   }
 
   async function handleComplete(id) {
-    await mobileApi.updateTimer(id, { status: 'completed' });
-    await onReload();
-    await refreshNativeWidget();
+    try {
+      await mobileApi.updateTimer(id, { status: 'completed' });
+      await onReload();
+      await refreshNativeWidget();
+    } catch (err) {
+      if (err?.isNetworkError) {
+        if (!String(id).startsWith('offline-')) {
+          await enqueueOfflineAction({
+            type: 'updateTimer',
+            targetId: id,
+            payload: { status: 'completed' }
+          });
+        }
+        if (onOfflineUpdate) {
+          await onOfflineUpdate(
+            timers.map((t) => (t.id === id ? { ...t, status: 'completed' } : t))
+          );
+        }
+        return;
+      }
+      Alert.alert('Lỗi', err.message);
+    }
   }
 
   return (

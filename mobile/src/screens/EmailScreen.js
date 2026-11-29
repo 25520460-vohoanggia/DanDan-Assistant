@@ -20,7 +20,9 @@ import {
   dismissEmailEvent,
   fetchEmails,
   fetchEmailSettings,
+  getCachedState,
   ingestEmail,
+  mergeCachedState,
   refreshNativeWidget,
   saveEmailSettings,
   syncEmails,
@@ -169,7 +171,20 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
         setCountsByCategory(data?.countsByCategory || {});
         onPendingCountChange?.(pendingTotal);
         notifyNewPending(list);
+        if (category === 'Tất cả' && !highOnly && archivedMode === 'active' && !searchText.trim()) {
+          await mergeCachedState({ emails: list, pendingEmailCount: pendingTotal });
+        }
       } catch (err) {
+        if (err?.isNetworkError) {
+          const cached = await getCachedState();
+          if (Array.isArray(cached?.emails)) {
+            setEmails(cached.emails);
+            if (typeof cached.pendingEmailCount === 'number') {
+              setPendingCount(cached.pendingEmailCount);
+            }
+            return;
+          }
+        }
         setError(err.message || 'Không thể tải hộp thư thông minh');
       } finally {
         setLoading(false);

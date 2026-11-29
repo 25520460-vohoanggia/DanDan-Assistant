@@ -3,6 +3,10 @@ import { NativeModules, Platform } from 'react-native';
 
 const TOKEN_KEY = 'life_os_token';
 const API_URL_KEY = 'life_os_api_url';
+const CACHED_USER_KEY = 'life_os_cached_user';
+const CACHED_STATE_KEY = 'life_os_cached_state';
+const AUTO_SYNC_KEY = 'life_os_auto_sync';
+const OFFLINE_QUEUE_KEY = 'life_os_offline_queue';
 const DEFAULT_API_URL = 'http://10.0.2.2:4000'; // Android Emulator -> Host localhost:4000
 
 const { WidgetBridge } = NativeModules;
@@ -38,6 +42,86 @@ export async function setToken(token) {
   }
 }
 
+export async function getCachedUser() {
+  try {
+    const raw = await AsyncStorage.getItem(CACHED_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCachedUser(user) {
+  if (user) {
+    await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(user));
+  } else {
+    await AsyncStorage.removeItem(CACHED_USER_KEY);
+  }
+}
+
+export async function getCachedState() {
+  try {
+    const raw = await AsyncStorage.getItem(CACHED_STATE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function mergeCachedState(partial = {}) {
+  const current = await getCachedState();
+  const next = { ...current, ...partial };
+  await AsyncStorage.setItem(CACHED_STATE_KEY, JSON.stringify(next));
+  return next;
+}
+
+export async function getAutoSyncEnabled() {
+  const raw = await AsyncStorage.getItem(AUTO_SYNC_KEY);
+  return raw !== 'false';
+}
+
+export async function setAutoSyncEnabled(enabled) {
+  await AsyncStorage.setItem(AUTO_SYNC_KEY, enabled ? 'true' : 'false');
+  return Boolean(enabled);
+}
+
+export async function getOfflineQueue() {
+  try {
+    const raw = await AsyncStorage.getItem(OFFLINE_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function enqueueOfflineAction(action) {
+  const queue = await getOfflineQueue();
+  const next = [
+    ...queue,
+    {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      createdAt: new Date().toISOString(),
+      ...action
+    }
+  ];
+  await AsyncStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(next));
+  return next.length;
+}
+
+export async function clearOfflineSessionCache() {
+  await AsyncStorage.multiRemove([
+    TOKEN_KEY,
+    CACHED_USER_KEY,
+    CACHED_STATE_KEY,
+    OFFLINE_QUEUE_KEY
+  ]);
+  if (Platform.OS === 'android' && WidgetBridge?.syncConfig) {
+    const apiUrl = await getApiUrl();
+    WidgetBridge.syncConfig(apiUrl, '');
+  }
+}
+
 export async function refreshNativeWidget() {
   if (Platform.OS === 'android' && WidgetBridge?.triggerWidgetUpdate) {
     WidgetBridge.triggerWidgetUpdate();
@@ -52,10 +136,29 @@ async function request(path, options = {}) {
     ...(options.headers || {})
   };
 
-  const res = await fetch(`${baseUrl}${path}`, { ...options, headers });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+
+  let res;
+  try {
+    res = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers,
+      signal: controller.signal
+    });
+  } catch {
+    const err = new Error('Không có kết nối mạng hoặc không liên lạc được tới máy chủ.');
+    err.isNetworkError = true;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Lỗi máy chủ (${res.status})`);
+    const err = new Error(data.error || `Lỗi máy chủ (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }
@@ -69,6 +172,7 @@ function buildQuery(params = {}) {
 export const mobileApi = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  forgotPassword: (payload) => request('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify(payload) }),
   getMe: () => request('/api/auth/me'),
   updateMe: (payload) => request('/api/auth/me', { method: 'PUT', body: JSON.stringify(payload) }),
   getWeather: () => request('/api/weather'),
@@ -115,6 +219,41 @@ export const mobileApi = {
     request(`/api/emails/${id}/confirm-event`, { method: 'POST', body: JSON.stringify(overrides) }),
   dismissEmailEvent: (id) => request(`/api/emails/${id}/dismiss-event`, { method: 'POST' })
 };
+
+export async function flushOfflineQueue() {
+  const queue = await getOfflineQueue();
+  if (queue.length === 0) return { flushed: 0, remaining: 0 };
+
+  const remaining = [];
+  let flushed = 0;
+
+  for (let i = 0; i < queue.length; i += 1) {
+    const item = queue[i];
+    try {
+      if (item.type === 'createSchedule') {
+        await mobileApi.createSchedule(item.payload);
+      } else if (item.type === 'updateSchedule' && item.targetId) {
+        await mobileApi.updateSchedule(item.targetId, item.payload);
+      } else if (item.type === 'deleteSchedule' && item.targetId) {
+        await mobileApi.deleteSchedule(item.targetId);
+      } else if (item.type === 'createTimer') {
+        await mobileApi.createTimer(item.payload);
+      } else if (item.type === 'updateTimer' && item.targetId) {
+        await mobileApi.updateTimer(item.targetId, item.payload);
+      }
+      flushed += 1;
+    } catch (err) {
+      if (err?.isNetworkError) {
+        remaining.push(...queue.slice(i));
+        break;
+      }
+      // Drop malformed/stale item (e.g. 404 deleted on server) so queue doesn't block
+    }
+  }
+
+  await AsyncStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+  return { flushed, remaining: remaining.length };
+}
 
 export const fetchNews = (params) => mobileApi.fetchNews(params);
 export const fetchNewsPreferences = () => mobileApi.fetchNewsPreferences();

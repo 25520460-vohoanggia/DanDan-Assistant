@@ -732,6 +732,28 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
       };
     },
 
+    async requestPasswordResetSupabase({ email, redirectTo }) {
+      const options = redirectTo ? { redirectTo } : undefined;
+      const { error } = await anonClient.auth.resetPasswordForEmail(email, options);
+      if (error) {
+        const err = new Error(error.message);
+        err.status = 400;
+        throw err;
+      }
+      return { ok: true };
+    },
+
+    async completePasswordResetSupabase({ accessToken, newPassword }) {
+      const sb = userClient(accessToken);
+      const { data, error } = await sb.auth.updateUser({ password: newPassword });
+      if (error || !data?.user) {
+        const err = new Error(error?.message || 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
+        err.status = 400;
+        throw err;
+      }
+      return { ok: true, email: data.user.email };
+    },
+
     async getUserById(userCtx) {
       return unwrap(await userCtx.sb.from('users').select('*').eq('id', userCtx.id).maybeSingle());
     },

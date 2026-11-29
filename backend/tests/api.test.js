@@ -496,6 +496,21 @@ describe('Life OS Stage 1 & Stage 2 Backend API', () => {
     });
     assert.equal(deleteEmailRes.status, 200);
     assert.equal((await deleteEmailRes.json()).deleted, true);
+
+    // 4. Auth password-recovery input validation
+    const badForgotRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'not-an-email' })
+    });
+    assert.equal(badForgotRes.status, 400);
+
+    const badResetRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'tok', newPassword: '123' })
+    });
+    assert.equal(badResetRes.status, 400);
   });
 });
 

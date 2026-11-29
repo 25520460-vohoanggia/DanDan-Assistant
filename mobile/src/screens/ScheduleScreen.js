@@ -1,52 +1,104 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { mobileApi, refreshNativeWidget } from '../services/api';
+import { enqueueOfflineAction, mobileApi, refreshNativeWidget } from '../services/api';
 
-export default function ScheduleScreen({ schedules, onReload }) {
+export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate }) {
   const [title, setTitle] = useState('');
   const [hoursFromNow, setHoursFromNow] = useState('1');
 
+  async function scheduleLocalAlarm(itemTitle, startDate) {
+    const triggerSeconds = Math.max(10, Math.floor((startDate.getTime() - Date.now()) / 1000) - 15 * 60);
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'Nhắc nhở lịch hẹn',
+        body: itemTitle
+      },
+      trigger: { type: 'timeInterval', seconds: triggerSeconds }
+    }).catch(() => {});
+  }
+
   async function handleAdd() {
-    if (!title.trim()) return;
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
     const offsetHours = Math.max(0.1, Number(hoursFromNow) || 1);
     const startDate = new Date(Date.now() + offsetHours * 60 * 60 * 1000);
+    const payload = {
+      title: cleanTitle,
+      startTime: startDate.toISOString(),
+      category: 'personal',
+      reminderMinutes: 15
+    };
 
     try {
-      await mobileApi.createSchedule({
-        title: title.trim(),
-        startTime: startDate.toISOString(),
-        category: 'personal',
-        reminderMinutes: 15
-      });
-
-      const triggerSeconds = Math.max(10, Math.floor((startDate.getTime() - Date.now()) / 1000) - 15 * 60);
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: 'Nhắc nhở lịch hẹn',
-          body: title.trim()
-        },
-        trigger: { type: 'timeInterval', seconds: triggerSeconds }
-      }).catch(() => {});
-
+      await mobileApi.createSchedule(payload);
+      await scheduleLocalAlarm(cleanTitle, startDate);
       setTitle('');
       await onReload();
       await refreshNativeWidget();
     } catch (err) {
+      if (err?.isNetworkError) {
+        await enqueueOfflineAction({ type: 'createSchedule', payload });
+        await scheduleLocalAlarm(cleanTitle, startDate);
+        const optimisticItem = {
+          id: `offline-${Date.now()}`,
+          ...payload,
+          isCompleted: false
+        };
+        setTitle('');
+        if (onOfflineUpdate) {
+          await onOfflineUpdate([optimisticItem, ...schedules]);
+        }
+        Alert.alert('Đã lưu Offline', 'Lịch hẹn đã lưu trên máy và sẽ tự đồng bộ khi có mạng/4G.');
+        return;
+      }
       Alert.alert('Lỗi', err.message);
     }
   }
 
   async function handleToggle(item) {
-    await mobileApi.updateSchedule(item.id, { isCompleted: !item.isCompleted });
-    await onReload();
-    await refreshNativeWidget();
+    const nextCompleted = !item.isCompleted;
+    try {
+      await mobileApi.updateSchedule(item.id, { isCompleted: nextCompleted });
+      await onReload();
+      await refreshNativeWidget();
+    } catch (err) {
+      if (err?.isNetworkError) {
+        if (!String(item.id).startsWith('offline-')) {
+          await enqueueOfflineAction({
+            type: 'updateSchedule',
+            targetId: item.id,
+            payload: { isCompleted: nextCompleted }
+          });
+        }
+        if (onOfflineUpdate) {
+          await onOfflineUpdate(
+            schedules.map((s) => (s.id === item.id ? { ...s, isCompleted: nextCompleted } : s))
+          );
+        }
+        return;
+      }
+      Alert.alert('Lỗi', err.message);
+    }
   }
 
   async function handleDelete(id) {
-    await mobileApi.deleteSchedule(id);
-    await onReload();
-    await refreshNativeWidget();
+    try {
+      await mobileApi.deleteSchedule(id);
+      await onReload();
+      await refreshNativeWidget();
+    } catch (err) {
+      if (err?.isNetworkError) {
+        if (!String(id).startsWith('offline-')) {
+          await enqueueOfflineAction({ type: 'deleteSchedule', targetId: id });
+        }
+        if (onOfflineUpdate) {
+          await onOfflineUpdate(schedules.filter((s) => s.id !== id));
+        }
+        return;
+      }
+      Alert.alert('Lỗi', err.message);
+    }
   }
 
   return (

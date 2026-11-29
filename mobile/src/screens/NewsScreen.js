@@ -17,6 +17,8 @@ import {
   deleteNews,
   fetchNews,
   fetchNewsPreferences,
+  getCachedState,
+  mergeCachedState,
   refreshNews,
   toggleSaveNews,
   updateNewsPreferences
@@ -87,9 +89,22 @@ export default function NewsScreen() {
           savedOnly: mode === 'saved',
           q: query.trim() || undefined
         });
-        setItems(Array.isArray(data?.items) ? data.items : []);
+        const list = Array.isArray(data?.items) ? data.items : [];
+        setItems(list);
         setStats(data?.stats || null);
+        if (mode === 'all' && !query.trim()) {
+          await mergeCachedState({ news: list, newsStats: data?.stats || null });
+        }
       } catch (err) {
+        if (err?.isNetworkError) {
+          const cached = await getCachedState();
+          if (Array.isArray(cached?.news)) {
+            const offlineList = mode === 'saved' ? cached.news.filter((n) => n.isSaved) : cached.news;
+            setItems(offlineList);
+            if (cached.newsStats) setStats(cached.newsStats);
+            return;
+          }
+        }
         setError(err.message || 'Không thể tải bản tin AI');
       } finally {
         setLoading(false);
