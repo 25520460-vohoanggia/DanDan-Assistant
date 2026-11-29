@@ -31,16 +31,13 @@ jobs:
 
       - name: 🛠️ Generate Android Native Project (Expo Prebuild)
         working-directory: mobile
-        run: |
-          npx expo prebuild --platform android --clean
-          echo "android.kotlinVersion=1.9.25" >> android/gradle.properties
-          echo "kotlin.version=1.9.25" >> android/gradle.properties
+        run: npx expo prebuild --platform android --clean
 
       - name: 🔨 Compile Android APK with Gradle
         working-directory: mobile/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug -Pandroid.kotlinVersion=1.9.25 --no-daemon
+          ./gradlew assembleDebug -Pandroid.kotlinVersion=1.9.25 --no-daemon --stacktrace
 
       - name: 📤 Upload Installable APK File
         uses: actions/upload-artifact@v4
