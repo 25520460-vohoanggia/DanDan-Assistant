@@ -5,6 +5,7 @@ const { withAndroidManifest, withDangerousMod, withMainApplication } = require('
 /**
  * Expo Config Plugin to inject the Android Home Screen Widget
  * (ScheduleWidgetProvider + WidgetBridgePackage + XML resources)
+ * and ensure Kotlin 1.9.25 for Compose compiler compatibility
  * during `expo prebuild --platform android` or EAS APK Build.
  */
 function withAndroidScheduleWidget(config) {
@@ -74,6 +75,24 @@ function withAndroidScheduleWidget(config) {
       fs.copyFileSync(path.join(widgetSrcDir, 'WidgetBridgeModule.kt'), path.join(javaTargetDir, 'WidgetBridgeModule.kt'));
       fs.copyFileSync(path.join(widgetSrcDir, 'widget_schedule_layout.xml'), path.join(layoutDir, 'widget_schedule_layout.xml'));
       fs.copyFileSync(path.join(widgetSrcDir, 'widget_schedule_info.xml'), path.join(xmlDir, 'widget_schedule_info.xml'));
+
+      // Tự động đảm bảo Kotlin 1.9.25 tương thích Compose Compiler 1.5.15
+      const buildGradlePath = path.join(androidRoot, 'build.gradle');
+      if (fs.existsSync(buildGradlePath)) {
+        let bg = fs.readFileSync(buildGradlePath, 'utf8');
+        bg = bg.replace(/kotlinVersion\s*=\s*findProperty\(['"]android\.kotlinVersion['"]\)\s*\?:?\s*['"][^'"]+['"]/g, "kotlinVersion = findProperty('android.kotlinVersion') ?: '1.9.25'");
+        bg = bg.replace(/kotlinVersion\s*=\s*['"][^'"]+['"]/g, "kotlinVersion = '1.9.25'");
+        fs.writeFileSync(buildGradlePath, bg, 'utf8');
+      }
+
+      const gradlePropertiesPath = path.join(androidRoot, 'gradle.properties');
+      if (fs.existsSync(gradlePropertiesPath)) {
+        let gp = fs.readFileSync(gradlePropertiesPath, 'utf8');
+        if (!gp.includes('android.kotlinVersion')) {
+          gp += '\nandroid.kotlinVersion=1.9.25\n';
+          fs.writeFileSync(gradlePropertiesPath, gp, 'utf8');
+        }
+      }
 
       return cfg;
     }
