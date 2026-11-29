@@ -2,6 +2,7 @@
   "name": "life-os-assistant",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Personal Virtual Assistant (Stage 1): Backend API, Desktop Web Dashboard, and Android APK App",
   "scripts": {
     "dev": "node scripts/dev-local.mjs",

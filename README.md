@@ -214,3 +214,22 @@ npm run dev
    npx expo start
    ```
    *(Lưu ý: Trên Android Emulator dùng `http://10.0.2.2:4000`; một số thông báo đẩy từ xa bị hạn chế trên Expo Go mới nhưng thông báo lịch cục bộ `expo-notifications` vẫn được xử lý an toàn).*
+
+---
+
+## Triển khai lên Vercel từ GitHub (Gộp Web + Backend API)
+
+Dự án đã được cấu hình sẵn [`vercel.json`](./vercel.json) và [`api/index.js`](./api/index.js) để chạy đồng thời **Web Dashboard (`web/`)** và **Backend API (`/api/*`)** trên cùng một project Vercel (mặc định kết nối Supabase `supabase-api`):
+
+1. Đăng nhập [Vercel](https://vercel.com), chọn **Add New… → Project** và import repo GitHub `troly_canhan_AI`.
+2. Giữ nguyên **Root Directory** là `./` (thư mục gốc). Vercel sẽ tự đọc `vercel.json`:
+   - `installCommand`: `npm install --prefix backend && npm install --prefix web`
+   - `buildCommand`: `npm run build:web`
+   - `outputDirectory`: `web/dist`
+   - Rewrite `/api/(.*)` → `/api/index.js` (Express serverless handler).
+3. *(Tùy chọn)* Trong **Settings → Environment Variables**, thêm nếu muốn dùng:
+   - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (hoặc `DATABASE_URL` Postgres Session Pooler — nếu để trống hệ thống dùng sẵn cấu hình Supabase mặc định).
+   - `GEMINI_API_KEY` hoặc `OPENAI_API_KEY` (nếu muốn tóm tắt AI bằng API ngoài; bỏ trống vẫn chạy miễn phí hoàn toàn bằng bộ tóm tắt/phân loại cục bộ).
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (`https://<domain-vercel>/api/calendar/google/callback`), `FRONTEND_URL` (`https://<domain-vercel>`).
+4. Bấm **Deploy**.
+   *(Lưu ý serverless: bộ lập lịch nền `setInterval` 4 giờ tự quét tin không chạy khi serverless ngủ; bạn có thể bấm nút **Cập nhật ngay** trên Web hoặc gọi `POST /api/news/refresh` từ cron ngoài nếu muốn).*
