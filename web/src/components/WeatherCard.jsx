@@ -18,7 +18,7 @@ export default function WeatherCard({ weather, onRefresh }) {
     <div className="card">
       <div className="card-title">
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {isRain ? <CloudRain size={18} color="#38bdf8" /> : <Sun size={18} color="#fbbf24" />}
+          {isRain ? <CloudRain size={18} color="#0284c7" /> : <Sun size={18} color="#d97706" />}
           Thời tiết — {weather.city}
         </span>
         <button className="btn btn-secondary" style={{ padding: '5px 10px', fontSize: 12 }} onClick={onRefresh}>
@@ -28,18 +28,18 @@ export default function WeatherCard({ weather, onRefresh }) {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <div style={{ fontSize: 38, fontWeight: 800, lineHeight: 1.1 }}>
+          <div style={{ fontSize: 38, fontWeight: 700, lineHeight: 1.1, color: 'var(--text)' }}>
             {Math.round(current.tempC)}°C
           </div>
-          <div style={{ fontSize: 14, color: '#cbd5e1', marginTop: 4 }}>{current.description}</div>
+          <div style={{ fontSize: 14, color: 'var(--muted)', marginTop: 4 }}>{current.description}</div>
         </div>
 
         <div style={{ display: 'flex', gap: 16 }}>
           <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Droplets size={15} color="#38bdf8" /> Độ ẩm {current.humidity}%
+            <Droplets size={15} color="#0284c7" /> Độ ẩm {current.humidity}%
           </div>
           <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Wind size={15} color="#a5b4fc" /> Gió {current.windKmh} km/h
+            <Wind size={15} color="#7c3aed" /> Gió {current.windKmh} km/h
           </div>
         </div>
       </div>
@@ -48,13 +48,13 @@ export default function WeatherCard({ weather, onRefresh }) {
         style={{
           marginTop: 16,
           padding: 12,
-          borderRadius: 10,
-          background: 'rgba(99, 102, 241, 0.12)',
-          border: '1px solid rgba(99, 102, 241, 0.25)'
+          borderRadius: 14,
+          background: 'rgba(124, 58, 237, 0.08)',
+          border: '1px solid rgba(124, 58, 237, 0.18)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
-          <Compass size={15} color="#a5b4fc" /> {advice.headline}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 4, color: 'var(--text)' }}>
+          <Compass size={15} color="#7c3aed" /> {advice.headline}
         </div>
         <div className="muted">{advice.detail}</div>
       </div>
@@ -67,14 +67,14 @@ export default function WeatherCard({ weather, onRefresh }) {
               style={{
                 minWidth: 74,
                 padding: '8px 10px',
-                borderRadius: 10,
-                background: 'rgba(255,255,255,0.03)',
+                borderRadius: 13,
+                background: 'var(--surface-2)',
                 border: '1px solid var(--border)',
                 textAlign: 'center'
               }}
             >
               <div className="muted" style={{ fontSize: 11 }}>{h.time.slice(11, 16)}</div>
-              <div style={{ fontWeight: 700, margin: '4px 0' }}>{Math.round(h.tempC)}°</div>
+              <div style={{ fontWeight: 700, margin: '4px 0', color: 'var(--text)' }}>{Math.round(h.tempC)}°</div>
               <div className="muted" style={{ fontSize: 11 }}>Mưa {h.rainProb}%</div>
             </div>
           ))}
@@ -82,7 +82,7 @@ export default function WeatherCard({ weather, onRefresh }) {
       )}
 
       {!weather.live && weather.warning && (
-        <div className="muted" style={{ marginTop: 10, color: '#fcd34d' }}>{weather.warning}</div>
+        <div className="muted" style={{ marginTop: 10, color: 'var(--warning)' }}>{weather.warning}</div>
       )}
     </div>
   );

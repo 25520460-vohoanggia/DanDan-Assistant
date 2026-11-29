@@ -104,7 +104,7 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
     <div className="card">
       <div className="card-title">
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Calendar size={18} color="#818cf8" /> Lịch hẹn
+          <Calendar size={18} color="var(--primary)" /> Lịch hẹn
         </span>
         {!compact && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -212,7 +212,7 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
                   <button
                     type="button"
                     onClick={() => handleToggle(item)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: item.isCompleted ? '#10b981' : '#94a3b8' }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: item.isCompleted ? 'var(--success)' : '#64748b' }}
                   >
                     {item.isCompleted ? <CheckCircle2 size={20} /> : <Circle size={20} />}
                   </button>
@@ -228,7 +228,7 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
                       <span className={`pill ${pMeta.pillClass}`}>{pMeta.label}</span>
                       <span className={`pill pill-${item.category}`}>{CATEGORY_LABELS[item.category] || item.category}</span>
                       {item.source === 'google_calendar' && (
-                        <span className="pill" style={{ background: 'rgba(56, 189, 248, 0.18)', color: '#7dd3fc' }}>
+                        <span className="pill pill-info">
                           Google Calendar
                         </span>
                       )}

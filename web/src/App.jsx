@@ -415,14 +415,14 @@ export default function App() {
             <div className="card">
               <div className="card-title">
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Smartphone size={18} color="#38bdf8" /> Xem trước Widget màn hình ngoài APK
+                  <Smartphone size={18} color="#0284c7" /> Xem trước Widget màn hình ngoài APK
                 </span>
               </div>
               <div
                 style={{
-                  background: '#080d1a',
-                  border: '1px solid rgba(99, 102, 241, 0.35)',
-                  borderRadius: 16,
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border-strong)',
+                  borderRadius: 18,
                   padding: 16
                 }}
               >

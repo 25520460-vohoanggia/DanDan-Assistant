@@ -271,7 +271,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
     <div className="card">
       <div className="card-title">
         <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-          <Newspaper size={18} color="#38bdf8" />
+          <Newspaper size={18} color="var(--accent)" />
           Tin tức AI tổng hợp (4 giờ / lần)
         </span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -321,18 +321,18 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
 
       <div className="policy-banner">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, color: '#e0e7ff' }}>
-            <Sparkles size={14} color="#818cf8" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, color: 'var(--text)' }}>
+            <Sparkles size={14} color="var(--primary)" />
             Tổng hợp AI kế tiếp:{' '}
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
               {stats?.nextDigestAt ? `${formatCountdownUntil(stats.nextDigestAt)} (${formatDateTime(stats.nextDigestAt)})` : 'Mỗi 4 giờ'}
             </span>
           </div>
           <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Clock size={13} color="#fcd34d" />
+            <Clock size={13} color="var(--warning)" />
             <span>
               Tin chưa lưu tự xóa lúc 00:00 (còn{' '}
-              <strong style={{ color: '#fde68a', fontVariantNumeric: 'tabular-nums' }}>
+              <strong style={{ color: 'var(--warning)', fontVariantNumeric: 'tabular-nums' }}>
                 {formatCountdownUntil(stats?.nextCleanupAt)}
               </strong>
               ) • Tin đã lưu giữ tối đa 7 ngày
@@ -351,7 +351,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
           style={{
             padding: 16,
             borderRadius: 13,
-            background: 'rgba(255, 255, 255, 0.03)',
+            background: 'var(--surface-2)',
             border: '1px solid var(--border-strong)',
             marginBottom: 16,
             display: 'grid',
@@ -469,7 +469,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
           </div>
 
           <div style={{ position: 'relative', minWidth: 230, flex: '0 1 280px' }}>
-            <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+            <Search size={14} color="#64748b" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
             <input
               className="input"
               style={{ paddingLeft: 32, paddingTop: 7, paddingBottom: 7, fontSize: 13 }}
@@ -526,7 +526,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
                           style={{ color: 'var(--text)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
                         >
                           {item.title}
-                          <ExternalLink size={13} color="#94a3b8" />
+                          <ExternalLink size={13} color="#64748b" />
                         </a>
                       ) : (
                         item.title
@@ -559,7 +559,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
                 </div>
 
                 {item.summary && (
-                  <div style={{ fontSize: 13.5, color: '#e2e8f0', lineHeight: 1.55 }}>
+                  <div style={{ fontSize: 13.5, color: 'var(--text)', lineHeight: 1.55 }}>
                     {item.summary}
                   </div>
                 )}

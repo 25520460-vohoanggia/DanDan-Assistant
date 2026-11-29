@@ -46,8 +46,8 @@ const CATEGORY_PILL_CLASS = {
 };
 
 const PRIORITY_LABELS = {
-  high: { label: 'Ưu tiên cao', color: '#fca5a5' },
-  normal: { label: 'Bình thường', color: '#94a3b8' },
+  high: { label: 'Ưu tiên cao', color: 'var(--danger)' },
+  normal: { label: 'Bình thường', color: 'var(--muted)' },
   low: { label: 'Thấp', color: '#64748b' }
 };
 
@@ -398,7 +398,7 @@ export default function EmailTriageSection({
     <div className="card">
       <div className="card-title">
         <span style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-          <Mail size={18} color="#a5b4fc" />
+          <Mail size={18} color="var(--primary)" />
           Phân loại Email & Đề xuất Lịch hẹn
           {!compact && (
             <span className={`pill ${imapStatus?.configured ? 'pill-personal' : 'pill-info'}`}>
@@ -456,7 +456,7 @@ export default function EmailTriageSection({
           style={{
             padding: 16,
             borderRadius: 13,
-            background: 'rgba(15, 23, 42, 0.55)',
+            background: 'var(--surface-2)',
             border: '1px solid var(--border-strong)',
             marginBottom: 16,
             display: 'grid',
@@ -477,11 +477,11 @@ export default function EmailTriageSection({
           <div
             style={{
               padding: '10px 12px',
-              borderRadius: 10,
-              background: 'rgba(99, 102, 241, 0.1)',
-              border: '1px solid rgba(99, 102, 241, 0.28)',
+              borderRadius: 12,
+              background: 'rgba(124, 58, 237, 0.08)',
+              border: '1px solid rgba(124, 58, 237, 0.24)',
               fontSize: 12.5,
-              color: '#e0e7ff',
+              color: 'var(--text)',
               lineHeight: 1.5
             }}
           >
@@ -549,7 +549,7 @@ export default function EmailTriageSection({
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
-                  color: '#94a3b8',
+                  color: '#64748b',
                   cursor: 'pointer'
                 }}
                 title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
@@ -588,7 +588,7 @@ export default function EmailTriageSection({
       {pendingCount > 0 && (
         <div className="warning-banner">
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <AlertTriangle size={18} color="#fbbf24" style={{ flexShrink: 0 }} />
+            <AlertTriangle size={18} color="var(--warning)" style={{ flexShrink: 0 }} />
             <div>
               <strong>Phát hiện lịch hẹn từ Email — Chờ xác nhận</strong>
               <div style={{ fontSize: 12.5, opacity: 0.9, marginTop: 2 }}>
@@ -615,7 +615,7 @@ export default function EmailTriageSection({
           style={{
             padding: 16,
             borderRadius: 13,
-            background: 'rgba(255, 255, 255, 0.03)',
+            background: 'var(--surface-2)',
             border: '1px solid var(--border-strong)',
             marginBottom: 16,
             display: 'grid',
@@ -699,7 +699,7 @@ export default function EmailTriageSection({
           </div>
 
           <div style={{ position: 'relative', minWidth: 230, flex: '0 1 280px' }}>
-            <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+            <Search size={14} color="#64748b" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
             <input
               className="input"
               style={{ paddingLeft: 32, paddingTop: 7, paddingBottom: 7, fontSize: 13 }}
@@ -788,15 +788,15 @@ export default function EmailTriageSection({
                   </div>
                 </div>
 
-                <div className="muted" style={{ lineHeight: 1.55, color: '#cbd5e1', whiteSpace: 'pre-line' }}>
+                <div className="muted" style={{ lineHeight: 1.55, color: 'var(--text)', whiteSpace: 'pre-line' }}>
                   {compact ? (email.snippet || email.body) : (email.body || email.snippet)}
                 </div>
 
                 {isPending && (
                   <div className="event-proposal-box">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                      <span style={{ fontWeight: 700, fontSize: 13.5, color: '#e0e7ff', display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <CalendarPlus size={15} color="#818cf8" />
+                      <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <CalendarPlus size={15} color="var(--primary)" />
                         Đề xuất lịch hẹn trích xuất từ Email
                       </span>
                       {email.extractedEvent?.reason && (

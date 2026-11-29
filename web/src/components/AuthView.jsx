@@ -179,7 +179,7 @@ export default function AuthView({ onAuthenticated }) {
                   setError('');
                   setNotice('');
                 }}
-                style={{ background: 'none', border: 'none', color: '#818cf8', fontSize: 13, cursor: 'pointer', padding: 0 }}
+                style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: 13, fontWeight: 500, cursor: 'pointer', padding: 0 }}
               >
                 Quên mật khẩu?
               </button>
@@ -198,7 +198,7 @@ export default function AuthView({ onAuthenticated }) {
                     : 'Cập nhật mật khẩu mới'}
           </button>
 
-          <div style={{ textAlign: 'center', marginTop: 16, fontSize: 13, color: '#94a3b8' }}>
+          <div style={{ textAlign: 'center', marginTop: 16, fontSize: 13, color: 'var(--muted)' }}>
             {mode === 'login' && 'Chưa có tài khoản? '}
             {mode === 'register' && 'Đã có tài khoản? '}
             <button
@@ -208,7 +208,7 @@ export default function AuthView({ onAuthenticated }) {
                 setNotice('');
                 setMode(mode === 'login' ? 'register' : 'login');
               }}
-              style={{ background: 'none', border: 'none', color: '#818cf8', fontWeight: 700, cursor: 'pointer', padding: 0, fontSize: 13 }}
+              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', padding: 0, fontSize: 13 }}
             >
               {mode === 'login'
                 ? 'Tạo tài khoản'

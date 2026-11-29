@@ -28,6 +28,7 @@ import {
   syncEmails,
   testEmailSettings
 } from '../services/api';
+import { COLORS, GLASS_CARD, GLASS_INPUT, SHADOW_GLASS } from '../theme';
 
 const CATEGORIES = ['Tất cả', 'Quan trọng', 'Công việc', 'Hóa đơn', 'Khuyến mãi'];
 
@@ -41,15 +42,15 @@ const PROVIDERS = [
 function getCategoryStyle(category) {
   switch (category) {
     case 'Quan trọng':
-      return { bg: 'rgba(239, 68, 68, 0.18)', text: '#fca5a5' };
+      return { bg: COLORS.roseSoft, text: COLORS.rose };
     case 'Công việc':
-      return { bg: 'rgba(99, 102, 241, 0.2)', text: '#a5b4fc' };
+      return { bg: COLORS.primarySoft, text: COLORS.primary };
     case 'Hóa đơn':
-      return { bg: 'rgba(245, 158, 11, 0.2)', text: '#fcd34d' };
+      return { bg: COLORS.amberSoft, text: COLORS.amber };
     case 'Khuyến mãi':
-      return { bg: 'rgba(16, 185, 129, 0.18)', text: '#6ee7b7' };
+      return { bg: COLORS.mintSoft, text: COLORS.mint };
     default:
-      return { bg: 'rgba(148, 163, 184, 0.18)', text: '#cbd5e1' };
+      return { bg: COLORS.skySoft, text: COLORS.sky };
   }
 }
 
@@ -378,7 +379,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handlePullRefresh} tintColor="#6366f1" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handlePullRefresh} tintColor={COLORS.primary} />}
       >
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
@@ -422,7 +423,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
           value={searchText}
           onChangeText={setSearchText}
           placeholder="Tìm theo người gửi, tiêu đề..."
-          placeholderTextColor="#64748b"
+          placeholderTextColor={COLORS.placeholder}
         />
 
         <ScrollView
@@ -474,7 +475,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
 
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color="#818cf8" />
+            <ActivityIndicator size="large" color={COLORS.primary} />
             <Text style={styles.muted}>Đang tải hộp thư phân loại...</Text>
           </View>
         ) : emails.length === 0 ? (
@@ -588,7 +589,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
                 value={imapHost}
                 onChangeText={setImapHost}
                 placeholder="imap.gmail.com"
-                placeholderTextColor="#64748b"
+                placeholderTextColor={COLORS.placeholder}
                 autoCapitalize="none"
               />
               <TextInput
@@ -596,7 +597,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
                 value={imapPort}
                 onChangeText={setImapPort}
                 placeholder="993"
-                placeholderTextColor="#64748b"
+                placeholderTextColor={COLORS.placeholder}
                 keyboardType="numeric"
               />
             </View>
@@ -605,7 +606,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
               value={imapEmail}
               onChangeText={setImapEmail}
               placeholder="tenban@gmail.com"
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.placeholder}
               autoCapitalize="none"
               keyboardType="email-address"
             />
@@ -614,7 +615,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
               value={imapPassword}
               onChangeText={setImapPassword}
               placeholder={imapStatus?.hasPassword ? 'Đã lưu App Password (để trống nếu giữ)' : 'App Password 16 ký tự'}
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.placeholder}
               secureTextEntry
             />
 
@@ -657,7 +658,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
               value={senderInput}
               onChangeText={setSenderInput}
               placeholder="vd: hr@company.vn"
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.placeholder}
               autoCapitalize="none"
             />
             <Text style={styles.modalLabel}>Tiêu đề</Text>
@@ -666,7 +667,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
               value={subjectInput}
               onChangeText={setSubjectInput}
               placeholder="Tiêu đề email..."
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.placeholder}
             />
             <Text style={styles.modalLabel}>Nội dung</Text>
             <TextInput
@@ -674,7 +675,7 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
               value={bodyInput}
               onChangeText={setBodyInput}
               placeholder="Nhập nội dung có ngày giờ (vd: 14:00 ngày mai)..."
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.placeholder}
               multiline
             />
             <View style={styles.modalActions}>
@@ -703,207 +704,206 @@ export default function EmailScreen({ onScheduleCreated, onPendingCountChange })
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b1020' },
+  root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1 },
   content: { padding: 16, paddingBottom: 28 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 },
-  heading: { color: '#f8fafc', fontSize: 20, fontWeight: '800' },
-  sub: { color: '#94a3b8', fontSize: 11.5, marginTop: 2 },
+  heading: { color: COLORS.text, fontSize: 21, fontWeight: '700' },
+  sub: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
   testBtn: {
-    backgroundColor: '#1b2440',
-    paddingHorizontal: 9,
-    paddingVertical: 9,
-    borderRadius: 10,
+    backgroundColor: COLORS.glassStrong,
+    paddingHorizontal: 10,
+    minHeight: 40,
+    justifyContent: 'center',
+    borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.subtleBorder
   },
-  testBtnText: { color: '#e2e8f0', fontSize: 11.5, fontWeight: '700' },
+  testBtnText: { color: COLORS.primary, fontSize: 12, fontWeight: '700' },
   primaryBtn: {
-    backgroundColor: '#6366f1',
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    minHeight: 40,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center'
   },
   btnDisabled: { opacity: 0.65 },
   primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 12 },
   pendingBanner: {
-    backgroundColor: 'rgba(99, 102, 241, 0.18)',
+    backgroundColor: COLORS.primarySoft,
     borderWidth: 1,
-    borderColor: '#6366f1',
-    borderRadius: 12,
-    padding: 12,
+    borderColor: COLORS.violetBorder,
+    borderRadius: 18,
+    padding: 13,
     marginBottom: 12
   },
-  pendingBannerTitle: { color: '#e0e7ff', fontSize: 13, fontWeight: '800' },
-  pendingBannerSub: { color: '#c7d2fe', fontSize: 12, marginTop: 4 },
+  pendingBannerTitle: { color: COLORS.primary, fontSize: 13.5, fontWeight: '700' },
+  pendingBannerSub: { color: COLORS.text, fontSize: 12, marginTop: 4, lineHeight: 17 },
   searchInput: {
-    backgroundColor: '#131a2e',
-    color: '#ffffff',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#1e293b',
+    ...GLASS_INPUT,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
     marginBottom: 10,
-    fontSize: 13
+    fontSize: 13.5
   },
   categoryList: { flexDirection: 'row', gap: 8 },
   catPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    minHeight: 38,
+    justifyContent: 'center',
     borderRadius: 999,
-    backgroundColor: '#131a2e',
+    backgroundColor: COLORS.glassCard,
     borderWidth: 1,
-    borderColor: '#1e293b'
+    borderColor: COLORS.glassBorder
   },
   catPillActive: {
-    backgroundColor: 'rgba(99, 102, 241, 0.22)',
-    borderColor: '#6366f1'
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.violetBorder
   },
-  catText: { color: '#94a3b8', fontSize: 12, fontWeight: '600' },
-  catTextActive: { color: '#c7d2fe', fontWeight: '700' },
+  catText: { color: COLORS.muted, fontSize: 12.5, fontWeight: '500' },
+  catTextActive: { color: COLORS.primary, fontWeight: '700' },
   errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.16)',
-    borderRadius: 10,
+    backgroundColor: COLORS.roseSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.28)',
+    borderRadius: 14,
     padding: 12,
     marginBottom: 12
   },
-  errorText: { color: '#fca5a5', fontSize: 13 },
+  errorText: { color: COLORS.rose, fontSize: 13 },
   centerBox: { paddingVertical: 32, alignItems: 'center', gap: 8 },
   emptyCard: {
-    backgroundColor: '#131a2e',
-    borderRadius: 14,
+    ...GLASS_CARD,
     padding: 20,
-    borderWidth: 1,
-    borderColor: '#1e293b',
     alignItems: 'center'
   },
-  emptyTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '700', marginBottom: 6 },
+  emptyTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700', marginBottom: 6 },
   card: {
-    backgroundColor: '#131a2e',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    ...GLASS_CARD,
+    padding: 15,
+    marginBottom: 12
   },
   cardHighlighted: {
-    borderColor: '#818cf8',
+    borderColor: COLORS.violetBorder,
     borderWidth: 1.5,
-    backgroundColor: '#161f38'
+    backgroundColor: COLORS.glassStrong
   },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  catBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  catBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   catBadgeText: { fontSize: 11, fontWeight: '700' },
   highBadge: {
-    backgroundColor: 'rgba(239, 68, 68, 0.2)',
-    paddingHorizontal: 8,
+    backgroundColor: COLORS.roseSoft,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 6
+    borderRadius: 999
   },
-  highBadgeText: { color: '#fca5a5', fontSize: 11, fontWeight: '700' },
-  timeText: { color: '#94a3b8', fontSize: 11, marginLeft: 'auto' },
-  senderText: { color: '#a5b4fc', fontSize: 12, fontWeight: '600' },
-  subjectText: { color: '#f8fafc', fontSize: 15, fontWeight: '700', marginTop: 2 },
-  snippetText: { color: '#cbd5e1', fontSize: 13, lineHeight: 18, marginTop: 6 },
+  highBadgeText: { color: COLORS.rose, fontSize: 11, fontWeight: '700' },
+  timeText: { color: COLORS.subtle, fontSize: 11.5, marginLeft: 'auto' },
+  senderText: { color: COLORS.primary, fontSize: 12.5, fontWeight: '500' },
+  subjectText: { color: COLORS.text, fontSize: 15.5, fontWeight: '700', marginTop: 2 },
+  snippetText: { color: COLORS.muted, fontSize: 13.5, lineHeight: 19, marginTop: 6 },
   proposalCard: {
     marginTop: 12,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(99, 102, 241, 0.16)',
+    padding: 13,
+    borderRadius: 16,
+    backgroundColor: COLORS.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(129, 140, 248, 0.45)'
+    borderColor: COLORS.violetBorder
   },
-  proposalLabel: { color: '#c7d2fe', fontSize: 11, fontWeight: '800', marginBottom: 4 },
-  proposalTitle: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
-  proposalMeta: { color: '#cbd5e1', fontSize: 12, marginTop: 4 },
-  proposalReason: { color: '#94a3b8', fontSize: 11, marginTop: 4, fontStyle: 'italic' },
+  proposalLabel: { color: COLORS.primary, fontSize: 11.5, fontWeight: '700', marginBottom: 4 },
+  proposalTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700' },
+  proposalMeta: { color: COLORS.muted, fontSize: 12, marginTop: 4 },
+  proposalReason: { color: COLORS.subtle, fontSize: 11.5, marginTop: 4, fontStyle: 'italic' },
   proposalActions: { flexDirection: 'row', gap: 10, marginTop: 10 },
   confirmBtn: {
     flex: 1,
-    backgroundColor: '#10b981',
-    paddingVertical: 10,
+    backgroundColor: COLORS.mint,
+    minHeight: 42,
     paddingHorizontal: 12,
-    borderRadius: 9,
-    alignItems: 'center'
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  confirmBtnText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
+  confirmBtnText: { color: '#ffffff', fontSize: 13.5, fontWeight: '700' },
   dismissBtn: {
-    backgroundColor: '#1e293b',
-    paddingVertical: 10,
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1,
+    borderColor: COLORS.subtleBorder,
+    minHeight: 42,
     paddingHorizontal: 14,
-    borderRadius: 9,
-    alignItems: 'center'
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  dismissBtnText: { color: '#cbd5e1', fontSize: 13, fontWeight: '700' },
+  dismissBtnText: { color: COLORS.muted, fontSize: 13, fontWeight: '700' },
   statusTagConfirmed: {
     marginTop: 10,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    backgroundColor: COLORS.mintSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6
+    borderRadius: 999
   },
-  statusTagConfirmedText: { color: '#6ee7b7', fontSize: 11, fontWeight: '700' },
+  statusTagConfirmedText: { color: COLORS.mint, fontSize: 11.5, fontWeight: '700' },
   statusTagDismissed: {
     marginTop: 10,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(148, 163, 184, 0.14)',
+    backgroundColor: 'rgba(107, 103, 143, 0.14)',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6
+    borderRadius: 999
   },
-  statusTagDismissedText: { color: '#94a3b8', fontSize: 11, fontWeight: '600' },
+  statusTagDismissedText: { color: COLORS.subtle, fontSize: 11.5, fontWeight: '500' },
   cardFooterRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
     gap: 8,
     marginTop: 10,
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#1e293b'
+    borderTopColor: COLORS.subtleBorder
   },
   smallActionBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 7,
-    backgroundColor: '#1b2440'
+    paddingHorizontal: 11,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: 11,
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1,
+    borderColor: COLORS.subtleBorder
   },
-  smallActionText: { color: '#cbd5e1', fontSize: 11.5, fontWeight: '600' },
+  smallActionText: { color: COLORS.muted, fontSize: 12, fontWeight: '700' },
   smallDeleteBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 7,
-    backgroundColor: 'rgba(239, 68, 68, 0.16)'
+    paddingHorizontal: 11,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: 11,
+    backgroundColor: COLORS.roseSoft
   },
-  smallDeleteText: { color: '#fca5a5', fontSize: 11.5, fontWeight: '700' },
-  muted: { color: '#94a3b8', fontSize: 12, textAlign: 'center' },
+  smallDeleteText: { color: COLORS.rose, fontSize: 12, fontWeight: '700' },
+  muted: { color: COLORS.subtle, fontSize: 12.5, textAlign: 'center' },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(2, 6, 23, 0.78)',
+    backgroundColor: 'rgba(30, 27, 75, 0.36)',
     justifyContent: 'center',
     padding: 16
   },
   modalCard: {
-    backgroundColor: '#131a2e',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#334155'
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: COLORS.glassBorder,
+    ...SHADOW_GLASS
   },
-  modalTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '800', marginBottom: 10 },
-  guideText: { color: '#c7d2fe', fontSize: 11.5, lineHeight: 16, marginBottom: 10 },
-  modalLabel: { color: '#cbd5e1', fontSize: 12, fontWeight: '600', marginBottom: 4 },
+  modalTitle: { color: COLORS.text, fontSize: 17, fontWeight: '700', marginBottom: 10 },
+  guideText: { color: COLORS.muted, fontSize: 12, lineHeight: 17, marginBottom: 10 },
+  modalLabel: { color: COLORS.muted, fontSize: 12, fontWeight: '700', marginBottom: 4 },
   input: {
-    backgroundColor: '#0e1425',
-    color: '#ffffff',
+    ...GLASS_INPUT,
     padding: 11,
-    borderRadius: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    marginBottom: 10
   },
   textArea: { minHeight: 86, textAlignVertical: 'top' },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 6 }

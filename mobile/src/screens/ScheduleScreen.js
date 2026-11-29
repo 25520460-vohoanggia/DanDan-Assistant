@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,8 +11,9 @@ import {
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { enqueueOfflineAction, mobileApi, refreshNativeWidget } from '../services/api';
+import { APP_FONT, COLORS, GLASS_CARD, GLASS_INPUT, SHADOW_GLASS } from '../theme';
 
-const ROBOTO = Platform.OS === 'android' ? 'Roboto' : 'System';
+const ROBOTO = APP_FONT;
 const WHEEL_ITEM_HEIGHT = 44;
 const WHEEL_VISIBLE_COUNT = 5;
 const WHEEL_PADDING = WHEEL_ITEM_HEIGHT * 2;
@@ -23,25 +23,25 @@ const PRIORITY_OPTIONS = [
     id: 'important_urgent',
     label: 'Quan trọng & khẩn cấp',
     rank: 1,
-    bg: 'rgba(239, 68, 68, 0.2)',
-    border: '#ef4444',
-    text: '#fca5a5'
+    bg: COLORS.roseSoft,
+    border: '#e11d48',
+    text: COLORS.rose
   },
   {
     id: 'not_important_urgent',
     label: 'Không quan trọng & khẩn cấp',
     rank: 2,
-    bg: 'rgba(245, 158, 11, 0.2)',
-    border: '#f59e0b',
-    text: '#fcd34d'
+    bg: COLORS.amberSoft,
+    border: '#d97706',
+    text: COLORS.amber
   },
   {
     id: 'other',
     label: 'Khác',
     rank: 3,
-    bg: 'rgba(148, 163, 184, 0.16)',
+    bg: 'rgba(107, 103, 143, 0.14)',
     border: '#64748b',
-    text: '#cbd5e1'
+    text: COLORS.muted
   }
 ];
 
@@ -324,7 +324,7 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
           <TextInput
             style={styles.input}
             placeholder="Nhập tên lịch hẹn..."
-            placeholderTextColor="#64748b"
+            placeholderTextColor={COLORS.placeholder}
             value={title}
             onChangeText={setTitle}
           />
@@ -443,7 +443,7 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => handleDelete(item.id)} style={styles.delBtn}>
-                  <Text style={{ color: '#fca5a5', fontSize: 12, fontWeight: '700', fontFamily: ROBOTO }}>
+                  <Text style={{ color: COLORS.rose, fontSize: 12, fontWeight: '700', fontFamily: ROBOTO }}>
                     Xóa
                   </Text>
                 </TouchableOpacity>
@@ -527,29 +527,21 @@ export default function ScheduleScreen({ schedules, onReload, onOfflineUpdate })
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b1020' },
+  root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, padding: 14 },
-  heading: { color: '#f8fafc', fontSize: 21, fontWeight: '700', marginBottom: 12, fontFamily: ROBOTO },
+  heading: { color: COLORS.text, fontSize: 22, fontWeight: '700', marginBottom: 12, fontFamily: ROBOTO },
   card: {
-    backgroundColor: '#131a2e',
-    padding: 14,
-    borderRadius: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    ...GLASS_CARD,
+    padding: 15,
+    marginBottom: 16
   },
-  fieldLabel: { color: '#cbd5e1', fontSize: 12.5, fontWeight: '700', marginBottom: 6, fontFamily: ROBOTO },
+  fieldLabel: { color: COLORS.muted, fontSize: 12.5, fontWeight: '700', marginBottom: 6, fontFamily: ROBOTO },
   input: {
-    backgroundColor: '#0e1425',
-    color: '#fff',
+    ...GLASS_INPUT,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    borderRadius: 12,
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#334155',
-    fontSize: 14,
-    fontFamily: ROBOTO
+    fontSize: 14.5
   },
   pickerSplitRow: {
     flexDirection: 'row',
@@ -557,23 +549,24 @@ const styles = StyleSheet.create({
     gap: 10
   },
   pickerBox: {
-    backgroundColor: '#0e1425',
-    borderWidth: 1,
-    borderColor: '#4f46e5',
-    borderRadius: 12,
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1.5,
+    borderColor: COLORS.violetBorder,
+    borderRadius: 15,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
+    minHeight: 54,
     justifyContent: 'center'
   },
   pickerBoxLabel: {
-    color: '#94a3b8',
+    color: COLORS.subtle,
     fontSize: 11,
     fontWeight: '500',
     marginBottom: 2,
     fontFamily: ROBOTO
   },
   pickerBoxValue: {
-    color: '#f8fafc',
+    color: COLORS.text,
     fontSize: 15.5,
     fontWeight: '700',
     fontFamily: ROBOTO
@@ -582,21 +575,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#0e1425',
-    borderWidth: 1,
-    borderRadius: 12,
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1.5,
+    borderRadius: 15,
     paddingHorizontal: 12,
-    paddingVertical: 12
+    minHeight: 48
   },
   priorityDot: { width: 9, height: 9, borderRadius: 5 },
   dropdownValue: { fontSize: 13.5, fontWeight: '700', fontFamily: ROBOTO },
-  dropdownChevron: { color: '#94a3b8', fontSize: 11, fontFamily: ROBOTO },
+  dropdownChevron: { color: COLORS.subtle, fontSize: 11, fontFamily: ROBOTO },
   dropdownMenu: {
     marginTop: 6,
-    backgroundColor: '#0e1425',
+    backgroundColor: COLORS.glassStrong,
     borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 12,
+    borderColor: COLORS.subtleBorder,
+    borderRadius: 15,
     overflow: 'hidden'
   },
   dropdownOption: {
@@ -604,20 +597,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 9,
     paddingHorizontal: 12,
-    paddingVertical: 11,
+    minHeight: 46,
     borderBottomWidth: 1,
-    borderBottomColor: '#1e293b'
+    borderBottomColor: COLORS.subtleBorder
   },
-  dropdownOptionText: { color: '#cbd5e1', fontSize: 13, flex: 1, fontFamily: ROBOTO },
+  dropdownOptionText: { color: COLORS.muted, fontSize: 13.5, flex: 1, fontFamily: ROBOTO },
   checkMark: { fontSize: 14, fontWeight: '700', fontFamily: ROBOTO },
   btn: {
-    backgroundColor: '#6366f1',
-    padding: 13,
-    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    minHeight: 48,
+    borderRadius: 16,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 14
   },
-  btnText: { color: '#fff', fontWeight: '700', fontSize: 14.5, fontFamily: ROBOTO },
+  btnText: { color: '#fff', fontWeight: '700', fontSize: 15, fontFamily: ROBOTO },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -625,59 +619,66 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 8
   },
-  sortLabel: { color: '#e2e8f0', fontSize: 13.5, fontWeight: '700', fontFamily: ROBOTO },
+  sortLabel: { color: COLORS.text, fontSize: 14, fontWeight: '700', fontFamily: ROBOTO },
   sortToggle: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    justifyContent: 'center',
     borderRadius: 999,
-    backgroundColor: '#131a2e',
+    backgroundColor: COLORS.glassStrong,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.subtleBorder
   },
-  sortToggleText: { color: '#a5b4fc', fontSize: 11, fontWeight: '700', fontFamily: ROBOTO },
+  sortToggleText: { color: COLORS.primary, fontSize: 11.5, fontWeight: '700', fontFamily: ROBOTO },
   emptyCard: {
-    backgroundColor: '#131a2e',
-    padding: 18,
-    borderRadius: 12,
+    ...GLASS_CARD,
+    padding: 20,
     alignItems: 'center'
   },
   item: {
+    ...GLASS_CARD,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#131a2e',
     padding: 14,
-    borderRadius: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    borderRadius: 18,
+    marginBottom: 10
   },
   priorityPill: {
     alignSelf: 'flex-start',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: 999,
     marginBottom: 5
   },
-  priorityPillText: { fontSize: 10.5, fontWeight: '700', fontFamily: ROBOTO },
-  itemTitle: { color: '#f8fafc', fontSize: 14.5, fontWeight: '700', fontFamily: ROBOTO },
-  muted: { color: '#94a3b8', fontSize: 12, marginTop: 4, fontFamily: ROBOTO },
-  delBtn: { padding: 8, backgroundColor: 'rgba(239,68,68,0.16)', borderRadius: 8 },
+  priorityPillText: { fontSize: 11, fontWeight: '700', fontFamily: ROBOTO },
+  itemTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700', fontFamily: ROBOTO },
+  muted: { color: COLORS.subtle, fontSize: 12, marginTop: 4, fontFamily: ROBOTO },
+  delBtn: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    backgroundColor: COLORS.roseSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.25)',
+    borderRadius: 12
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(2, 6, 23, 0.8)',
+    backgroundColor: 'rgba(30, 27, 75, 0.36)',
     justifyContent: 'center',
     padding: 20
   },
   modalCard: {
-    backgroundColor: '#131a2e',
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#334155'
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: COLORS.glassBorder,
+    ...SHADOW_GLASS
   },
   modalTitle: {
-    color: '#f8fafc',
-    fontSize: 16,
+    color: COLORS.text,
+    fontSize: 17,
     fontWeight: '700',
     marginBottom: 12,
     textAlign: 'center',
@@ -693,8 +694,8 @@ const styles = StyleSheet.create({
     alignItems: 'center'
   },
   wheelColLabel: {
-    color: '#94a3b8',
-    fontSize: 11.5,
+    color: COLORS.subtle,
+    fontSize: 12,
     fontWeight: '700',
     marginBottom: 6,
     fontFamily: ROBOTO
@@ -702,10 +703,10 @@ const styles = StyleSheet.create({
   wheelViewport: {
     width: '100%',
     height: WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_COUNT,
-    backgroundColor: '#0e1425',
-    borderRadius: 14,
+    backgroundColor: COLORS.bg,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.subtleBorder,
     overflow: 'hidden',
     position: 'relative'
   },
@@ -715,10 +716,10 @@ const styles = StyleSheet.create({
     right: 6,
     top: WHEEL_ITEM_HEIGHT * 2,
     height: WHEEL_ITEM_HEIGHT,
-    borderRadius: 10,
-    backgroundColor: 'rgba(99, 102, 241, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(129, 140, 248, 0.45)'
+    borderRadius: 12,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1.5,
+    borderColor: COLORS.violetBorder
   },
   wheelItem: {
     height: WHEEL_ITEM_HEIGHT,
@@ -726,13 +727,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   wheelItemText: {
-    color: '#64748b',
+    color: COLORS.placeholder,
     fontSize: 16,
     fontWeight: '500',
     fontFamily: ROBOTO
   },
   wheelItemTextActive: {
-    color: '#ffffff',
+    color: COLORS.primary,
     fontSize: 19,
     fontWeight: '700',
     fontFamily: ROBOTO
@@ -744,17 +745,19 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#1e293b',
+    minHeight: 46,
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: COLORS.primarySoft,
     alignItems: 'center'
   },
-  cancelBtnText: { color: '#cbd5e1', fontSize: 14, fontWeight: '700', fontFamily: ROBOTO },
+  cancelBtnText: { color: COLORS.primary, fontSize: 14.5, fontWeight: '700', fontFamily: ROBOTO },
   confirmBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#6366f1',
+    minHeight: 46,
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: COLORS.primary,
     alignItems: 'center'
   }
 });

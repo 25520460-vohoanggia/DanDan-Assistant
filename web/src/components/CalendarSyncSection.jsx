@@ -95,7 +95,7 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
       <div className="card">
         <div className="card-title">
           <span>Đồng bộ Google Calendar (OAuth 2.0)</span>
-          <span className="pill" style={{ background: status?.connected ? 'rgba(16,185,129,0.2)' : 'rgba(148,163,184,0.18)', color: status?.connected ? '#6ee7b7' : '#cbd5e1' }}>
+          <span className={`pill ${status?.connected ? 'pill-personal' : 'pill-promo'}`}>
             {status?.connected ? 'Đã kết nối' : 'Chưa kết nối'}
           </span>
         </div>
@@ -122,7 +122,7 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
         </div>
 
         {status && !status.googleOAuthConfigured && (
-          <div className="muted" style={{ marginTop: 12, color: '#fcd34d' }}>
+          <div className="muted" style={{ marginTop: 12, color: 'var(--warning)' }}>
             Gợi ý: Để dùng OAuth 2 chiều, điền <code>GOOGLE_CLIENT_ID</code> & <code>GOOGLE_CLIENT_SECRET</code> vào <code>backend/.env</code>. Trong lúc chưa cấu hình, bạn vẫn có thể xuất/nhập file <code>.ics</code> chuẩn Google Calendar ở bên dưới.
           </div>
         )}

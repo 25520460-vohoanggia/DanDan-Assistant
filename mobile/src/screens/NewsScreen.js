@@ -23,6 +23,7 @@ import {
   toggleSaveNews,
   updateNewsPreferences
 } from '../services/api';
+import { COLORS, GLASS_CARD, GLASS_INPUT, SHADOW_GLASS } from '../theme';
 
 const DEFAULT_TOPICS = [
   { id: 'tech', label: 'Công nghệ' },
@@ -235,7 +236,7 @@ export default function NewsScreen() {
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handlePullRefresh} tintColor="#6366f1" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handlePullRefresh} tintColor={COLORS.primary} />}
       >
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
@@ -280,7 +281,7 @@ export default function NewsScreen() {
           value={searchText}
           onChangeText={setSearchText}
           placeholder="Tìm kiếm tin tức theo tiêu đề, nguồn..."
-          placeholderTextColor="#64748b"
+          placeholderTextColor={COLORS.placeholder}
         />
 
         <View style={styles.filterRow}>
@@ -308,7 +309,7 @@ export default function NewsScreen() {
 
         {loading ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color="#818cf8" />
+            <ActivityIndicator size="large" color={COLORS.primary} />
             <Text style={styles.muted}>Đang tải bản tin AI...</Text>
           </View>
         ) : items.length === 0 ? (
@@ -411,7 +412,7 @@ export default function NewsScreen() {
               value={newFeedUrl}
               onChangeText={setNewFeedUrl}
               placeholder="https://vnexpress.net/rss/giao-duc.rss"
-              placeholderTextColor="#64748b"
+              placeholderTextColor={COLORS.placeholder}
               autoCapitalize="none"
             />
             <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
@@ -420,7 +421,7 @@ export default function NewsScreen() {
                 value={newFeedSource}
                 onChangeText={setNewFeedSource}
                 placeholder="Tên nguồn (tùy chọn)"
-                placeholderTextColor="#64748b"
+                placeholderTextColor={COLORS.placeholder}
               />
               <TouchableOpacity style={styles.addFeedBtn} onPress={handleAddFeed}>
                 <Text style={styles.primaryBtnText}>+ Thêm</Text>
@@ -460,223 +461,223 @@ export default function NewsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b1020' },
+  root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1 },
   content: { padding: 16, paddingBottom: 28 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  heading: { color: '#f8fafc', fontSize: 20, fontWeight: '800' },
-  sub: { color: '#94a3b8', fontSize: 12, marginTop: 2 },
+  heading: { color: COLORS.text, fontSize: 21, fontWeight: '700' },
+  sub: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
   prefsBtn: {
-    backgroundColor: '#1b2440',
-    paddingHorizontal: 11,
-    paddingVertical: 10,
-    borderRadius: 10,
+    backgroundColor: COLORS.glassStrong,
+    paddingHorizontal: 12,
+    minHeight: 40,
+    justifyContent: 'center',
+    borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.subtleBorder
   },
-  prefsBtnText: { color: '#e2e8f0', fontWeight: '700', fontSize: 12 },
+  prefsBtnText: { color: COLORS.primary, fontWeight: '700', fontSize: 12.5 },
   primaryBtn: {
-    backgroundColor: '#6366f1',
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    minHeight: 40,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center'
   },
   btnDisabled: { opacity: 0.65 },
-  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 12 },
+  primaryBtnText: { color: '#ffffff', fontWeight: '700', fontSize: 12.5 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    backgroundColor: COLORS.amberSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
-    borderRadius: 12,
+    borderColor: 'rgba(245, 158, 11, 0.36)',
+    borderRadius: 18,
     padding: 12,
     marginBottom: 12
   },
-  bannerTitle: { color: '#fcd34d', fontSize: 13, fontWeight: '700' },
-  bannerSub: { color: '#e2e8f0', fontSize: 11, marginTop: 2 },
-  bannerMeta: { color: '#cbd5e1', fontSize: 11, marginTop: 4 },
+  bannerTitle: { color: COLORS.amber, fontSize: 13, fontWeight: '700' },
+  bannerSub: { color: COLORS.text, fontSize: 11.5, marginTop: 2 },
+  bannerMeta: { color: COLORS.muted, fontSize: 11.5, marginTop: 4 },
   cleanupBtn: {
-    backgroundColor: 'rgba(245, 158, 11, 0.22)',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8
-  },
-  cleanupBtnText: { color: '#fde68a', fontSize: 12, fontWeight: '700' },
-  searchInput: {
-    backgroundColor: '#131a2e',
-    color: '#ffffff',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: 'rgba(217, 119, 6, 0.35)',
+    paddingHorizontal: 11,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: 11
+  },
+  cleanupBtnText: { color: COLORS.amber, fontSize: 12, fontWeight: '700' },
+  searchInput: {
+    ...GLASS_INPUT,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
     marginBottom: 10,
-    fontSize: 13
+    fontSize: 13.5
   },
   filterRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 15,
+    minHeight: 38,
+    justifyContent: 'center',
     borderRadius: 999,
-    backgroundColor: '#131a2e',
+    backgroundColor: COLORS.glassCard,
     borderWidth: 1,
-    borderColor: '#1e293b'
+    borderColor: COLORS.glassBorder
   },
   filterPillActive: {
-    backgroundColor: 'rgba(99, 102, 241, 0.22)',
-    borderColor: '#6366f1'
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.violetBorder
   },
-  filterText: { color: '#94a3b8', fontSize: 13, fontWeight: '600' },
-  filterTextActive: { color: '#c7d2fe', fontWeight: '700' },
+  filterText: { color: COLORS.muted, fontSize: 13, fontWeight: '500' },
+  filterTextActive: { color: COLORS.primary, fontWeight: '700' },
   errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.16)',
-    borderRadius: 10,
+    backgroundColor: COLORS.roseSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.28)',
+    borderRadius: 14,
     padding: 12,
     marginBottom: 12
   },
-  errorText: { color: '#fca5a5', fontSize: 13 },
+  errorText: { color: COLORS.rose, fontSize: 13 },
   centerBox: { paddingVertical: 32, alignItems: 'center', gap: 8 },
   emptyCard: {
-    backgroundColor: '#131a2e',
-    borderRadius: 14,
+    ...GLASS_CARD,
     padding: 20,
-    borderWidth: 1,
-    borderColor: '#1e293b',
     alignItems: 'center'
   },
-  emptyTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '700', marginBottom: 6 },
+  emptyTitle: { color: COLORS.text, fontSize: 15, fontWeight: '700', marginBottom: 6 },
   card: {
-    backgroundColor: '#131a2e',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    ...GLASS_CARD,
+    padding: 15,
+    marginBottom: 12
   },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   badge: {
-    backgroundColor: 'rgba(99, 102, 241, 0.18)',
-    paddingHorizontal: 8,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 6
+    borderRadius: 999
   },
-  badgeText: { color: '#a5b4fc', fontSize: 11, fontWeight: '700' },
-  sourceText: { color: '#94a3b8', fontSize: 11, flex: 1 },
+  badgeText: { color: COLORS.primary, fontSize: 11, fontWeight: '700' },
+  sourceText: { color: COLORS.subtle, fontSize: 11.5, flex: 1 },
   savedBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
-    paddingHorizontal: 8,
+    backgroundColor: COLORS.mintSoft,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 6
+    borderRadius: 999
   },
-  savedBadgeText: { color: '#6ee7b7', fontSize: 11, fontWeight: '700' },
-  cardTitle: { color: '#f8fafc', fontSize: 16, fontWeight: '700', lineHeight: 22 },
-  summary: { color: '#cbd5e1', fontSize: 13, lineHeight: 19, marginTop: 8 },
+  savedBadgeText: { color: COLORS.mint, fontSize: 11, fontWeight: '700' },
+  cardTitle: { color: COLORS.text, fontSize: 16, fontWeight: '700', lineHeight: 22 },
+  summary: { color: COLORS.muted, fontSize: 13.5, lineHeight: 20, marginTop: 8 },
   highlightsBox: {
     marginTop: 10,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: '#0e1425',
+    padding: 11,
+    borderRadius: 14,
+    backgroundColor: COLORS.bgSoft,
     borderWidth: 1,
-    borderColor: '#1e293b'
+    borderColor: 'rgba(56, 189, 248, 0.28)'
   },
-  highlightsHeading: { color: '#a5b4fc', fontSize: 12, fontWeight: '700', marginBottom: 4 },
-  highlightItem: { color: '#e2e8f0', fontSize: 12, lineHeight: 18, marginTop: 2 },
+  highlightsHeading: { color: COLORS.sky, fontSize: 12, fontWeight: '700', marginBottom: 4 },
+  highlightItem: { color: COLORS.text, fontSize: 12.5, lineHeight: 18, marginTop: 2 },
   footerRow: {
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#1e293b',
+    borderTopColor: COLORS.subtleBorder,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
-  expiryText: { color: '#94a3b8', fontSize: 11, flex: 1 },
+  expiryText: { color: COLORS.subtle, fontSize: 11.5, flex: 1 },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   saveBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: '#1b2440',
+    paddingHorizontal: 11,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: 11,
+    backgroundColor: COLORS.glassStrong,
     borderWidth: 1,
-    borderColor: '#334155'
+    borderColor: COLORS.subtleBorder
   },
   saveBtnActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
-    borderColor: '#10b981'
+    backgroundColor: COLORS.mintSoft,
+    borderColor: 'rgba(5, 150, 105, 0.35)'
   },
-  saveBtnText: { color: '#e2e8f0', fontSize: 12, fontWeight: '700' },
-  saveBtnTextActive: { color: '#6ee7b7' },
+  saveBtnText: { color: COLORS.muted, fontSize: 12, fontWeight: '700' },
+  saveBtnTextActive: { color: COLORS.mint },
   delBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.16)'
+    paddingHorizontal: 11,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: 11,
+    backgroundColor: COLORS.roseSoft
   },
-  delBtnText: { color: '#fca5a5', fontSize: 12, fontWeight: '700' },
-  muted: { color: '#94a3b8', fontSize: 12, textAlign: 'center' },
+  delBtnText: { color: COLORS.rose, fontSize: 12, fontWeight: '700' },
+  muted: { color: COLORS.subtle, fontSize: 12.5, textAlign: 'center' },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(2, 6, 23, 0.78)',
+    backgroundColor: 'rgba(30, 27, 75, 0.36)',
     justifyContent: 'center',
     padding: 16
   },
   modalCard: {
-    backgroundColor: '#131a2e',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#334155'
+    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+    borderRadius: 24,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: COLORS.glassBorder,
+    ...SHADOW_GLASS
   },
-  modalTitle: { color: '#f8fafc', fontSize: 17, fontWeight: '800', marginBottom: 12 },
-  modalLabel: { color: '#cbd5e1', fontSize: 12, fontWeight: '600', marginTop: 8, marginBottom: 6 },
+  modalTitle: { color: COLORS.text, fontSize: 17, fontWeight: '700', marginBottom: 12 },
+  modalLabel: { color: COLORS.muted, fontSize: 12.5, fontWeight: '700', marginTop: 8, marginBottom: 6 },
   topicGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   input: {
-    backgroundColor: '#0e1425',
-    color: '#ffffff',
-    padding: 10,
-    borderRadius: 10,
+    ...GLASS_INPUT,
+    padding: 11,
     marginBottom: 8,
-    borderWidth: 1,
-    borderColor: '#1e293b',
-    fontSize: 13
+    fontSize: 13.5
   },
   addFeedBtn: {
-    backgroundColor: '#334155',
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 14,
+    borderRadius: 14,
     justifyContent: 'center'
   },
   feedChip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0e1425',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
+    backgroundColor: COLORS.bg,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.subtleBorder,
     marginBottom: 6
   },
-  feedChipText: { color: '#cbd5e1', fontSize: 12, flex: 1, marginRight: 8 },
+  feedChipText: { color: COLORS.text, fontSize: 12.5, flex: 1, marginRight: 8 },
   modalActions: { flexDirection: 'row', gap: 10, marginTop: 10 },
   cancelBtn: {
-    backgroundColor: '#1e293b',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 9,
-    alignItems: 'center'
+    backgroundColor: COLORS.primarySoft,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
   },
-  cancelBtnText: { color: '#cbd5e1', fontSize: 13, fontWeight: '700' },
+  cancelBtnText: { color: COLORS.primary, fontSize: 13.5, fontWeight: '700' },
   confirmBtn: {
     flex: 1,
-    backgroundColor: '#6366f1',
-    paddingVertical: 10,
+    backgroundColor: COLORS.primary,
+    minHeight: 44,
     paddingHorizontal: 12,
-    borderRadius: 9,
-    alignItems: 'center'
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center'
   }
 });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { enqueueOfflineAction, mobileApi, refreshNativeWidget } from '../services/api';
+import { COLORS, GLASS_CARD, GLASS_INPUT } from '../theme';
 
 export default function TimersScreen({ timers, onReload, onOfflineUpdate }) {
   const [label, setLabel] = useState('Hẹn giờ tập trung');
@@ -74,8 +75,8 @@ export default function TimersScreen({ timers, onReload, onOfflineUpdate }) {
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.heading}>Hẹn giờ & Thông báo</Text>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 28 }}>
+      <Text style={styles.heading}>Hẹn giờ &amp; Thông báo</Text>
 
       <View style={styles.card}>
         <TextInput
@@ -83,7 +84,7 @@ export default function TimersScreen({ timers, onReload, onOfflineUpdate }) {
           value={label}
           onChangeText={setLabel}
           placeholder="Nhãn hẹn giờ"
-          placeholderTextColor="#64748b"
+          placeholderTextColor={COLORS.placeholder}
         />
         <TextInput
           style={styles.input}
@@ -91,7 +92,7 @@ export default function TimersScreen({ timers, onReload, onOfflineUpdate }) {
           onChangeText={setMinutes}
           keyboardType="numeric"
           placeholder="Số phút"
-          placeholderTextColor="#64748b"
+          placeholderTextColor={COLORS.placeholder}
         />
         <TouchableOpacity style={styles.btn} onPress={() => startTimer(minutes, label)}>
           <Text style={styles.btnText}>Bắt đầu đếm ngược</Text>
@@ -110,7 +111,7 @@ export default function TimersScreen({ timers, onReload, onOfflineUpdate }) {
           </View>
           {t.status !== 'completed' && (
             <TouchableOpacity style={styles.doneBtn} onPress={() => handleComplete(t.id)}>
-              <Text style={{ color: '#6ee7b7', fontWeight: '600' }}>Xong</Text>
+              <Text style={{ color: COLORS.mint, fontWeight: '700' }}>Xong</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -120,29 +121,38 @@ export default function TimersScreen({ timers, onReload, onOfflineUpdate }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0b1020', padding: 16 },
-  heading: { color: '#f8fafc', fontSize: 22, fontWeight: '800', marginBottom: 14 },
-  card: { backgroundColor: '#131a2e', padding: 14, borderRadius: 14, marginBottom: 16 },
+  container: { flex: 1, backgroundColor: 'transparent', padding: 16 },
+  heading: { color: COLORS.text, fontSize: 22, fontWeight: '700', marginBottom: 14 },
+  card: { ...GLASS_CARD, marginBottom: 16 },
   input: {
-    backgroundColor: '#0e1425',
-    color: '#fff',
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#1e293b'
-  },
-  btn: { backgroundColor: '#10b981', padding: 12, borderRadius: 10, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '700' },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#131a2e',
-    padding: 14,
-    borderRadius: 12,
+    ...GLASS_INPUT,
     marginBottom: 10
   },
-  itemTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '600' },
-  muted: { color: '#94a3b8', fontSize: 12, marginTop: 4 },
-  doneBtn: { padding: 8, backgroundColor: 'rgba(16,185,129,0.16)', borderRadius: 8 }
+  btn: {
+    backgroundColor: COLORS.mint,
+    minHeight: 48,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  btnText: { color: '#ffffff', fontWeight: '700', fontSize: 15 },
+  item: {
+    ...GLASS_CARD,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    marginBottom: 10,
+    borderRadius: 18
+  },
+  itemTitle: { color: COLORS.text, fontSize: 15.5, fontWeight: '500' },
+  muted: { color: COLORS.subtle, fontSize: 12.5, marginTop: 4 },
+  doneBtn: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    backgroundColor: COLORS.mintSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.30)',
+    borderRadius: 12
+  }
 });

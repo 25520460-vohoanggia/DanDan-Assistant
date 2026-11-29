@@ -1,5 +1,6 @@
 import React from 'react';
-import { ScrollView, View, Text, StyleSheet, RefreshControl } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { COLORS, GLASS_CARD } from '../theme';
 
 export default function HomeScreen({ user, weather, schedules, timers, refreshing, onRefresh }) {
   const upcoming = schedules.filter((s) => !s.isCompleted).slice(0, 5);
@@ -8,10 +9,11 @@ export default function HomeScreen({ user, weather, schedules, timers, refreshin
   return (
     <ScrollView
       style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6366f1" />}
+      contentContainerStyle={{ paddingBottom: 28 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
     >
       <Text style={styles.greeting}>Xin chào, {user.fullName}</Text>
-      <Text style={styles.sub}>Đồng bộ Cloud & Widget màn hình ngoài</Text>
+      <Text style={styles.sub}>Đồng bộ Cloud &amp; Widget màn hình ngoài</Text>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Thời tiết — {weather?.city || user.city}</Text>
@@ -61,24 +63,26 @@ export default function HomeScreen({ user, weather, schedules, timers, refreshin
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0b1020', padding: 16 },
-  greeting: { color: '#f8fafc', fontSize: 22, fontWeight: '800' },
-  sub: { color: '#94a3b8', fontSize: 13, marginBottom: 16 },
+  container: { flex: 1, backgroundColor: 'transparent', padding: 16 },
+  greeting: { color: COLORS.text, fontSize: 22, fontWeight: '700' },
+  sub: { color: COLORS.muted, fontSize: 13, marginBottom: 16 },
   card: {
-    backgroundColor: '#131a2e',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    ...GLASS_CARD
   },
-  cardTitle: { color: '#a5b4fc', fontSize: 14, fontWeight: '700', marginBottom: 8 },
-  temp: { color: '#ffffff', fontSize: 36, fontWeight: '800' },
-  desc: { color: '#cbd5e1', fontSize: 14, marginTop: 2 },
-  adviceBox: { marginTop: 12, padding: 10, borderRadius: 10, backgroundColor: 'rgba(99, 102, 241, 0.16)' },
-  adviceTitle: { color: '#e0e7ff', fontWeight: '700', fontSize: 13 },
-  adviceDetail: { color: '#94a3b8', fontSize: 12, marginTop: 4 },
-  row: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#1e293b' },
-  rowTitle: { color: '#f8fafc', fontWeight: '600', fontSize: 15 },
-  muted: { color: '#94a3b8', fontSize: 12, marginTop: 2 }
+  cardTitle: { color: COLORS.primary, fontSize: 14, fontWeight: '700', marginBottom: 8 },
+  temp: { color: COLORS.text, fontSize: 38, fontWeight: '700' },
+  desc: { color: COLORS.muted, fontSize: 14, marginTop: 2 },
+  adviceBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.violetBorder
+  },
+  adviceTitle: { color: COLORS.text, fontWeight: '700', fontSize: 13.5 },
+  adviceDetail: { color: COLORS.muted, fontSize: 12.5, marginTop: 4, lineHeight: 18 },
+  row: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: COLORS.subtleBorder },
+  rowTitle: { color: COLORS.text, fontWeight: '500', fontSize: 15 },
+  muted: { color: COLORS.subtle, fontSize: 12.5, marginTop: 2 }
 });

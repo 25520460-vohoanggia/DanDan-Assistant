@@ -10,6 +10,7 @@ import {
   View
 } from 'react-native';
 import { getApiUrl, mobileApi, refreshNativeWidget, setApiUrl } from '../services/api';
+import { COLORS, GLASS_CARD, GLASS_INPUT, SHADOW_GLASS } from '../theme';
 
 export default function SettingsScreen({
   user,
@@ -65,7 +66,7 @@ export default function SettingsScreen({
           <Switch
             value={autoSyncEnabled}
             onValueChange={onToggleAutoSync}
-            trackColor={{ false: '#334155', true: '#6366f1' }}
+            trackColor={{ false: '#cbd5e1', true: COLORS.primary }}
             thumbColor="#ffffff"
           />
         </View>
@@ -86,7 +87,7 @@ export default function SettingsScreen({
       </View>
 
       <TouchableOpacity style={styles.secondaryBtn} onPress={syncGoogle}>
-        <Text style={styles.btnText}>Đồng bộ Google Calendar ngay</Text>
+        <Text style={styles.secondaryBtnText}>Đồng bộ Google Calendar ngay</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -107,7 +108,7 @@ export default function SettingsScreen({
             onChangeText={setServerUrl}
             autoCapitalize="none"
             placeholder="https://ten-mien.vercel.app"
-            placeholderTextColor="#64748b"
+            placeholderTextColor={COLORS.placeholder}
           />
           <TouchableOpacity style={styles.btn} onPress={saveServer}>
             <Text style={styles.btnText}>Lưu Server &amp; Cập nhật Widget</Text>
@@ -116,40 +117,55 @@ export default function SettingsScreen({
       )}
 
       <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-        <Text style={{ color: '#fca5a5', fontWeight: '700' }}>Đăng xuất</Text>
+        <Text style={{ color: COLORS.rose, fontWeight: '700', fontSize: 15 }}>Đăng xuất</Text>
       </TouchableOpacity>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0b1020', padding: 16 },
-  heading: { color: '#f8fafc', fontSize: 22, fontWeight: '800', marginBottom: 14 },
+  container: { flex: 1, backgroundColor: 'transparent', padding: 16 },
+  heading: { color: COLORS.text, fontSize: 22, fontWeight: '700', marginBottom: 14 },
   card: {
-    backgroundColor: '#131a2e',
-    padding: 14,
-    borderRadius: 14,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    ...GLASS_CARD
   },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { color: '#e2e8f0', fontWeight: '700', marginBottom: 4 },
-  muted: { color: '#94a3b8', fontSize: 12.5, lineHeight: 18 },
+  label: { color: COLORS.text, fontWeight: '700', marginBottom: 4 },
+  muted: { color: COLORS.muted, fontSize: 12.5, lineHeight: 18 },
   input: {
-    backgroundColor: '#0e1425',
-    color: '#fff',
-    padding: 12,
-    borderRadius: 10,
+    ...GLASS_INPUT,
     marginTop: 6,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: '#1e293b'
+    marginBottom: 10
   },
-  btn: { backgroundColor: '#6366f1', padding: 12, borderRadius: 10, alignItems: 'center' },
-  secondaryBtn: { backgroundColor: '#1b2440', padding: 14, borderRadius: 12, alignItems: 'center', marginBottom: 12 },
-  advancedToggle: { alignItems: 'center', paddingVertical: 8, marginBottom: 10 },
-  advancedToggleText: { color: '#94a3b8', fontSize: 12.5 },
-  logoutBtn: { backgroundColor: 'rgba(239,68,68,0.16)', padding: 14, borderRadius: 12, alignItems: 'center' },
-  btnText: { color: '#fff', fontWeight: '700' }
+  btn: {
+    backgroundColor: COLORS.primary,
+    minHeight: 48,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  secondaryBtn: {
+    backgroundColor: COLORS.glassStrong,
+    borderWidth: 1,
+    borderColor: COLORS.subtleBorder,
+    minHeight: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+    ...SHADOW_GLASS
+  },
+  secondaryBtnText: { color: COLORS.primary, fontWeight: '700', fontSize: 14.5 },
+  advancedToggle: { alignItems: 'center', minHeight: 40, justifyContent: 'center', marginBottom: 10 },
+  advancedToggleText: { color: COLORS.subtle, fontSize: 13 },
+  logoutBtn: {
+    backgroundColor: COLORS.roseSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.28)',
+    minHeight: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  btnText: { color: '#ffffff', fontWeight: '700', fontSize: 15 }
 });

@@ -63,7 +63,7 @@ export default function TimersSection({ timers, onReload }) {
     <div className="card">
       <div className="card-title">
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Timer size={18} color="#34d399" /> Hẹn giờ & Đếm ngược (Đồng bộ Widget)
+          <Timer size={18} color="#059669" /> Hẹn giờ & Đếm ngược (Đồng bộ Widget)
         </span>
       </div>
 
@@ -116,9 +116,9 @@ export default function TimersSection({ timers, onReload }) {
                   <div
                     style={{
                       fontSize: 22,
-                      fontWeight: 800,
+                      fontWeight: 700,
                       fontVariantNumeric: 'tabular-nums',
-                      color: isFinished ? '#34d399' : '#f8fafc',
+                      color: isFinished ? 'var(--success)' : 'var(--text)',
                       marginTop: 4
                     }}
                   >

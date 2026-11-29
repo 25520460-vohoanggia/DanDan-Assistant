@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   AppState,
+  BackHandler,
   Dimensions,
   PanResponder,
-  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -14,8 +14,8 @@ import {
   TouchableOpacity,
   View
 } from 'react-native';
+import { APP_FONT, AuroraBackground, COLORS, SHADOW_GLASS } from './src/theme';
 
-const APP_FONT = Platform.OS === 'android' ? 'Roboto' : 'System';
 try {
   if (!Text.defaultProps) Text.defaultProps = {};
   Text.defaultProps.style = [{ fontFamily: APP_FONT }, Text.defaultProps.style];
@@ -286,6 +286,15 @@ export default function App() {
     setIsOffline(false);
   }
 
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const backSub = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeDrawer();
+      return true;
+    });
+    return () => backSub.remove();
+  }, [drawerOpen, closeDrawer]);
+
   const activeMeta = MENU_ITEMS.find((item) => item.id === tab) || MENU_ITEMS[0];
 
   const drawerTranslateX = drawerAnim.interpolate({
@@ -300,7 +309,8 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      <AuroraBackground />
       {!user ? (
         <AuthScreen onAuthenticated={() => loadAll({ force: true })} />
       ) : (
@@ -310,6 +320,7 @@ export default function App() {
             <TouchableOpacity
               style={styles.hamburgerBtn}
               onPress={openDrawer}
+              hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
               accessibilityLabel="Mở danh mục công cụ"
             >
               <View style={styles.hamburgerLines}>
@@ -466,28 +477,29 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b1020' },
+  root: { flex: 1, backgroundColor: COLORS.bg },
   shell: { flex: 1, position: 'relative' },
   topHeader: {
-    height: 54,
-    backgroundColor: '#0f172a',
+    height: 60,
+    backgroundColor: COLORS.glassCard,
     borderBottomWidth: 1,
-    borderBottomColor: '#1e293b',
+    borderBottomColor: COLORS.glassBorder,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12
   },
   hamburgerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#131a2e',
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: COLORS.glassStrong,
     borderWidth: 1,
-    borderColor: '#1e293b',
+    borderColor: COLORS.subtleBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative'
+    position: 'relative',
+    ...SHADOW_GLASS
   },
   hamburgerLines: {
     width: 18,
@@ -496,54 +508,56 @@ const styles = StyleSheet.create({
   hamburgerLine: {
     height: 2,
     borderRadius: 2,
-    backgroundColor: '#e2e8f0'
+    backgroundColor: COLORS.primary
   },
   hamburgerDot: {
     position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 7,
-    height: 7,
+    top: 7,
+    right: 7,
+    width: 8,
+    height: 8,
     borderRadius: 4,
-    backgroundColor: '#ef4444'
+    backgroundColor: COLORS.pink,
+    borderWidth: 1.5,
+    borderColor: '#ffffff'
   },
   headerTitle: {
-    color: '#f8fafc',
-    fontSize: 17,
-    fontWeight: '800'
+    color: COLORS.text,
+    fontSize: 18,
+    fontWeight: '700'
   },
   syncChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    minHeight: 36,
     borderRadius: 999,
-    backgroundColor: '#131a2e',
+    backgroundColor: COLORS.glassStrong,
     borderWidth: 1,
-    borderColor: '#1e293b'
+    borderColor: COLORS.subtleBorder
   },
-  statusDot: { width: 7, height: 7, borderRadius: 4 },
-  statusDotOk: { backgroundColor: '#10b981' },
-  statusDotWarn: { backgroundColor: '#f59e0b' },
-  syncChipText: { color: '#cbd5e1', fontSize: 11.5, fontWeight: '700' },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusDotOk: { backgroundColor: COLORS.mint },
+  statusDotWarn: { backgroundColor: COLORS.amber },
+  syncChipText: { color: COLORS.muted, fontSize: 12, fontWeight: '700' },
   offlineBanner: {
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderBottomWidth: 1
   },
   offlineBannerWarn: {
-    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+    backgroundColor: COLORS.amberSoft,
     borderBottomColor: 'rgba(245, 158, 11, 0.35)'
   },
   offlineBannerSync: {
-    backgroundColor: 'rgba(99, 102, 241, 0.2)',
-    borderBottomColor: 'rgba(99, 102, 241, 0.4)'
+    backgroundColor: COLORS.primarySoft,
+    borderBottomColor: COLORS.violetBorder
   },
   offlineBannerText: {
-    color: '#fde68a',
-    fontSize: 11.5,
-    fontWeight: '700',
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '500',
     textAlign: 'center'
   },
   drawerOverlay: {
@@ -553,16 +567,19 @@ const styles = StyleSheet.create({
   },
   drawerBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(2, 6, 23, 0.68)'
+    backgroundColor: 'rgba(30, 27, 75, 0.30)'
   },
   drawerPanel: {
     height: '100%',
-    backgroundColor: '#0f172a',
-    borderRightWidth: 1,
-    borderRightColor: '#1e293b',
-    paddingTop: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.94)',
+    borderRightWidth: 1.5,
+    borderRightColor: COLORS.glassBorder,
+    paddingTop: 20,
     paddingHorizontal: 14,
-    paddingBottom: 16
+    paddingBottom: 16,
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
+    ...SHADOW_GLASS
   },
   drawerHeader: {
     flexDirection: 'row',
@@ -571,26 +588,33 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     marginBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1e293b'
+    borderBottomColor: COLORS.subtleBorder
   },
   avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: '#6366f1',
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  avatarText: { color: '#ffffff', fontWeight: '800', fontSize: 16 },
-  drawerTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '800' },
-  drawerSub: { color: '#94a3b8', fontSize: 11.5, marginTop: 1 },
-  drawerCloseBtn: { padding: 6 },
-  drawerCloseText: { color: '#94a3b8', fontSize: 16, fontWeight: '700' },
+  avatarText: { color: '#ffffff', fontWeight: '700', fontSize: 17 },
+  drawerTitle: { color: COLORS.text, fontSize: 15.5, fontWeight: '700' },
+  drawerSub: { color: COLORS.subtle, fontSize: 12, marginTop: 1 },
+  drawerCloseBtn: {
+    minWidth: 40,
+    minHeight: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  drawerCloseText: { color: COLORS.primary, fontSize: 16, fontWeight: '700' },
   drawerSectionLabel: {
-    color: '#64748b',
+    color: COLORS.subtle,
     fontSize: 11,
     fontWeight: '700',
-    letterSpacing: 0.6,
+    letterSpacing: 0.7,
     marginBottom: 8,
     paddingHorizontal: 6
   },
@@ -598,32 +622,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 48,
     paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 11,
-    marginBottom: 4
+    paddingHorizontal: 14,
+    borderRadius: 15,
+    marginBottom: 6
   },
   drawerItemActive: {
-    backgroundColor: 'rgba(99, 102, 241, 0.22)',
+    backgroundColor: COLORS.primarySoft,
     borderWidth: 1,
-    borderColor: 'rgba(129, 140, 248, 0.4)'
+    borderColor: COLORS.violetBorder
   },
-  drawerItemText: { color: '#cbd5e1', fontSize: 14.5, fontWeight: '600' },
-  drawerItemTextActive: { color: '#ffffff', fontWeight: '800' },
+  drawerItemText: { color: COLORS.muted, fontSize: 15, fontWeight: '500' },
+  drawerItemTextActive: { color: COLORS.primary, fontWeight: '700' },
   badge: {
-    backgroundColor: '#ef4444',
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
+    backgroundColor: COLORS.pink,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
     paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center'
   },
-  badgeText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  badgeText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
   drawerFooter: {
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#1e293b'
+    borderTopColor: COLORS.subtleBorder
   },
-  drawerFooterText: { color: '#64748b', fontSize: 11.5, lineHeight: 16 }
+  drawerFooterText: { color: COLORS.subtle, fontSize: 12, lineHeight: 17 }
 });
