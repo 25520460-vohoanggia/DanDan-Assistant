@@ -72,6 +72,7 @@ Notifications.setNotificationHandler({
 });
 
 function MainApp() {
+  const { colors } = useAppTheme();
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('home');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -415,6 +416,76 @@ function MainApp() {
             )}
           </View>
 
+          {/* Bottom Navigation Bar */}
+          <View style={[styles.bottomBar, { backgroundColor: colors.glassCard, borderTopColor: colors.glassBorder }]}>
+            <TouchableOpacity
+              style={styles.bottomBarItem}
+              onPress={() => setTab('home')}
+            >
+              <Text style={{ fontSize: 18 }}>🏠</Text>
+              <Text style={[styles.bottomBarLabel, { color: tab === 'home' ? colors.primary : colors.textMuted }, tab === 'home' && { fontWeight: '700' }]}>
+                Tổng quan
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBarItem}
+              onPress={() => setTab('timers')}
+            >
+              <Text style={{ fontSize: 18 }}>🎯</Text>
+              <Text style={[styles.bottomBarLabel, { color: tab === 'timers' ? colors.primary : colors.textMuted }, tab === 'timers' && { fontWeight: '700' }]}>
+                Tập trung
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBarItem}
+              onPress={() => setTab('finance')}
+            >
+              <Text style={{ fontSize: 18 }}>💰</Text>
+              <Text style={[styles.bottomBarLabel, { color: tab === 'finance' ? colors.primary : colors.textMuted }, tab === 'finance' && { fontWeight: '700' }]}>
+                Ví
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBarItem}
+              onPress={() => setTab('health')}
+            >
+              <Text style={{ fontSize: 18 }}>🩺</Text>
+              <Text style={[styles.bottomBarLabel, { color: tab === 'health' ? colors.primary : colors.textMuted }, tab === 'health' && { fontWeight: '700' }]}>
+                Sức khỏe
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBarItem}
+              onPress={() => setTab('emails')}
+            >
+              <View style={{ position: 'relative' }}>
+                <Text style={{ fontSize: 18 }}>✉️</Text>
+                {pendingEmailCount > 0 && (
+                  <View style={styles.bottomBarBadge}>
+                    <Text style={styles.bottomBarBadgeText}>{pendingEmailCount > 9 ? '9+' : pendingEmailCount}</Text>
+                  </View>
+                )}
+              </View>
+              <Text style={[styles.bottomBarLabel, { color: tab === 'emails' ? colors.primary : colors.textMuted }, tab === 'emails' && { fontWeight: '700' }]}>
+                Email
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBarItem}
+              onPress={openDrawer}
+            >
+              <Text style={{ fontSize: 18 }}>☰</Text>
+              <Text style={[styles.bottomBarLabel, { color: colors.textMuted }]}>
+                Thêm
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           {/* Left Slide-Over Tool Drawer */}
           {drawerOpen && (
             <View style={styles.drawerOverlay} pointerEvents="box-none">
@@ -664,5 +735,41 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.subtleBorder
   },
-  drawerFooterText: { color: COLORS.subtle, fontSize: 12, lineHeight: 17 }
+  drawerFooterText: { color: COLORS.subtle, fontSize: 12, lineHeight: 17 },
+  bottomBar: {
+    height: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    borderTopWidth: 1,
+    paddingHorizontal: 4
+  },
+  bottomBarItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4
+  },
+  bottomBarLabel: {
+    fontSize: 10,
+    marginTop: 2,
+    fontWeight: '500'
+  },
+  bottomBarBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -8,
+    backgroundColor: '#ef4444',
+    minWidth: 14,
+    height: 14,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3
+  },
+  bottomBarBadgeText: {
+    color: '#ffffff',
+    fontSize: 8.5,
+    fontWeight: '800'
+  }
 });

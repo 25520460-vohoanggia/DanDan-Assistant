@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * { font-family: 'Roboto', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
-    .android-scroll::-webkit-scrollbar { width: 3px; }
+    .android-scroll::-webkit-scrollbar { width: 3px; height: 3px; }
     .android-scroll::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.35); border-radius: 999px; }
     
     /* Animation cho chú kiến đi tuần hoàn 2 chiều */
@@ -67,22 +67,37 @@
     </div>
     <h1 class="text-2xl font-black">Giao diện Ứng dụng Android (APK)</h1>
     <p class="text-xs text-slate-400 mt-1">
-      Thiết kế chuẩn Material 3: Camera nốt ruồi, thanh trạng thái Android, thanh điều hướng cử chỉ và Widget ngoài màn hình chính.
+      Đồng bộ 100% tính năng mới: Thời tiết 24h trượt ngang, Bảng Thời Gian Đã Đi, Màn hình chờ Standby 30s và Tủ đồ kiến.
     </p>
 
-    <!-- Nút chuyển giữa App và Android Widget -->
-    <div class="flex justify-center gap-2 mt-3">
+    <!-- Nút chuyển giữa các màn hình Android -->
+    <div class="flex flex-wrap justify-center gap-2 mt-3">
       <button onclick="switchView('app')" id="tabAppBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md">
-        📱 Màn hình App trong APK
+        🎯 Tập trung
+      </button>
+      <button onclick="switchView('home')" id="tabHomeBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+        🏠 Tổng quan
+      </button>
+      <button onclick="switchView('finance')" id="tabFinanceBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+        💰 Thu chi & Ví
+      </button>
+      <button onclick="switchView('health')" id="tabHealthBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+        🩺 Sức khỏe AI
+      </button>
+      <button onclick="switchView('emails')" id="tabEmailsBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+        ✉️ Hộp thư AI (2)
+      </button>
+      <button onclick="openModal('standby')" id="tabStandbyBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+        🌙 Standby 30s
       </button>
       <button onclick="switchView('widget')" id="tabWidgetBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
-        🪟 Android Home Screen Widget
+        🪟 Widget
       </button>
     </div>
   </div>
 
   <!-- KHUNG MÁY ANDROID (Samsung Galaxy S24 Ultra / Google Pixel 9 Pro) -->
-  <div class="relative w-[385px] h-[795px] bg-[#12161f] rounded-[48px] p-3 shadow-2xl ring-1 ring-slate-800 border-[3.5px] border-slate-700/80 flex flex-col overflow-hidden">
+  <div class="relative w-[385px] h-[815px] bg-[#12161f] rounded-[48px] p-3 shadow-2xl ring-1 ring-slate-800 border-[3.5px] border-slate-700/80 flex flex-col overflow-hidden">
     
     <!-- Camera nốt ruồi đơn (Android Punch-hole Camera) -->
     <div class="absolute top-4 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-black ring-1 ring-slate-800 z-50 flex items-center justify-center shadow-inner">
@@ -109,7 +124,7 @@
         </div>
       </div>
 
-      <!-- VIEW 1: APP CHÍNH (GIAO DIỆN TẬP TRUNG) -->
+      <!-- VIEW 1: APP CHÍNH - MÀN HÌNH TẬP TRUNG KIẾN & BẢNG THỜI GIAN ĐÃ ĐI -->
       <div id="viewApp" class="flex-1 overflow-y-auto android-scroll px-3.5 pt-1 pb-16 space-y-3">
         
         <!-- Header Tiêu đề & Nút Kho thức ăn tích lũy -->
@@ -127,9 +142,9 @@
           </button>
         </div>
 
-        <!-- 1. BẢN ĐỒ HÀNH TRÌNH KIẾN (2 CHIỀU, NÉT ĐỨT, KHÔNG CÓ SỐ %) -->
+        <!-- 1. BẢN ĐỒ HÀNH TRÌNH KIẾN (2 CHIỀU, NÉT ĐỨT, KHÔNG CÓ KHUNG CHE) -->
         <div class="rounded-3xl border border-amber-200/90 overflow-hidden shadow-sm bg-gradient-to-b from-[#fdfbf7] to-[#fbf4e6]">
-          <div class="relative h-44 p-3 flex flex-col justify-between">
+          <div class="relative h-40 p-3 flex flex-col justify-between">
             
             <!-- Điểm A: Kho thức ăn (Top-Left) -->
             <div class="flex items-center gap-2 px-2.5 py-1 rounded-2xl bg-white/95 border border-slate-200 shadow-sm self-start">
@@ -152,11 +167,10 @@
             </div>
 
             <!-- Đường mòn nét đứt uốn lượn -->
-            <div class="absolute top-[82px] left-6 right-6 h-8 flex items-center pointer-events-none">
-              <!-- Đường nét đứt chính -->
+            <div class="absolute top-[75px] left-6 right-6 h-8 flex items-center pointer-events-none">
               <div class="w-full h-1 border-b-2 border-dashed border-amber-700/80 rounded-full"></div>
 
-              <!-- CÁC CHẤM MỐC PHÁT SÁNG (ĐÃ XÓA SỐ % THEO YÊU CẦU) -->
+              <!-- Chấm mốc lộ trình -->
               <div class="absolute left-[6%] w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white shadow"></div>
               <div class="absolute left-[28%] w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white shadow"></div>
               <div class="absolute left-[50%] w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white shadow"></div>
@@ -165,17 +179,14 @@
 
               <!-- CHÚ KIẾN HERO MARCHING 2 CHIỀU -->
               <div id="antHero" class="ant-animated-hero absolute -top-4 -ml-4 flex flex-col items-center">
-                <!-- Mũ đã trang bị -->
                 <span id="antEquippedHat" class="text-[13px] -mb-1 leading-none">🍃</span>
-                <!-- Mồi cõng trên lưng (ở giai đoạn 2) -->
                 <span id="antCarriedFood" class="text-[11px] px-1 py-0.2 rounded-md bg-white border border-amber-300 shadow-sm -mb-1">🍪</span>
-                <!-- Thân kiến -->
                 <span id="antEmojiChar" class="text-2xl leading-none ant-moving-feet">🐜</span>
               </div>
             </div>
           </div>
 
-          <!-- HUD Trạng thái bên dưới bản đồ (Material 3 pill) -->
+          <!-- HUD Trạng thái bên dưới bản đồ (gọn gàng, không che bản đồ) -->
           <div class="px-3 py-2 bg-white/95 border-t border-amber-100 flex items-center justify-between text-xs">
             <div>
               <div class="font-black text-slate-800 flex items-center gap-1.5">
@@ -190,11 +201,84 @@
           </div>
         </div>
 
-        <!-- 2. Ô CHỌN THỜI GIAN THEO PHONG CÁCH ANDROID MATERIAL 3 -->
+        <!-- 2. BẢNG THỜI GIAN ĐÃ ĐI (MỚI ĐỒNG BỘ: ĐỒNG HỒ CHẠY THỰC + TIẾN ĐỘ + LỊCH SỬ) -->
+        <div class="m3-card p-3 space-y-2.5 border-indigo-100 bg-gradient-to-br from-indigo-50/40 via-white to-purple-50/30">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-indigo-950 flex items-center gap-1.5">
+              <span>⏱️</span>
+              <span>BẢNG THỜI GIAN ĐÃ ĐI</span>
+            </span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+              Đang hoạt động
+            </span>
+          </div>
+
+          <!-- Đồng hồ thời gian đã tập trung -->
+          <div class="p-2.5 rounded-2xl bg-white border border-indigo-100 text-center shadow-xs">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Thời gian ca này đã trôi qua</div>
+            <div class="text-3xl font-black text-indigo-600 font-mono tracking-tight my-0.5" id="liveElapsedClock">
+              00:14:32
+            </div>
+            <div class="flex items-center justify-center gap-3 text-[11px] text-slate-600 font-medium">
+              <span>🎯 Mục tiêu: <strong>25 phút</strong></span>
+              <span>•</span>
+              <span class="text-emerald-600 font-bold">⏳ Còn lại: 10:28</span>
+            </div>
+
+            <!-- Thanh tiến độ hành trình % -->
+            <div class="w-full h-2 rounded-full bg-indigo-100 overflow-hidden mt-2 mb-1">
+              <div class="h-full w-[65%] bg-indigo-600 rounded-full transition-all duration-500"></div>
+            </div>
+            <div class="text-[10.5px] font-semibold text-indigo-900">
+              🎒 Kiến đang tha Vụn bánh quy về tổ (65%)
+            </div>
+
+            <!-- Nút dừng & đặt lại ca này -->
+            <button onclick="resetCurrentSession()" class="mt-2 w-full py-1.5 rounded-xl border border-red-200 bg-red-50/80 hover:bg-red-100 text-red-600 font-bold text-[11px] active:scale-98 transition-all">
+              ⏹ Dừng & Đặt lại ca này
+            </button>
+          </div>
+
+          <!-- Thống kê 3 ô hôm nay -->
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="p-2 rounded-xl bg-white border border-slate-100">
+              <div class="text-sm font-black text-slate-800">45p</div>
+              <div class="text-[9.5px] text-slate-400">Đã làm hôm nay</div>
+            </div>
+            <div class="p-2 rounded-xl bg-white border border-slate-100">
+              <div class="text-sm font-black text-amber-600">120 mg</div>
+              <div class="text-[9.5px] text-slate-400">Thức ăn về kho</div>
+            </div>
+            <div class="p-2 rounded-xl bg-white border border-slate-100">
+              <div class="text-sm font-black text-emerald-600">2 ca</div>
+              <div class="text-[9.5px] text-slate-400">Đã hoàn thành</div>
+            </div>
+          </div>
+
+          <!-- Lịch sử ca gần đây -->
+          <div class="pt-1">
+            <div class="flex items-center justify-between text-[10px] text-slate-400 font-bold mb-1">
+              <span>LỊCH SỬ GẦN ĐÂY (2):</span>
+              <button onclick="clearFocusHistory()" class="text-red-500 hover:underline">Xóa lịch sử</button>
+            </div>
+            <div class="space-y-1 text-[11px]">
+              <div class="flex items-center justify-between p-1.5 rounded-lg bg-white/70 border border-slate-100">
+                <span class="font-medium text-slate-700">🍬 Hạt đường (15p)</span>
+                <span class="font-bold text-amber-600">+20 mg</span>
+              </div>
+              <div class="flex items-center justify-between p-1.5 rounded-lg bg-white/70 border border-slate-100">
+                <span class="font-medium text-slate-700">🍪 Vụn bánh quy (30p)</span>
+                <span class="font-bold text-amber-600">+50 mg</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Ô CHỌN THỜI GIAN THEO PHONG CÁCH ANDROID MATERIAL 3 -->
         <div class="m3-card p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-800 flex items-center gap-1">
-              ⏱️ Thời gian đếm ngược
+              ⏱️ Đặt thời gian đếm ngược
             </span>
             <span class="text-xs font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full" id="displayTotalTime">25 phút</span>
           </div>
@@ -225,7 +309,7 @@
             <button onclick="setQuickTime(90)" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 active:scale-95">90 phút</button>
           </div>
 
-          <!-- 3. THẺ MÓN ĂN TỰ ĐỘNG THEO SỐ PHÚT CHỌN (12 CẤP BẬC) -->
+          <!-- THẺ MÓN ĂN TỰ ĐỘNG THEO SỐ PHÚT CHỌN (12 CẤP BẬC) -->
           <div class="p-2.5 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-center gap-3">
             <div id="foodCardIcon" class="w-11 h-11 rounded-2xl bg-white shadow-sm flex items-center justify-center text-2xl border border-amber-100">
               🍪
@@ -241,7 +325,7 @@
             </div>
           </div>
 
-          <!-- Nút bắt đầu tập trung (Material You Button) -->
+          <!-- Nút bắt đầu tập trung (Khởi động mới hoàn toàn) -->
           <button onclick="startSession()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 active:scale-98 transition-all flex items-center justify-center gap-2">
             <span class="text-base">🐜</span>
             <span>Bắt đầu ca tập trung trên Android</span>
@@ -258,18 +342,383 @@
           </div>
           <p class="text-[10px] text-slate-500">Mỗi khi mở khóa màn hình Android, 1 từ vựng TOEIC kèm câu ví dụ sẽ hiện lên.</p>
           <div class="grid grid-cols-2 gap-2 pt-1">
-            <button onclick="openModal('standby')" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] active:scale-95">
-              👁️ Màn hình chờ
+            <button onclick="openModal('vocab')" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold text-center">
+              📚 100 Từ vựng
             </button>
-            <button onclick="openModal('vocab')" class="py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px] active:scale-95">
-              📚 100 từ TOEIC AI
+            <button onclick="openModal('standby')" class="py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold text-center">
+              👀 Xem màn hình chờ
             </button>
           </div>
         </div>
-
       </div>
 
-      <!-- VIEW 2: TIỆN ÍCH MÀN HÌNH CHÍNH ANDROID (WIDGET PREVIEW) -->
+      <!-- VIEW 2: APP CHÍNH - MÀN HÌNH TỔNG QUAN & DỰ BÁO THỜI TIẾT 24H TRƯỢT NGANG -->
+      <div id="viewHome" class="flex-1 overflow-y-auto android-scroll px-3.5 pt-1 pb-16 space-y-3 hidden">
+        <div class="flex items-center justify-between pt-1">
+          <div>
+            <h2 class="text-lg font-black text-slate-900 tracking-tight">Xin chào, Vo Hoang Gia</h2>
+            <p class="text-[11px] text-slate-500">Thứ Hai, 30 tháng 11 · TP. Hồ Chí Minh</p>
+          </div>
+          <div class="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-xs shadow-sm">
+            VG
+          </div>
+        </div>
+
+        <!-- THẺ THỜI TIẾT VỚI DỰ BÁO THEO GIỜ TRƯỢT SANG TRÁI -->
+        <div class="m3-card p-3.5 space-y-3 border-amber-100">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <span>☀️</span>
+              <span>Thời tiết — Ho Chi Minh City</span>
+            </span>
+            <span class="text-[10px] text-slate-400 font-semibold">Cập nhật vừa xong</span>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-3xl font-black text-slate-900 tracking-tight">28°C</div>
+              <div class="text-xs font-semibold text-slate-600 mt-0.5">Trời quang đãng</div>
+            </div>
+            <div class="text-right text-xs text-slate-500 space-y-0.5">
+              <div>💧 Độ ẩm: <strong>80%</strong></div>
+              <div>💨 Gió: <strong>2.3 km/h</strong></div>
+            </div>
+          </div>
+
+          <!-- Lời khuyên hoạt động -->
+          <div class="p-2.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-xs">
+            <div class="font-bold text-indigo-900 flex items-center gap-1">
+              <span>🍃</span>
+              <span>Thời tiết thuận lợi cho hoạt động ngoài trời</span>
+            </div>
+            <p class="text-[11px] text-indigo-700/80 mt-1 leading-relaxed">
+              Nhiệt độ 28°C, độ ẩm khá dễ chịu. Rất hợp để đi gặp gỡ, tập thể dục hoặc giải quyết công việc.
+            </p>
+          </div>
+
+          <!-- DỰ BÁO THEO GIỜ - TRƯỢT SANG TRÁI ĐỂ XEM TIẾP (24H) -->
+          <div>
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+              Dự báo theo giờ (Trượt sang trái để xem):
+            </div>
+            <div class="flex gap-2 overflow-x-auto android-scroll pb-1">
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-indigo-50 border border-indigo-200 text-center">
+                <div class="text-[10px] font-bold text-indigo-600">Bây giờ</div>
+                <div class="text-base my-0.5">☀️</div>
+                <div class="text-xs font-black text-slate-900">28°</div>
+                <div class="text-[9px] text-slate-500">Khô ráo</div>
+              </div>
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-white border border-slate-200 text-center">
+                <div class="text-[10px] font-medium text-slate-400">01:00</div>
+                <div class="text-base my-0.5">🌙</div>
+                <div class="text-xs font-black text-slate-900">27°</div>
+                <div class="text-[9px] text-slate-500">Khô ráo</div>
+              </div>
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-white border border-slate-200 text-center">
+                <div class="text-[10px] font-medium text-slate-400">02:00</div>
+                <div class="text-base my-0.5">🌙</div>
+                <div class="text-xs font-black text-slate-900">26°</div>
+                <div class="text-[9px] text-slate-500">Khô ráo</div>
+              </div>
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-white border border-slate-200 text-center">
+                <div class="text-[10px] font-medium text-slate-400">03:00</div>
+                <div class="text-base my-0.5">🌙</div>
+                <div class="text-xs font-black text-slate-900">26°</div>
+                <div class="text-[9px] text-slate-500">Khô ráo</div>
+              </div>
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-white border border-slate-200 text-center">
+                <div class="text-[10px] font-medium text-slate-400">04:00</div>
+                <div class="text-base my-0.5">🌧️</div>
+                <div class="text-xs font-black text-slate-900">25°</div>
+                <div class="text-[9px] font-bold text-sky-600">Mưa 40%</div>
+              </div>
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-white border border-slate-200 text-center">
+                <div class="text-[10px] font-medium text-slate-400">05:00</div>
+                <div class="text-base my-0.5">🌦️</div>
+                <div class="text-xs font-black text-slate-900">25°</div>
+                <div class="text-[9px] font-bold text-sky-600">Mưa 20%</div>
+              </div>
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-white border border-slate-200 text-center">
+                <div class="text-[10px] font-medium text-slate-400">06:00</div>
+                <div class="text-base my-0.5">🌅</div>
+                <div class="text-xs font-black text-slate-900">26°</div>
+                <div class="text-[9px] text-slate-500">Khô ráo</div>
+              </div>
+              <div class="w-16 shrink-0 p-2 rounded-2xl bg-white border border-slate-200 text-center">
+                <div class="text-[10px] font-medium text-slate-400">07:00</div>
+                <div class="text-base my-0.5">☀️</div>
+                <div class="text-xs font-black text-slate-900">28°</div>
+                <div class="text-[9px] text-slate-500">Khô ráo</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- THẺ LỊCH TRÌNH VÀ EMAIL CHỜ -->
+        <div class="m3-card p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-800">📅 Lịch trình hôm nay</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">3 sự kiện</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div class="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-slate-800">Họp Sprint Review Q4</div>
+                <div class="text-[10px] text-slate-400">09:00 - 10:30 · Trực tuyến</div>
+              </div>
+              <span class="text-[9px] px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-700 font-bold">Công việc</span>
+            </div>
+            <div class="p-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-slate-800">Kiểm tra chỉ số sức khỏe</div>
+                <div class="text-[10px] text-slate-400">14:00 - 15:00 · Phòng khám</div>
+              </div>
+              <span class="text-[9px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 font-bold">Sức khỏe</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW: THU CHI & VÍ ĐIỆN TỬ (FINANCE SCREEN) -->
+      <div id="viewFinance" class="flex-1 overflow-y-auto android-scroll px-3.5 pt-1 pb-16 space-y-3 hidden">
+        <div class="flex items-center justify-between pt-1">
+          <div>
+            <h2 class="text-lg font-black text-slate-900 tracking-tight flex items-center gap-1.5">
+              <span>💰 Thu chi & Ví điện tử</span>
+            </h2>
+            <p class="text-[11px] text-slate-500">Quản lý ví MoMo, VCB, ZaloPay & OCR Hóa đơn</p>
+          </div>
+          <button class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+            + Ghi chép
+          </button>
+        </div>
+
+        <!-- Thẻ Tổng số dư ví -->
+        <div class="m3-card p-4 bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-lg space-y-3">
+          <div class="flex items-center justify-between opacity-80 text-xs">
+            <span>Tổng tài sản khả dụng</span>
+            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">4 ví liên kết</span>
+          </div>
+          <div class="text-3xl font-black font-mono tracking-tight">
+            25.420.000 ₫
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/15 text-xs">
+            <div>
+              <div class="opacity-70 text-[10px]">Thu nhập tháng này</div>
+              <div class="font-bold text-emerald-200">+15.000.000 ₫</div>
+            </div>
+            <div>
+              <div class="opacity-70 text-[10px]">Tổng chi tiêu tháng</div>
+              <div class="font-bold text-amber-200">-4.850.000 ₫</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danh sách các ví liên kết -->
+        <div class="m3-card p-3 space-y-2">
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ví & Tài khoản ngân hàng</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-2">
+              <span class="text-xl">👛</span>
+              <div>
+                <div class="text-[11px] font-bold text-slate-800">Ví MoMo</div>
+                <div class="text-xs font-black text-pink-600 font-mono">2.450.000 ₫</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-2">
+              <span class="text-xl">🏦</span>
+              <div>
+                <div class="text-[11px] font-bold text-slate-800">Vietcombank</div>
+                <div class="text-xs font-black text-emerald-700 font-mono">21.500.000 ₫</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-2">
+              <span class="text-xl">🛍️</span>
+              <div>
+                <div class="text-[11px] font-bold text-slate-800">ShopeePay</div>
+                <div class="text-xs font-black text-orange-600 font-mono">670.000 ₫</div>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center gap-2">
+              <span class="text-xl">⚡</span>
+              <div>
+                <div class="text-[11px] font-bold text-slate-800">ZaloPay</div>
+                <div class="text-xs font-black text-sky-600 font-mono">800.000 ₫</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Giao dịch gần đây -->
+        <div class="m3-card p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-800">Lịch sử thu chi gần đây</span>
+            <span class="text-[10px] text-slate-400">Xem tất cả</span>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            <div class="p-2 rounded-xl bg-slate-50 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">☕</span>
+                <div>
+                  <div class="font-bold text-slate-800">The Coffee House</div>
+                  <div class="text-[10px] text-slate-400">MoMo · 08:30 Hôm nay</div>
+                </div>
+              </div>
+              <span class="font-bold text-red-500 font-mono">-45.000 ₫</span>
+            </div>
+            <div class="p-2 rounded-xl bg-slate-50 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">🍱</span>
+                <div>
+                  <div class="font-bold text-slate-800">Cơm trưa văn phòng</div>
+                  <div class="text-[10px] text-slate-400">MB Bank · 12:15 Hôm nay</div>
+                </div>
+              </div>
+              <span class="font-bold text-red-500 font-mono">-65.000 ₫</span>
+            </div>
+            <div class="p-2 rounded-xl bg-slate-50 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-lg">💰</span>
+                <div>
+                  <div class="font-bold text-slate-800">Chuyển khoản lương T11</div>
+                  <div class="text-[10px] text-slate-400">VCB · 09:15 Hôm qua</div>
+                </div>
+              </div>
+              <span class="font-bold text-emerald-600 font-mono">+15.000.000 ₫</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW: SỨC KHỎE AI (HEALTH SCREEN) -->
+      <div id="viewHealth" class="flex-1 overflow-y-auto android-scroll px-3.5 pt-1 pb-16 space-y-3 hidden">
+        <div class="flex items-center justify-between pt-1">
+          <div>
+            <h2 class="text-lg font-black text-slate-900 tracking-tight flex items-center gap-1.5">
+              <span>🩺 Sức khỏe & Giấc ngủ AI</span>
+            </h2>
+            <p class="text-[11px] text-slate-500">Phân tích nhịp sinh học & Khuyến nghị phục hồi</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+            Điểm: 88/100
+          </span>
+        </div>
+
+        <!-- Thẻ Khuyến nghị AI -->
+        <div class="m3-card p-3.5 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/50 border-indigo-100 space-y-2">
+          <div class="flex items-center gap-2 text-indigo-900 font-bold text-xs">
+            <span>✨</span>
+            <span>Lời khuyên bác sĩ AI hôm nay:</span>
+          </div>
+          <p class="text-xs text-indigo-800/80 leading-relaxed">
+            Bạn đã duy trì giấc ngủ đủ <strong>7.5 tiếng</strong> với trạng thái ngủ sâu tốt. Hãy uống thêm 1 cốc nước ấm trước 21:00 và hoàn thành 1.500 bước chân còn lại để tối ưu năng lượng!
+          </p>
+        </div>
+
+        <!-- 3 Chỉ số sức khỏe trong ngày -->
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="m3-card p-3 space-y-1">
+            <span class="text-xl">😴</span>
+            <div class="text-base font-black text-slate-900">7.5 h</div>
+            <div class="text-[10px] text-slate-500 font-medium">Giấc ngủ sâu</div>
+            <div class="text-[9px] text-emerald-600 font-bold">Đạt chuẩn</div>
+          </div>
+          <div class="m3-card p-3 space-y-1">
+            <span class="text-xl">👟</span>
+            <div class="text-base font-black text-slate-900">6.500</div>
+            <div class="text-[10px] text-slate-500 font-medium">Bước chân</div>
+            <div class="text-[9px] text-amber-600 font-bold">81% mục tiêu</div>
+          </div>
+          <div class="m3-card p-3 space-y-1">
+            <span class="text-xl">💧</span>
+            <div class="text-base font-black text-slate-900">2.000 ml</div>
+            <div class="text-[10px] text-slate-500 font-medium">Nước uống</div>
+            <div class="text-[9px] text-sky-600 font-bold">90% mục tiêu</div>
+          </div>
+        </div>
+
+        <!-- Ghi chép nhanh thể trạng -->
+        <div class="m3-card p-3 space-y-2.5">
+          <div class="text-xs font-bold text-slate-800">Cảm giác sau khi ngủ dậy:</div>
+          <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+            <button class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100">🥱 Chưa sâu</button>
+            <button class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100">😐 Bình thường</button>
+            <button class="p-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold">😊 Ngủ sâu</button>
+            <button class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100">🌟 Sảng khoái</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW: EMAIL & HỘP THƯ AI (EMAIL SCREEN) -->
+      <div id="viewEmail" class="flex-1 overflow-y-auto android-scroll px-3.5 pt-1 pb-16 space-y-3 hidden">
+        <div class="flex items-center justify-between pt-1">
+          <div>
+            <h2 class="text-lg font-black text-slate-900 tracking-tight flex items-center gap-1.5">
+              <span>✉️ Hộp thư AI & Phân loại</span>
+            </h2>
+            <p class="text-[11px] text-slate-500">Kết nối Gmail IMAP · Tự động phát hiện sự kiện</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
+            2 chờ duyệt
+          </span>
+        </div>
+
+        <!-- Bộ lọc 5 nhãn danh mục Email AI -->
+        <div class="flex gap-1.5 overflow-x-auto android-scroll text-[11px] font-bold">
+          <button class="px-2.5 py-1 rounded-full bg-indigo-600 text-white whitespace-nowrap">Tất cả (12)</button>
+          <button class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 whitespace-nowrap">Quan trọng (2)</button>
+          <button class="px-2.5 py-1 rounded-full bg-purple-50 text-purple-700 whitespace-nowrap">Công việc (4)</button>
+          <button class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 whitespace-nowrap">Hóa đơn (1)</button>
+          <button class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 whitespace-nowrap">Khuyến mãi (5)</button>
+        </div>
+
+        <!-- Sự kiện AI phát hiện từ Email chờ xác nhận (Event proposal) -->
+        <div class="m3-card p-3 border-rose-200 bg-rose-50/40 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-rose-900 flex items-center gap-1">
+              <span>⚡</span>
+              <span>AI phát hiện sự kiện từ Email:</span>
+            </span>
+            <span class="text-[9px] px-1.5 py-0.2 rounded-full bg-rose-200 text-rose-900 font-bold">Cần duyệt</span>
+          </div>
+          <div class="p-2.5 rounded-2xl bg-white border border-rose-100 shadow-xs space-y-1.5 text-xs">
+            <div class="font-bold text-slate-900">Họp Báo Cáo Kết Quả Dự Án Q4</div>
+            <div class="text-[11px] text-slate-500">Từ: client-manager@partner.com</div>
+            <div class="text-[11px] text-indigo-700 font-semibold">📅 Thứ Tư, 02/12 · 14:00 - 15:30 (Trực tuyến)</div>
+            <div class="flex gap-2 pt-1">
+              <button class="flex-1 py-1.5 rounded-xl bg-emerald-600 text-white text-[10px] font-bold text-center">
+                ✓ Thêm vào Lịch hẹn
+              </button>
+              <button class="py-1.5 px-3 rounded-xl bg-slate-100 text-slate-600 text-[10px] font-bold text-center">
+                Bỏ qua
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danh sách Email mẫu -->
+        <div class="m3-card p-3 space-y-2">
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hộp thư đến</div>
+          <div class="space-y-1.5 text-xs">
+            <div class="p-2 rounded-xl bg-slate-50 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-slate-800">Thông báo hóa đơn tiền điện T11</div>
+                <div class="text-[10px] text-slate-400">EVN HCMC · 1.240.000 ₫</div>
+              </div>
+              <span class="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold">Hóa đơn</span>
+            </div>
+            <div class="p-2 rounded-xl bg-slate-50 flex items-center justify-between">
+              <div>
+                <div class="font-bold text-slate-800">Cập nhật tài liệu kỹ thuật Life OS</div>
+                <div class="text-[10px] text-slate-400">Dev Team · Vừa gửi xong</div>
+              </div>
+              <span class="text-[9px] px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-700 font-bold">Công việc</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: TIỆN ÍCH MÀN HÌNH CHÍNH ANDROID (WIDGET PREVIEW) -->
       <div id="viewWidget" class="flex-1 overflow-y-auto android-scroll px-4 pt-3 pb-16 space-y-4 hidden">
         <div class="text-center">
           <span class="text-[10px] font-black uppercase tracking-wider text-emerald-600">Android Home Screen Widget</span>
@@ -321,26 +770,33 @@
       </div>
 
       <!-- 2. ANDROID BOTTOM NAVIGATION (Material 3 Navigation Bar) -->
-      <div class="h-14 bg-white/95 border-t border-slate-200/90 flex items-center justify-around px-2 text-[10px] font-bold text-slate-500 z-30">
-        <button class="flex flex-col items-center gap-0.5 text-slate-400">
+      <div class="h-14 bg-white/95 border-t border-slate-200/90 flex items-center justify-around px-1 text-[10px] font-bold text-slate-500 z-30">
+        <button onclick="switchView('home')" id="navBtn-home" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform">
           <span class="text-base">🏠</span>
           <span>Tổng quan</span>
         </button>
-        <button class="flex flex-col items-center gap-0.5 text-slate-400">
-          <span class="text-base">📅</span>
-          <span>Lịch hẹn</span>
-        </button>
-        <button class="flex flex-col items-center gap-0.5 text-emerald-600">
+        <button onclick="switchView('app')" id="navBtn-app" class="flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform">
           <span class="text-base">🎯</span>
           <span>Tập trung</span>
         </button>
-        <button class="flex flex-col items-center gap-0.5 text-slate-400">
-          <span class="text-base">📰</span>
-          <span>Tin tức</span>
+        <button onclick="switchView('finance')" id="navBtn-finance" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform">
+          <span class="text-base">💰</span>
+          <span>Ví</span>
         </button>
-        <button class="flex flex-col items-center gap-0.5 text-slate-400">
-          <span class="text-base">⚙️</span>
-          <span>Cài đặt</span>
+        <button onclick="switchView('health')" id="navBtn-health" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform">
+          <span class="text-base">🩺</span>
+          <span>Sức khỏe</span>
+        </button>
+        <button onclick="switchView('emails')" id="navBtn-emails" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform">
+          <div class="relative leading-none">
+            <span class="text-base">✉️</span>
+            <span class="absolute -top-1 -right-2 px-1 py-0.2 rounded-full bg-red-500 text-white text-[8px] font-black">2</span>
+          </div>
+          <span>Email</span>
+        </button>
+        <button onclick="switchView('widget')" id="navBtn-widget" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform">
+          <span class="text-base">🪟</span>
+          <span>Widget</span>
         </button>
       </div>
 
@@ -354,28 +810,28 @@
         <div class="bg-white rounded-t-3xl max-h-[85%] flex flex-col p-4 shadow-2xl animate-in slide-in-from-bottom duration-200">
           <div class="flex items-center justify-between pb-2 border-b border-slate-100">
             <div>
-              <h3 class="text-sm font-black text-slate-900">👑 Tủ Đồ & Ngoại Hình Kiến</h3>
+              <h3 class="text-sm font-black text-slate-900">👑 Tủ Đồ & Phụ Kiện Kiến</h3>
               <p class="text-[10px] text-amber-700 font-bold">🌾 Kho thức ăn: <span id="modalWardrobeMg">50</span> mg</p>
             </div>
             <button onclick="closeModal('wardrobe')" class="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs text-slate-500 font-bold">✕</button>
           </div>
 
-          <!-- Danh mục Tab -->
-          <div class="flex gap-1.5 py-2.5 overflow-x-auto text-[11px] font-bold">
+          <!-- Tabs 4 danh mục phụ kiện -->
+          <div class="flex gap-1 py-2 text-[11px] font-bold">
             <button onclick="setWardrobeCategory('skins')" id="tabBtn-skins" class="px-2.5 py-1 rounded-xl bg-emerald-600 text-white">Loài kiến</button>
             <button onclick="setWardrobeCategory('hats')" id="tabBtn-hats" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600">Mũ & Nón</button>
             <button onclick="setWardrobeCategory('outfits')" id="tabBtn-outfits" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600">Trang phục</button>
             <button onclick="setWardrobeCategory('shoes')" id="tabBtn-shoes" class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600">Giày dép</button>
           </div>
 
-          <!-- Danh sách Item -->
+          <!-- Danh sách vật phẩm có thể trang bị hoặc mở khóa bằng mg thức ăn -->
           <div id="wardrobeList" class="flex-1 overflow-y-auto space-y-2 py-1 max-h-64">
-            <!-- Render via JS -->
+            <!-- Render động bằng JS -->
           </div>
         </div>
       </div>
 
-      <!-- MODAL 2: 100 TỪ TOEIC VỚI AI HOÀN THIỆN -->
+      <!-- MODAL 2: 100 TỪ VỰNG TOEIC 600+ TRÊN ANDROID -->
       <div id="modalVocab" class="absolute inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex flex-col justify-end">
         <div class="bg-white rounded-t-3xl max-h-[90%] flex flex-col p-4 shadow-2xl animate-in slide-in-from-bottom duration-200">
           <div class="flex items-center justify-between pb-2 border-b border-slate-100">
@@ -386,7 +842,7 @@
             <button onclick="closeModal('vocab')" class="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-xs text-slate-500 font-bold">✕</button>
           </div>
 
-          <!-- Lọc 5 chủ đề -->
+          <!-- Lọc 5 chủ đề (Không bị trùng lặp) -->
           <div class="flex gap-1 py-2 overflow-x-auto text-[10px] font-bold">
             <button class="px-2 py-0.5 rounded-full bg-emerald-600 text-white whitespace-nowrap">Tất cả</button>
             <button class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">Văn phòng</button>
@@ -434,148 +890,205 @@
         </div>
       </div>
 
-      <!-- MODAL 3: MÀN HÌNH CHỜ STANDBY -->
-      <div id="modalStandby" class="absolute inset-0 bg-[#090d16] text-white z-50 hidden flex flex-col justify-between p-6">
+      <!-- MODAL 3: MÀN HÌNH CHỜ STANDBY (TỪ TIẾNG ANH Ở TRÊN, ĐỒNG HỒ Ở DƯỚI, 30S TỰ CHUYỂN) -->
+      <div id="modalStandby" class="absolute inset-0 bg-[#090d16] text-white z-50 hidden flex flex-col justify-between p-5 overflow-y-auto">
         <div class="flex items-center justify-between">
           <div>
             <span class="text-[10px] font-black tracking-widest text-emerald-400 uppercase">Chế độ tập trung</span>
-            <h4 class="text-base font-extrabold">Ca tập trung kiến tha mồi</h4>
+            <h4 class="text-sm font-extrabold">Ca tập trung kiến tha mồi</h4>
           </div>
           <button onclick="closeModal('standby')" class="px-2.5 py-1 rounded-full bg-white/10 text-xs font-bold">✕ Đóng</button>
         </div>
 
-        <div class="p-5 rounded-3xl bg-slate-900 border border-emerald-500/30 text-center space-y-2 shadow-xl">
-          <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Từ vựng ngẫu nhiên khi mở màn hình</div>
-          <div class="text-2xl font-black text-white">collaboration</div>
-          <div class="text-xs text-slate-400 font-mono">/kəˌlæb.əˈreɪ.ʃən/</div>
-          <div class="text-sm font-bold text-emerald-200">sự cộng tác, hợp tác làm việc</div>
-          <div class="text-xs text-slate-400 italic bg-white/5 p-2 rounded-lg mt-2">
-            "Team collaboration boosts workplace productivity."
+        <!-- 1. TỪ TIẾNG ANH Ở TRÊN (FLASHCARD TỰ ĐỘNG ĐỔI SAU 30S) -->
+        <div class="p-4 rounded-3xl bg-slate-900/90 border border-emerald-500/30 text-center space-y-2 shadow-xl my-auto">
+          <div class="flex items-center justify-between text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
+            <span>Từ vựng tiếng Anh (Ở TRÊN)</span>
+            <span class="text-slate-400 font-normal">Tự đổi sau: <strong id="standbyTimer" class="text-amber-400">30s</strong></span>
           </div>
+          <div class="text-2xl font-black text-white" id="standbyWord">collaboration</div>
+          <div class="text-xs text-slate-400 font-mono" id="standbyPhonetic">/kəˌlæb.əˈreɪ.ʃən/</div>
+          <div class="text-sm font-bold text-emerald-300" id="standbyMeaning">sự cộng tác, hợp tác làm việc</div>
+          <div class="p-2.5 rounded-xl bg-slate-800/80 text-[11px] text-slate-300 italic border border-slate-700/50" id="standbyExample">
+            "Effective collaboration among teams increases project success."
+          </div>
+          <button onclick="nextRandomWord()" class="px-3 py-1 rounded-full bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
+            🎲 Đổi từ ngẫu nhiên
+          </button>
         </div>
 
-        <button onclick="closeModal('standby')" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-xs">
-          Quay lại ứng dụng
-        </button>
+        <!-- 2. ĐỒNG HỒ & HOẠT CẢNH KIẾN Ở DƯỚI -->
+        <div class="p-3.5 rounded-3xl bg-slate-900/80 border border-slate-800 text-center space-y-2">
+          <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            Đồng hồ đếm ngược & Tiến độ kiến (Ở DƯỚI)
+          </div>
+          <div class="text-3xl font-black font-mono tracking-tight text-amber-400">
+            18:24
+          </div>
+          <div class="text-xs font-semibold text-slate-300">
+            🐜 Kiến đang tha 🍪 Vụn bánh quy về tổ (65%)
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full w-[65%] bg-gradient-to-r from-emerald-500 to-amber-500 rounded-full"></div>
+          </div>
+        </div>
       </div>
 
     </div>
   </div>
 
   <script>
-    // 12 Tiers Thức ăn
-    const FOOD_TIERS = [
-      { tier: 1, name: 'Vụn bánh mì', range: '1–5 mg', icon: '🍞', mins: 10, desc: 'Những vụn bánh mì giòn xốp rải rác bên bãi cỏ.' },
-      { tier: 2, name: 'Hạt đường', range: '2–10 mg', icon: '🍬', mins: 20, desc: 'Hạt tinh thể đường lấp lánh ngọt ngào đầy năng lượng.' },
-      { tier: 3, name: 'Vụn bánh quy', range: '5–20 mg', icon: '🍪', mins: 30, desc: 'Bánh quy bơ sô-cô-la bùi béo thơm phức.' },
-      { tier: 4, name: 'Hạt mè', range: '2–5 mg', icon: '🌱', mins: 40, desc: 'Hạt mè thơm ngon giàu dưỡng chất cho đàn kiến.' },
-      { tier: 5, name: 'Hạt gạo vỡ', range: '5–15 mg', icon: '🌾', mins: 50, desc: 'Hạt gạo vỡ trắng ngà từ cánh đồng lúa chín.' },
-      { tier: 6, name: 'Hạt kê', range: '5–10 mg', icon: '✨', mins: 60, desc: 'Hạt kê tròn mẩy màu vàng ánh óng ả.' },
-      { tier: 7, name: 'Mảnh ngũ cốc', range: '10–30 mg', icon: '🥣', mins: 70, desc: 'Mảnh yến mạch ngũ cốc giòn tan kích thích vị giác.' },
-      { tier: 8, name: 'Vụn khoai tây chiên', range: '10–50 mg', icon: '🍟', mins: 80, desc: 'Miếng khoai tây chiên vàng ươm đậm đà.' },
-      { tier: 9, name: 'Hạt gạo nguyên', range: '20–30 mg', icon: '🍚', mins: 90, desc: 'Hạt gạo tròn nguyên vẹn, phần thưởng xứng đáng.' },
-      { tier: 10, name: 'Xác côn trùng nhỏ', range: '10–100 mg', icon: '🦗', mins: 100, desc: 'Chiến lợi phẩm giàu đạm thượng hạng cho cả đàn kiến.' },
-      { tier: 11, name: 'Hạt đậu xanh', range: '100–200 mg', icon: '🫘', mins: 110, desc: 'Hạt đậu xanh béo múp, cần nhiều sức mạnh để tha về.' },
-      { tier: 12, name: 'Mảnh thức ăn trái cây', range: '50–500 mg', icon: '🍓', mins: 120, desc: 'Mảnh dâu tây ngọt mát mọng nước – món quà cực phẩm.' }
-    ];
+    // Quản lý Tab & Màn hình hiển thị
+    function switchView(viewName) {
+      const views = ['viewApp', 'viewHome', 'viewFinance', 'viewHealth', 'viewEmail', 'viewWidget'];
+      views.forEach(v => {
+        const el = document.getElementById(v);
+        if (el) el.classList.add('hidden');
+      });
 
-    let currentMinutes = 25;
-    let inventory = {
-      totalFoodMg: 50,
-      unlocked: ['skin_worker', 'hat_leaf', 'outfit_none', 'shoes_none'],
-      equipped: { skin: 'skin_worker', hat: 'hat_leaf', outfit: 'outfit_none', shoes: 'shoes_none' }
-    };
+      // Reset Top Nav Buttons
+      const topBtns = ['tabAppBtn', 'tabHomeBtn', 'tabFinanceBtn', 'tabHealthBtn', 'tabEmailsBtn', 'tabWidgetBtn'];
+      topBtns.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700';
+      });
 
-    function switchView(mode) {
-      if (mode === 'app') {
+      // Reset Bottom Nav Buttons
+      const navBtns = ['navBtn-app', 'navBtn-home', 'navBtn-finance', 'navBtn-health', 'navBtn-emails', 'navBtn-widget'];
+      navBtns.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.className = 'flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform';
+      });
+
+      if (viewName === 'app') {
         document.getElementById('viewApp').classList.remove('hidden');
-        document.getElementById('viewWidget').classList.add('hidden');
         document.getElementById('tabAppBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('tabWidgetBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700';
-      } else {
-        document.getElementById('viewApp').classList.add('hidden');
+        document.getElementById('navBtn-app').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+      } else if (viewName === 'home') {
+        document.getElementById('viewHome').classList.remove('hidden');
+        document.getElementById('tabHomeBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
+        document.getElementById('navBtn-home').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+      } else if (viewName === 'finance') {
+        document.getElementById('viewFinance').classList.remove('hidden');
+        document.getElementById('tabFinanceBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
+        document.getElementById('navBtn-finance').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+      } else if (viewName === 'health') {
+        document.getElementById('viewHealth').classList.remove('hidden');
+        document.getElementById('tabHealthBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
+        document.getElementById('navBtn-health').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+      } else if (viewName === 'emails') {
+        document.getElementById('viewEmail').classList.remove('hidden');
+        document.getElementById('tabEmailsBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
+        document.getElementById('navBtn-emails').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+      } else if (viewName === 'widget') {
         document.getElementById('viewWidget').classList.remove('hidden');
         document.getElementById('tabWidgetBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('tabAppBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700';
+        document.getElementById('navBtn-widget').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
       }
     }
 
-    function getFoodByMins(mins) {
-      if (mins < 20) return FOOD_TIERS[0];
-      if (mins >= 120) return FOOD_TIERS[11];
-      const idx = Math.floor(mins / 10) - 1;
-      return FOOD_TIERS[Math.min(idx, FOOD_TIERS.length - 1)];
-    }
-
-    function updateDuration() {
-      const h = parseInt(document.getElementById('inputHours').value) || 0;
-      const m = parseInt(document.getElementById('inputMinutes').value) || 0;
-      currentMinutes = h * 60 + m;
-      document.getElementById('displayTotalTime').innerText = currentMinutes + ' phút';
-
-      const food = getFoodByMins(currentMinutes);
-      document.getElementById('foodCardIcon').innerText = food.icon;
-      document.getElementById('foodCardName').innerText = food.name;
-      document.getElementById('foodCardWeight').innerText = food.range;
-      document.getElementById('foodCardDesc').innerText = `Cấp ${food.tier}/12 (${food.mins} phút) · ${food.desc}`;
-
-      document.getElementById('mapFoodIcon').innerText = food.icon;
-      document.getElementById('mapFoodName').innerText = food.name;
-      document.getElementById('mapFoodWeight').innerText = food.range;
-      document.getElementById('antCarriedFood').innerText = food.icon;
-      document.getElementById('hudTierPill').innerText = `Cấp ${food.tier}/12`;
-    }
-
-    function setQuickTime(m) {
-      document.getElementById('inputHours').value = Math.floor(m / 60);
-      document.getElementById('inputMinutes').value = m % 60;
-      document.getElementById('inputSeconds').value = 0;
-      updateDuration();
-    }
-
-    function startSession() {
-      alert(`🎉 [Android APK] Đã bắt đầu ca tập trung ${currentMinutes} phút! Chú kiến đang từ tổ tiến về kho thức ăn nhặt mồi.`);
-    }
-
-    function openModal(id) {
-      if (id === 'wardrobe') {
-        renderWardrobeList('skins');
+    function openModal(name) {
+      if (name === 'wardrobe') {
         document.getElementById('modalWardrobe').classList.remove('hidden');
-      } else if (id === 'vocab') {
+        renderWardrobeList(activeCategory);
+      } else if (name === 'vocab') {
         document.getElementById('modalVocab').classList.remove('hidden');
-      } else if (id === 'standby') {
+      } else if (name === 'standby') {
         document.getElementById('modalStandby').classList.remove('hidden');
+        startStandbyLoop();
       }
     }
 
-    function closeModal(id) {
-      if (id === 'wardrobe') document.getElementById('modalWardrobe').classList.add('hidden');
-      if (id === 'vocab') document.getElementById('modalVocab').classList.add('hidden');
-      if (id === 'standby') document.getElementById('modalStandby').classList.add('hidden');
+    function closeModal(name) {
+      if (name === 'wardrobe') document.getElementById('modalWardrobe').classList.add('hidden');
+      if (name === 'vocab') document.getElementById('modalVocab').classList.add('hidden');
+      if (name === 'standby') {
+        document.getElementById('modalStandby').classList.add('hidden');
+        stopStandbyLoop();
+      }
     }
 
+    // Dữ liệu từ vựng TOEIC ngẫu nhiên
+    const SAMPLE_WORDS = [
+      { word: 'collaboration', phonetic: '/kəˌlæb.əˈreɪ.ʃən/', meaning: 'sự cộng tác, hợp tác làm việc', example: 'Effective collaboration among teams increases project success.' },
+      { word: 'negotiate', phonetic: '/nɪˈɡoʊ.ʃi.eɪt/', meaning: 'thương lượng, đàm phán hợp đồng', example: 'They negotiated a five-year contract with international suppliers.' },
+      { word: 'revenue', phonetic: '/ˈrev.ə.nuː/', meaning: 'doanh thu, tiền thu về', example: 'The annual revenue increased by 20% thanks to automation.' },
+      { word: 'deadline', phonetic: '/ˈded.laɪn/', meaning: 'hạn chót hoàn thành nhiệm vụ', example: 'Everyone is working focused to meet the launch deadline.' },
+      { word: 'productivity', phonetic: '/ˌprɒd.ʌkˈtɪv.ə.ti/', meaning: 'năng suất làm việc', example: 'Focus sessions with Life OS greatly boost personal productivity.' }
+    ];
+
+    let currentWordIdx = 0;
+    let standbyTimerSec = 30;
+    let standbyInterval = null;
+
+    function nextRandomWord() {
+      currentWordIdx = Math.floor(Math.random() * SAMPLE_WORDS.length);
+      const w = SAMPLE_WORDS[currentWordIdx];
+      document.getElementById('standbyWord').innerText = w.word;
+      document.getElementById('standbyPhonetic').innerText = w.phonetic;
+      document.getElementById('standbyMeaning').innerText = w.meaning;
+      document.getElementById('standbyExample').innerText = `"${w.example}"`;
+      standbyTimerSec = 30;
+      document.getElementById('standbyTimer').innerText = `${standbyTimerSec}s`;
+    }
+
+    function startStandbyLoop() {
+      nextRandomWord();
+      if (standbyInterval) clearInterval(standbyInterval);
+      standbyInterval = setInterval(() => {
+        standbyTimerSec--;
+        if (standbyTimerSec <= 0) {
+          nextRandomWord();
+        } else {
+          document.getElementById('standbyTimer').innerText = `${standbyTimerSec}s`;
+        }
+      }, 1000);
+    }
+
+    function stopStandbyLoop() {
+      if (standbyInterval) clearInterval(standbyInterval);
+    }
+
+    // Quản lý Bảng Thời Gian Đã Đi & Hành trình
+    function resetCurrentSession() {
+      if (confirm('Bạn có chắc chắn muốn Dừng & Đặt lại ca tập trung này? Kiến sẽ trở về Tổ bắt đầu lại từ 00:00.')) {
+        document.getElementById('liveElapsedClock').innerText = '00:00:00';
+        alert('✅ Đã đặt lại ca tập trung! Kiến đã quay về hang đất sẵn sàng cho ca mới.');
+      }
+    }
+
+    function clearFocusHistory() {
+      alert('Đã xóa toàn bộ lịch sử tập trung trong máy!');
+    }
+
+    // Danh mục Tủ đồ
     const WARDROBE_ITEMS = {
       skins: [
-        { id: 'skin_worker', name: 'Kiến Thợ Cần Cù', cost: 0, icon: '🐜', color: '#262626', desc: 'Kiến thợ nguyên bản màu đen bóng.' },
-        { id: 'skin_fire', name: 'Kiến Lửa Chiến Binh', cost: 30, icon: '🐜', color: '#dc2626', desc: 'Kiến lửa đỏ rực rỡ hăng say.' },
-        { id: 'skin_golden', name: 'Kiến Chúa Ánh Vàng', cost: 250, icon: '🐜', color: '#d97706', desc: 'Dát vàng hoàng gia lấp lánh.' }
+        { id: 'skin_default', name: 'Kiến Đen Cần Cù', icon: '🐜', cost: 0, desc: 'Bền bỉ, năng suất và kỷ luật.' },
+        { id: 'skin_fire', name: 'Kiến Lửa Chiến Binh', icon: '🔥', cost: 60, desc: 'Tốc độ x2 khi tập trung cao độ.' },
+        { id: 'skin_golden', name: 'Kiến Vàng Hoàng Gia', icon: '👑', cost: 150, desc: 'Tăng 20% thức ăn mang về tổ.' }
       ],
       hats: [
-        { id: 'hat_none', name: 'Không đội mũ', cost: 0, icon: '❌', desc: 'Để đầu trần tự nhiên.' },
-        { id: 'hat_leaf', name: 'Mũ Lá Tươi Mát', cost: 15, icon: '🍃', desc: 'Chiếc lá xanh che mát.' },
-        { id: 'hat_straw', name: 'Mũ Rơm Đồng Quê', cost: 45, icon: '👒', desc: 'Phong cách thợ gặt chăm chỉ.' },
-        { id: 'hat_crown', name: 'Vương Miện Hoàng Đế', cost: 500, icon: '👑', desc: 'Vương miện vàng nạm ngọc.' }
+        { id: 'hat_none', name: 'Không đội mũ', icon: '❌', cost: 0, desc: 'Đầu trần mát mẻ' },
+        { id: 'hat_leaf', name: 'Mũ Chiếc Lá Xanh', icon: '🍃', cost: 20, desc: 'Che nắng khi tha mồi xa' },
+        { id: 'hat_cap', name: 'Mũ Lưỡi Trai Sport', icon: '🧢', cost: 40, desc: 'Năng động cho ca sáng' },
+        { id: 'hat_crown', name: 'Vương Miện Chúa', icon: '👑', cost: 100, desc: 'Đặc quyền thủ lĩnh đàn kiến' }
       ],
       outfits: [
-        { id: 'outfit_none', name: 'Mặc định', cost: 0, icon: '🐜', desc: 'Không mặc thêm áo.' },
-        { id: 'outfit_backpack', name: 'Balo Du Lịch', cost: 25, icon: '🎒', desc: 'Balo mini đựng hạt giống.' },
-        { id: 'outfit_cape', name: 'Áo Choàng Siêu Nhân', cost: 180, icon: '🦸', desc: 'Tung bay trong gió.' }
+        { id: 'outfit_none', name: 'Không mặc áo', icon: '❌', cost: 0, desc: 'Thoải mái tự nhiên' },
+        { id: 'outfit_backpack', name: 'Balo Cứu Sinh', icon: '🎒', cost: 50, desc: 'Chứa thêm thức ăn về tổ' },
+        { id: 'outfit_suit', name: 'Bộ Suit Doanh Nhân', icon: '👔', cost: 80, desc: 'Tập trung chuyên nghiệp' }
       ],
       shoes: [
-        { id: 'shoes_none', name: 'Chân trần', cost: 0, icon: '🐾', desc: 'Tiếp đất tự nhiên.' },
-        { id: 'shoes_boots', name: 'Ủng Da Leo Rừng', cost: 20, icon: '🥾', desc: 'Bám chắc sườn dốc.' },
-        { id: 'shoes_rocket', name: 'Giày Phản Lực', cost: 320, icon: '🚀', desc: 'Lướt gió siêu thanh.' }
+        { id: 'shoes_none', name: 'Chân trần', icon: '❌', cost: 0, desc: 'Bám đất chắc chắn' },
+        { id: 'shoes_sneakers', name: 'Giày Sneaker Thể Thao', icon: '👟', cost: 45, desc: 'Bước chạy êm ái' }
       ]
+    };
+
+    let inventory = {
+      totalFoodMg: 50,
+      equipped: { skin: 'skin_default', hat: 'hat_leaf', outfit: 'outfit_none', shoes: 'shoes_none' },
+      unlocked: ['skin_default', 'hat_none', 'hat_leaf', 'outfit_none', 'shoes_none']
     };
 
     let activeCategory = 'skins';
@@ -662,6 +1175,24 @@
       document.getElementById('inputNewWord').value = '';
       document.getElementById('inputNewMeaning').value = '';
       document.getElementById('inputNewExample').value = '';
+    }
+
+    function setQuickTime(mins) {
+      document.getElementById('inputHours').value = Math.floor(mins / 60);
+      document.getElementById('inputMinutes').value = mins % 60;
+      document.getElementById('inputSeconds').value = 0;
+      updateDuration();
+    }
+
+    function updateDuration() {
+      const h = parseInt(document.getElementById('inputHours').value || 0, 10);
+      const m = parseInt(document.getElementById('inputMinutes').value || 0, 10);
+      const totalMins = h * 60 + m;
+      document.getElementById('displayTotalTime').innerText = `${totalMins} phút`;
+    }
+
+    function startSession() {
+      alert('🐜 Bắt đầu ca tập trung! Phiên cũ đã được reset sạch, kiến bắt đầu chạy từ Tổ.');
     }
 
     updateDuration();
