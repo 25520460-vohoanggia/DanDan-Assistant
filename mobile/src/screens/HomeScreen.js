@@ -25,6 +25,43 @@ export default function HomeScreen({ user, weather, schedules, timers, refreshin
               <Text style={styles.adviceTitle}>{weather.advice.headline}</Text>
               <Text style={styles.adviceDetail}>{weather.advice.detail}</Text>
             </View>
+
+            {/* DỰ BÁO THEO GIỜ - TRƯỢT SANG TRÁI ĐỂ XEM TIẾP */}
+            {weather.upcomingHours && weather.upcomingHours.length > 0 && (
+              <View style={{ marginTop: 14 }}>
+                <Text style={styles.hourlyHeading}>Dự báo theo giờ (Trượt để xem):</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
+                >
+                  {weather.upcomingHours.map((h, idx) => {
+                    const timeStr = h.time ? (h.time.includes('T') ? h.time.split('T')[1].slice(0, 5) : h.time.slice(11, 16)) : '--:--';
+                    const isFirst = idx === 0;
+                    return (
+                      <View
+                        key={h.time || idx}
+                        style={[
+                          styles.hourTile,
+                          isFirst && { borderColor: COLORS.primary, backgroundColor: COLORS.primarySoft }
+                        ]}
+                      >
+                        <Text style={[styles.hourTileTime, isFirst && { color: COLORS.primary, fontWeight: '700' }]}>
+                          {isFirst ? 'Bây giờ' : timeStr}
+                        </Text>
+                        <Text style={{ fontSize: 18, marginVertical: 3 }}>
+                          {h.rainProb > 40 ? '🌧️' : (h.icon?.includes('rain') ? '🌦️' : '☀️')}
+                        </Text>
+                        <Text style={styles.hourTileTemp}>{Math.round(h.tempC)}°</Text>
+                        <Text style={[styles.hourTileRain, h.rainProb > 30 && { color: '#0284c7', fontWeight: '700' }]}>
+                          {h.rainProb > 0 ? `Mưa ${h.rainProb}%` : 'Khô ráo'}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
           </>
         ) : (
           <Text style={styles.muted}>Đang tải thời tiết...</Text>
@@ -82,6 +119,21 @@ const styles = StyleSheet.create({
   },
   adviceTitle: { color: COLORS.text, fontWeight: '700', fontSize: 13.5 },
   adviceDetail: { color: COLORS.muted, fontSize: 12.5, marginTop: 4, lineHeight: 18 },
+  hourlyHeading: { fontSize: 11, fontWeight: '700', color: COLORS.muted, textTransform: 'uppercase', marginBottom: 8, letterSpacing: 0.5 },
+  hourTile: {
+    width: 68,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.subtleBorder,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  hourTileTime: { fontSize: 11, color: COLORS.muted, fontWeight: '600' },
+  hourTileTemp: { fontSize: 14, fontWeight: '800', color: COLORS.text, marginVertical: 1 },
+  hourTileRain: { fontSize: 9.5, color: COLORS.muted },
   row: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: COLORS.subtleBorder },
   rowTitle: { color: COLORS.text, fontWeight: '500', fontSize: 15 },
   muted: { color: COLORS.subtle, fontSize: 12.5, marginTop: 2 }

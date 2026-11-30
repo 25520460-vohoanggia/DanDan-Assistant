@@ -40,6 +40,16 @@ import {
 } from '../data/antCustomData';
 
 const STANDBY_KEY = 'life_os_ant_standby_enabled';
+const FOCUS_HISTORY_KEY = 'life_os_mobile_focus_history_v2';
+
+function formatElapsed(elapsedSeconds) {
+  if (!elapsedSeconds || elapsedSeconds <= 0) return '00:00:00';
+  const s = Math.floor(elapsedSeconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  return [h, m, ss].map((v) => String(v).padStart(2, '0')).join(':');
+}
 
 const PRESET_DURATIONS = [
   { label: '5 phút', seconds: 5 * 60 },
@@ -311,6 +321,7 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
   const [selectedTopic, setSelectedTopic] = useState('Tất cả');
   const [inventory, setInventory] = useState(DEFAULT_INVENTORY);
   const [wardrobeTab, setWardrobeTab] = useState('skins');
+  const [sessionHistory, setSessionHistory] = useState([]);
 
   // Form input từ vựng mới
   const [newWord, setNewWord] = useState('');
@@ -320,7 +331,7 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
   const [newExample, setNewExample] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
 
-  // Load preferences, inventory & vocabulary
+  // Load preferences, inventory, history & vocabulary
   useEffect(() => {
     AsyncStorage.getItem(STANDBY_KEY).then((val) => {
       if (val !== null) setStandbyEnabled(val === 'true');
@@ -328,6 +339,14 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
 
     getAntInventory().then((inv) => {
       setInventory(inv);
+    });
+
+    AsyncStorage.getItem(FOCUS_HISTORY_KEY).then((raw) => {
+      if (raw) {
+        try {
+          setSessionHistory(JSON.parse(raw));
+        } catch {}
+      }
     });
 
     loadEnglishWords().then((list) => {
@@ -357,6 +376,32 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
   const activeTimer = useMemo(() => {
     return timers.find((t) => t.status === 'running') || null;
   }, [timers]);
+
+  const topDuration = activeTimer ? (activeTimer.durationSeconds || totalSeconds || 1500) : totalSeconds || 1500;
+  const topRemaining = activeTimer
+    ? Math.max(0, Math.round((new Date(activeTimer.targetTime).getTime() - Date.now()) / 1000))
+    : 0;
+  const elapsedSeconds = activeTimer
+    ? Math.min(topDuration, Math.max(0, topDuration - topRemaining))
+    : 0;
+  const progress = activeTimer ? Math.min(1, Math.max(0, 1 - topRemaining / topDuration)) : 0;
+
+  const todayRecords = useMemo(() => {
+    const now = new Date();
+    return sessionHistory.filter((s) => {
+      if (!s.completedAt) return false;
+      const d = new Date(s.completedAt);
+      return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
+  }, [sessionHistory]);
+
+  const todayCompletedMinutes = useMemo(() => {
+    return todayRecords.reduce((sum, s) => sum + Math.round((s.durationSeconds || 0) / 60), 0);
+  }, [todayRecords]);
+
+  const todayTotalFoodMg = useMemo(() => {
+    return todayRecords.reduce((sum, s) => sum + (Number(s.foodMg) || 0), 0);
+  }, [todayRecords]);
 
   const pickNextWord = useCallback(() => {
     if (!vocabulary || vocabulary.length === 0) return;
@@ -423,6 +468,22 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
         const foodEarned = getFoodByMinutes(mins);
         const updatedInv = await addFoodEarnings(foodEarned.avgMg);
         setInventory({ ...updatedInv });
+
+        // Ghi vào lịch sử ca tập trung
+        const record = {
+          id: `sess-${Date.now()}`,
+          label: timerObj.label || 'Tập trung xây tổ',
+          durationSeconds: timerObj.durationSeconds || 1500,
+          completedAt: new Date().toISOString(),
+          foodName: foodEarned.name,
+          foodMg: foodEarned.avgMg,
+          foodIcon: foodEarned.icon
+        };
+        setSessionHistory((prev) => {
+          const next = [record, ...prev].slice(0, 50);
+          AsyncStorage.setItem(FOCUS_HISTORY_KEY, JSON.stringify(next));
+          return next;
+        });
       }
 
       await mobileApi.deleteTimer(id);
@@ -574,6 +635,132 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
         colors={colors}
         onOpenWardrobe={() => setShowWardrobeModal(true)}
       />
+
+      {/* ── BẢNG THỜI GIAN ĐÃ ĐI & HIỆU SUẤT TẬP TRUNG ── */}
+      <View style={[styles.card, { borderColor: activeTimer ? colors.primary : colors.subtleBorder }]}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+          <Text style={[styles.cardTitle, { color: colors.primary, marginBottom: 0 }]}>
+            ⏱️ Bảng Thời Gian Đã Đi
+          </Text>
+          <View style={{
+            paddingHorizontal: 8,
+            paddingVertical: 2,
+            borderRadius: 12,
+            backgroundColor: activeTimer ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.12)'
+          }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: activeTimer ? '#10b981' : colors.textMuted }}>
+              {activeTimer ? '● Đang chạy' : '○ Sẵn sàng'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Đồng hồ số lớn thời gian đã tập trung */}
+        <View style={{
+          padding: 14,
+          borderRadius: 16,
+          backgroundColor: activeTimer ? 'rgba(124, 58, 237, 0.08)' : colors.card,
+          borderWidth: 1,
+          borderColor: activeTimer ? 'rgba(124, 58, 237, 0.3)' : colors.subtleBorder,
+          alignItems: 'center',
+          marginBottom: 10
+        }}>
+          <Text style={{ fontSize: 10.5, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' }}>
+            {activeTimer ? 'Thời gian đã tập trung' : 'Thời gian phiên đã chọn'}
+          </Text>
+          <Text style={{ fontSize: 32, fontWeight: '800', color: colors.primary, marginVertical: 3 }}>
+            {activeTimer ? formatElapsed(elapsedSeconds) : formatElapsed(totalSeconds)}
+          </Text>
+          <Text style={{ fontSize: 12, color: colors.textSecondary }}>
+            {activeTimer
+              ? `Mục tiêu: ${Math.round(topDuration / 60)} phút • Còn lại: ${Math.floor(topRemaining / 60)}m ${topRemaining % 60}s`
+              : `Dự kiến: ${activeFood.name} (${activeFood.weightRange})`}
+          </Text>
+
+          {/* Thanh % tiến độ */}
+          <View style={{ width: '100%', height: 6, backgroundColor: 'rgba(124, 58, 237, 0.15)', borderRadius: 99, overflow: 'hidden', marginTop: 8, marginBottom: 6 }}>
+            <View style={{ height: '100%', width: `${Math.round(progress * 100)}%`, backgroundColor: colors.primary, borderRadius: 99 }} />
+          </View>
+
+          <Text style={{ fontSize: 11.5, fontWeight: '600', color: colors.text }}>
+            {activeTimer
+              ? (progress < 0.5 ? `🚀 Kiến đang chạy đến kho (${Math.round(progress * 100)}%)` : `🎒 Kiến đang tha ${activeFood.name} về tổ (${Math.round(progress * 100)}%)`)
+              : 'Kiến sẵn sàng tại Tổ. Hãy cuộn giờ và bấm Bắt đầu!'}
+          </Text>
+
+          {activeTimer ? (
+            <TouchableOpacity
+              style={{
+                marginTop: 10,
+                width: '100%',
+                paddingVertical: 7,
+                borderRadius: 10,
+                borderWidth: 1,
+                borderColor: 'rgba(239, 68, 68, 0.4)',
+                backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                alignItems: 'center'
+              }}
+              onPress={() => handleCompleteTimer(activeTimer.id)}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#ef4444' }}>
+                ⏹ Dừng & Đặt lại ca này
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Thống kê 3 ô hôm nay */}
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>
+          <View style={{ flex: 1, padding: 8, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.subtleBorder, alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: colors.text }}>{todayCompletedMinutes}p</Text>
+            <Text style={{ fontSize: 10, color: colors.textMuted }}>Đã làm hôm nay</Text>
+          </View>
+          <View style={{ flex: 1, padding: 8, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.subtleBorder, alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#d97706' }}>{todayTotalFoodMg} mg</Text>
+            <Text style={{ fontSize: 10, color: colors.textMuted }}>Thức ăn về kho</Text>
+          </View>
+          <View style={{ flex: 1, padding: 8, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.subtleBorder, alignItems: 'center' }}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: '#10b981' }}>{todayRecords.length} ca</Text>
+            <Text style={{ fontSize: 10, color: colors.textMuted }}>Đã hoàn thành</Text>
+          </View>
+        </View>
+
+        {/* Lịch sử ca gần đây */}
+        {sessionHistory.length > 0 && (
+          <View style={{ marginTop: 4 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textMuted }}>
+                Lịch sử gần đây ({sessionHistory.length}):
+              </Text>
+              <TouchableOpacity onPress={() => {
+                setSessionHistory([]);
+                AsyncStorage.removeItem(FOCUS_HISTORY_KEY);
+              }}>
+                <Text style={{ fontSize: 10.5, color: '#ef4444' }}>Xóa lịch sử</Text>
+              </TouchableOpacity>
+            </View>
+            {sessionHistory.slice(0, 3).map((item) => (
+              <View key={item.id} style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                paddingVertical: 5,
+                borderTopWidth: 1,
+                borderTopColor: colors.subtleBorder
+              }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontSize: 14 }}>{item.foodIcon || '🌾'}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
+                    {item.label} ({Math.round(item.durationSeconds / 60)}p)
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#d97706' }}>
+                  +{item.foodMg || 0} mg
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
 
       {/* Main Setup Card: iPhone Drum Wheel Picker */}
       <View style={[styles.card, { borderColor: colors.subtleBorder }]}>
