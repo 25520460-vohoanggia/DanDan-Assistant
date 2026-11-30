@@ -49,11 +49,13 @@ import EmailScreen from './src/screens/EmailScreen';
 import FinanceScreen from './src/screens/FinanceScreen';
 import HealthScreen from './src/screens/HealthScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import ChatbotScreen from './src/screens/ChatbotScreen';
 
 const DRAWER_WIDTH = Math.min(280, Math.round(Dimensions.get('window').width * 0.78));
 
 const MENU_ITEMS = [
   { id: 'home', label: 'Tổng quan', title: 'Tổng quan' },
+  { id: 'chatbot', label: 'Trợ lý AI Chatbot', title: 'Trợ lý AI Thông minh (Offline NLP)' },
   { id: 'schedules', label: 'Lịch hẹn', title: 'Lịch hẹn' },
   { id: 'timers', label: 'Tập trung', title: 'Tập trung & Xây tổ kiến' },
   { id: 'finance', label: 'Thu chi & Ví', title: 'Thu chi & Ví điện tử' },
@@ -378,6 +380,14 @@ function MainApp() {
                 onRefresh={() => loadAll({ force: true })}
               />
             )}
+            {tab === 'chatbot' && (
+              <ChatbotScreen
+                onActionTriggered={(targetTab) => {
+                  setTab(targetTab);
+                  loadAll({ force: true });
+                }}
+              />
+            )}
             {tab === 'schedules' && (
               <ScheduleScreen
                 schedules={schedules}
@@ -425,6 +435,16 @@ function MainApp() {
               <Text style={{ fontSize: 18 }}>🏠</Text>
               <Text style={[styles.bottomBarLabel, { color: tab === 'home' ? colors.primary : colors.textMuted }, tab === 'home' && { fontWeight: '700' }]}>
                 Tổng quan
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.bottomBarItem}
+              onPress={() => setTab('chatbot')}
+            >
+              <Text style={{ fontSize: 18 }}>🤖</Text>
+              <Text style={[styles.bottomBarLabel, { color: tab === 'chatbot' ? colors.primary : colors.textMuted }, tab === 'chatbot' && { fontWeight: '700' }]}>
+                Trợ lý AI
               </Text>
             </TouchableOpacity>
 

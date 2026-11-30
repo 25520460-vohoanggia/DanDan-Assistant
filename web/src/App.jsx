@@ -17,7 +17,8 @@ import {
   Wallet,
   Heart,
   Moon,
-  Sun
+  Sun,
+  Bot
 } from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import { applyWebTheme, getSavedWebThemeColor } from './theme';
@@ -32,6 +33,7 @@ import FinanceSection from './components/FinanceSection';
 import HealthSection from './components/HealthSection';
 import DashboardEmailCard from './components/DashboardEmailCard';
 import DashboardNewsCard from './components/DashboardNewsCard';
+import ChatbotSection from './components/ChatbotSection';
 import './focus-styles.css';
 
 const SECTION_META = {
@@ -39,6 +41,12 @@ const SECTION_META = {
     navLabel: 'Tổng quan',
     crumb: 'Tổng quan',
     subtitle: ''
+  },
+  chatbot: {
+    navLabel: 'Trợ lý AI',
+    crumb: 'Trợ lý AI Chatbot',
+    title: 'Trợ lý AI Thông minh (Offline NLP)',
+    subtitle: 'Tự động đọc hiểu ngôn ngữ tiếng Việt để bóc tách Lịch hẹn, phân loại Thu chi ví và Sắp xếp email theo mức độ ưu tiên.'
   },
   schedules: {
     navLabel: 'Lịch hẹn',
@@ -241,6 +249,7 @@ export default function App() {
 
   const navItems = [
     { id: 'dashboard', label: SECTION_META.dashboard.navLabel, icon: LayoutDashboard },
+    { id: 'chatbot', label: SECTION_META.chatbot.navLabel, icon: Bot },
     { id: 'schedules', label: SECTION_META.schedules.navLabel, icon: Calendar, count: activeSchedulesCount },
     { id: 'timers', label: SECTION_META.timers.navLabel, icon: Target, count: runningTimersCount },
     { id: 'finance', label: SECTION_META.finance.navLabel, icon: Wallet },
@@ -418,6 +427,7 @@ export default function App() {
           </div>
         )}
 
+        {tab === 'chatbot' && <ChatbotSection onActionCompleted={loadAll} onNavigateTab={selectTab} />}
         {tab === 'schedules' && <ScheduleSection schedules={schedules} onReload={loadAll} />}
         {tab === 'timers' && <FocusSection timers={timers} onReload={loadAll} />}
         {tab === 'finance' && <FinanceSection />}

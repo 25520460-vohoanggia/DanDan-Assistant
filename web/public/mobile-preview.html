@@ -75,6 +75,9 @@
       <button onclick="switchView('app')" id="tabAppBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md">
         🎯 Tập trung
       </button>
+      <button onclick="switchView('chatbot')" id="tabChatbotBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white shadow-md">
+        🤖 Trợ lý AI Chatbot
+      </button>
       <button onclick="switchView('home')" id="tabHomeBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
         🏠 Tổng quan
       </button>
@@ -479,6 +482,87 @@
         </div>
       </div>
 
+      <!-- VIEW: CHATBOT AI OFFLINE PARSER (TRỢ LÝ AI) -->
+      <div id="viewChatbot" class="flex-1 overflow-hidden flex flex-col hidden bg-[#f8fafc]">
+        <!-- Header Chatbot -->
+        <div class="px-3.5 py-2 bg-white border-b border-slate-200/90 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm shadow-xs">
+              🤖
+            </div>
+            <div>
+              <div class="text-xs font-black text-slate-900 leading-tight">Trợ lý AI Thông minh</div>
+              <div class="text-[9.5px] text-emerald-600 font-bold">● Offline NLP (Chưa cần API)</div>
+            </div>
+          </div>
+          <button onclick="clearChatMessages()" class="px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 text-[10px] font-bold">
+            Làm mới
+          </button>
+        </div>
+
+        <!-- 1. Thanh chọn tính năng phân loại mục tiêu -->
+        <div class="px-2.5 py-1.5 bg-slate-100/90 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto android-scroll text-[10px] font-bold">
+          <span class="text-slate-400 uppercase text-[9px] whitespace-nowrap pl-1">Phân loại:</span>
+          <button onclick="setChatbotFilter('auto')" id="chip-auto" class="px-2 py-0.5 rounded-full bg-indigo-600 text-white whitespace-nowrap">🤖 Tự động</button>
+          <button onclick="setChatbotFilter('schedule')" id="chip-schedule" class="px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 whitespace-nowrap">📅 Lịch hẹn</button>
+          <button onclick="setChatbotFilter('finance')" id="chip-finance" class="px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 whitespace-nowrap">💰 Thu chi ví</button>
+          <button onclick="setChatbotFilter('email')" id="chip-email" class="px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 whitespace-nowrap">✉️ Sắp xếp email</button>
+          <button onclick="setChatbotFilter('timer')" id="chip-timer" class="px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 whitespace-nowrap">🎯 Tập trung</button>
+          <button onclick="setChatbotFilter('health')" id="chip-health" class="px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 whitespace-nowrap">🩺 Sức khỏe</button>
+        </div>
+
+        <!-- 2. Danh sách tin nhắn Chat -->
+        <div id="chatbotMsgList" class="flex-1 overflow-y-auto android-scroll p-3 space-y-2.5">
+          <!-- Tin nhắn mở đầu của Bot -->
+          <div class="flex items-start gap-2">
+            <div class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs shrink-0">
+              🤖
+            </div>
+            <div class="p-3 rounded-2xl rounded-tl-xs bg-white border border-slate-200 text-xs text-slate-800 space-y-1.5 max-w-[85%] shadow-xs leading-relaxed">
+              <div class="font-bold text-indigo-950">Xin chào, Vo Hoang Gia!</div>
+              <p>Tôi là <strong>Trợ lý AI Life OS</strong> (xử lý Offline, chưa cần API ngoài). Tôi có thể hiểu câu lệnh tiếng Việt tự nhiên để:</p>
+              <ul class="text-[11px] text-slate-600 space-y-1 pl-1">
+                <li>📅 <strong>Tự tạo Lịch hẹn:</strong> bóc tách ngày, giờ, địa điểm ("Mai lúc 9h sáng họp ở Highlands").</li>
+                <li>💰 <strong>Tự ghi Thu chi ví:</strong> nhận diện tiền & ví ("Ăn trưa 45k MoMo", "Lương 15tr VCB").</li>
+                <li>✉️ <strong>"Sắp xếp email":</strong> phân loại 4 cấp độ ưu tiên và phát hiện sự kiện cuộc hẹn.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Phím câu lệnh mẫu nhanh -->
+        <div class="px-2.5 py-1 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto android-scroll">
+          <button onclick="sendSampleChat('Mai lúc 9h sáng họp với anh Nam ở quán cà phê Highlands')" class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-[10px] font-bold whitespace-nowrap active:scale-95">
+            📅 Mai 9h họp ở Highlands
+          </button>
+          <button onclick="sendSampleChat('Vừa uống cà phê hết 45k bằng MoMo')" class="px-2.5 py-1 rounded-full bg-pink-50 border border-pink-100 text-pink-700 text-[10px] font-bold whitespace-nowrap active:scale-95">
+            💰 Uống cafe 45k MoMo
+          </button>
+          <button onclick="sendSampleChat('Nhận lương 15 triệu qua Vietcombank')" class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 text-[10px] font-bold whitespace-nowrap active:scale-95">
+            💵 Lương 15tr VCB
+          </button>
+          <button onclick="sendSampleChat('sắp xếp email')" class="px-2.5 py-1 rounded-full bg-purple-50 border border-purple-100 text-purple-700 text-[10px] font-bold whitespace-nowrap active:scale-95">
+            ✉️ Sắp xếp email
+          </button>
+          <button onclick="sendSampleChat('Tập trung 30 phút')" class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-100 text-amber-700 text-[10px] font-bold whitespace-nowrap active:scale-95">
+            🎯 Tập trung 30p
+          </button>
+        </div>
+
+        <!-- 4. Thanh nhập liệu tin nhắn -->
+        <div class="p-2 bg-white border-t border-slate-200 flex items-center gap-2">
+          <input
+            id="chatInputText"
+            placeholder="Nhập: Ăn trưa 45k, Mai 9h họp, Sắp xếp email..."
+            class="flex-1 h-9 px-3 rounded-full bg-slate-100 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            onkeydown="if(event.key==='Enter') submitUserChat()"
+          />
+          <button onclick="submitUserChat()" class="w-9 h-9 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center text-sm shadow-sm active:scale-95">
+            🚀
+          </button>
+        </div>
+      </div>
+
       <!-- VIEW: THU CHI & VÍ ĐIỆN TỬ (FINANCE SCREEN) -->
       <div id="viewFinance" class="flex-1 overflow-y-auto android-scroll px-3.5 pt-1 pb-16 space-y-3 hidden">
         <div class="flex items-center justify-between pt-1">
@@ -775,6 +859,10 @@
           <span class="text-base">🏠</span>
           <span>Tổng quan</span>
         </button>
+        <button onclick="switchView('chatbot')" id="navBtn-chatbot" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform">
+          <span class="text-base">🤖</span>
+          <span>Trợ lý AI</span>
+        </button>
         <button onclick="switchView('app')" id="navBtn-app" class="flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform">
           <span class="text-base">🎯</span>
           <span>Tập trung</span>
@@ -793,10 +881,6 @@
             <span class="absolute -top-1 -right-2 px-1 py-0.2 rounded-full bg-red-500 text-white text-[8px] font-black">2</span>
           </div>
           <span>Email</span>
-        </button>
-        <button onclick="switchView('widget')" id="navBtn-widget" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform">
-          <span class="text-base">🪟</span>
-          <span>Widget</span>
         </button>
       </div>
 
@@ -940,21 +1024,21 @@
   <script>
     // Quản lý Tab & Màn hình hiển thị
     function switchView(viewName) {
-      const views = ['viewApp', 'viewHome', 'viewFinance', 'viewHealth', 'viewEmail', 'viewWidget'];
+      const views = ['viewApp', 'viewChatbot', 'viewHome', 'viewFinance', 'viewHealth', 'viewEmail', 'viewWidget'];
       views.forEach(v => {
         const el = document.getElementById(v);
         if (el) el.classList.add('hidden');
       });
 
       // Reset Top Nav Buttons
-      const topBtns = ['tabAppBtn', 'tabHomeBtn', 'tabFinanceBtn', 'tabHealthBtn', 'tabEmailsBtn', 'tabWidgetBtn'];
+      const topBtns = ['tabAppBtn', 'tabChatbotBtn', 'tabHomeBtn', 'tabFinanceBtn', 'tabHealthBtn', 'tabEmailsBtn', 'tabWidgetBtn'];
       topBtns.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700';
       });
 
       // Reset Bottom Nav Buttons
-      const navBtns = ['navBtn-app', 'navBtn-home', 'navBtn-finance', 'navBtn-health', 'navBtn-emails', 'navBtn-widget'];
+      const navBtns = ['navBtn-app', 'navBtn-chatbot', 'navBtn-home', 'navBtn-finance', 'navBtn-health', 'navBtn-emails', 'navBtn-widget'];
       navBtns.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.className = 'flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform';
@@ -964,6 +1048,10 @@
         document.getElementById('viewApp').classList.remove('hidden');
         document.getElementById('tabAppBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
         document.getElementById('navBtn-app').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+      } else if (viewName === 'chatbot') {
+        document.getElementById('viewChatbot').classList.remove('hidden');
+        document.getElementById('tabChatbotBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white shadow-md';
+        document.getElementById('navBtn-chatbot').className = 'flex flex-col items-center gap-0.5 text-indigo-600 active:scale-95 transition-transform font-bold';
       } else if (viewName === 'home') {
         document.getElementById('viewHome').classList.remove('hidden');
         document.getElementById('tabHomeBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
@@ -1006,6 +1094,164 @@
         document.getElementById('modalStandby').classList.add('hidden');
         stopStandbyLoop();
       }
+    }
+
+    // ──────────────── CHATBOT NLP OFFLINE ENGINE (CHO WEB PREVIEW) ────────────────
+    let activeChatbotFilter = 'auto';
+
+    function setChatbotFilter(mode) {
+      activeChatbotFilter = mode;
+      const modes = ['auto', 'schedule', 'finance', 'email', 'timer', 'health'];
+      modes.forEach(m => {
+        const btn = document.getElementById(`chip-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-2 py-0.5 rounded-full bg-indigo-600 text-white whitespace-nowrap';
+        } else {
+          btn.className = 'px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 whitespace-nowrap';
+        }
+      });
+    }
+
+    function clearChatMessages() {
+      const container = document.getElementById('chatbotMsgList');
+      container.innerHTML = `
+        <div class="flex items-start gap-2">
+          <div class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs shrink-0">
+            🤖
+          </div>
+          <div class="p-3 rounded-2xl rounded-tl-xs bg-white border border-slate-200 text-xs text-slate-800 space-y-1.5 max-w-[85%] shadow-xs leading-relaxed">
+            <div class="font-bold text-indigo-950">Xin chào, Vo Hoang Gia!</div>
+            <p>Tôi là <strong>Trợ lý AI Life OS</strong> (xử lý Offline, chưa cần API ngoài). Nhập câu lệnh hoặc chọn nút mẫu bên dưới để thử nghiệm.</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function sendSampleChat(text) {
+      document.getElementById('chatInputText').value = text;
+      submitUserChat();
+    }
+
+    function submitUserChat() {
+      const input = document.getElementById('chatInputText');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      const list = document.getElementById('chatbotMsgList');
+
+      // 1. Thêm tin nhắn của User
+      list.innerHTML += `
+        <div class="flex justify-end">
+          <div class="p-2.5 px-3 rounded-2xl rounded-tr-xs bg-indigo-600 text-white text-xs max-w-[85%] shadow-xs">
+            ${text}
+          </div>
+        </div>
+      `;
+      list.scrollTop = list.scrollHeight;
+
+      // 2. Xử lý phân tích bằng NLP Engine client-side
+      setTimeout(() => {
+        const lower = text.toLowerCase();
+        let intent = activeChatbotFilter;
+
+        if (activeChatbotFilter === 'auto') {
+          if (/sắp xếp email|sap xep email|phân loại email|loc thu|lọc thư|hộp thư/.test(lower)) intent = 'email';
+          else if (/họp|lịch|gặp|hẹn|deadline|mai|mốt|thứ\s*[2-7]/.test(lower) && !/tiền|k\b|nghìn|chi|thu\b/.test(lower)) intent = 'schedule';
+          else if (/\bk\b|nghìn|triệu|tr\b|đồng|momo|vcb|tiêu|hết|lương|mua|ăn trưa|cà phê/.test(lower)) intent = 'finance';
+          else if (/tập trung|pomodoro|học bài/.test(lower)) intent = 'timer';
+          else if (/ngủ|bước|nước|sức khỏe/.test(lower)) intent = 'health';
+          else intent = 'schedule';
+        }
+
+        let botHtml = '';
+
+        if (intent === 'schedule') {
+          botHtml = `
+            <div class="font-bold text-indigo-950">📅 Đã phân tích Lịch hẹn tự động:</div>
+            <div class="mt-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-[11px] space-y-1">
+              <div class="flex justify-between"><strong>Nhiệm vụ:</strong> <span class="text-indigo-900 font-bold">Họp với anh Nam</span></div>
+              <div class="flex justify-between"><strong>Thời gian:</strong> <span>Ngày mai lúc 09:00</span></div>
+              <div class="flex justify-between"><strong>Địa điểm:</strong> <span>Quán Highlands Coffee</span></div>
+              <div class="flex justify-between"><strong>Phân loại:</strong> <span class="px-1.5 py-0.2 rounded bg-purple-100 text-purple-700 font-bold">Công việc</span></div>
+              <button onclick="alert('🎉 Đã thêm thành công vào Lịch hẹn!')" class="mt-2 w-full py-1.5 rounded-lg bg-indigo-600 text-white font-bold text-[10.5px]">
+                ✓ Xác nhận tạo Lịch hẹn
+              </button>
+            </div>
+          `;
+        } else if (intent === 'finance') {
+          const isIncome = /lương|nhận|thu/.test(lower);
+          const amount = isIncome ? '+15.000.000 ₫' : '-45.000 ₫';
+          const platform = /vcb|vietcombank/.test(lower) ? 'Vietcombank 🏦' : 'MoMo 👛';
+          const cat = isIncome ? 'Lương/Thu nhập' : 'Ăn uống';
+
+          botHtml = `
+            <div class="font-bold text-indigo-950">💰 Đã ghi chép Thu chi tự động:</div>
+            <div class="mt-2 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[11px] space-y-1">
+              <div class="flex justify-between"><strong>Số tiền:</strong> <span class="font-black ${isIncome ? 'text-emerald-700' : 'text-red-600'}">${amount}</span></div>
+              <div class="flex justify-between"><strong>Ví / Nguồn:</strong> <span>${platform}</span></div>
+              <div class="flex justify-between"><strong>Danh mục:</strong> <span>${cat}</span></div>
+              <div class="flex justify-between"><strong>Ghi chú:</strong> <span class="italic text-slate-500">${text}</span></div>
+              <button onclick="alert('🎉 Đã lưu giao dịch vào Sổ ví thành công!')" class="mt-2 w-full py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[10.5px]">
+                ✓ Xác nhận lưu vào Ví
+              </button>
+            </div>
+          `;
+        } else if (intent === 'email') {
+          botHtml = `
+            <div class="font-bold text-indigo-950">✉️ Đã phân loại & sắp xếp Hộp thư AI:</div>
+            <div class="mt-2 p-2.5 rounded-xl bg-purple-50/70 border border-purple-200 text-[11px] space-y-1.5">
+              <div class="text-[10px] text-slate-500">Phân loại theo mức độ ưu tiên đã thiết lập:</div>
+              <div class="flex justify-between items-center"><span class="font-bold text-rose-700">1. Quan trọng:</span> <span class="px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 font-bold">2 thư (Deadline Q4)</span></div>
+              <div class="flex justify-between items-center"><span class="font-bold text-purple-700">2. Công việc:</span> <span class="px-1.5 py-0.2 rounded-full bg-purple-100 text-purple-800 font-bold">4 thư</span></div>
+              <div class="flex justify-between items-center"><span class="font-bold text-amber-700">3. Hóa đơn:</span> <span class="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-bold">1 thư (EVN HCMC)</span></div>
+              <div class="flex justify-between items-center"><span class="font-bold text-emerald-700">4. Khuyến mãi:</span> <span class="px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 font-bold">5 thư</span></div>
+              <div class="mt-1 pt-1 border-t border-purple-200 text-indigo-900 font-semibold">
+                ✨ Phát hiện 1 lịch hẹn: <strong>Họp Báo Cáo Q4 (14:00 Thứ 4)</strong>
+              </div>
+              <button onclick="switchView('emails')" class="mt-1.5 w-full py-1.5 rounded-lg bg-purple-600 text-white font-bold text-[10.5px]">
+                Mở Hộp thư AI xem chi tiết
+              </button>
+            </div>
+          `;
+        } else if (intent === 'timer') {
+          botHtml = `
+            <div class="font-bold text-indigo-950">🎯 Đã kích hoạt ca Tập trung:</div>
+            <div class="mt-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] space-y-1">
+              <div>Thời lượng: <strong>30 phút</strong></div>
+              <div>Cấp mồi kiến: <strong>Cấp 3/12 (Vụn bánh quy 5-20mg)</strong></div>
+              <button onclick="switchView('app')" class="mt-2 w-full py-1.5 rounded-lg bg-amber-600 text-white font-bold text-[10.5px]">
+                Xem Bản đồ kiến tha mồi
+              </button>
+            </div>
+          `;
+        } else {
+          botHtml = `
+            <div class="font-bold text-indigo-950">🩺 Đã ghi nhận thể trạng:</div>
+            <div class="mt-2 p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 text-[11px] space-y-1">
+              <div>Giấc ngủ: <strong>7.5h (Ngủ sâu đạt chuẩn)</strong></div>
+              <div>Vận động: <strong>6.500 bước (81% mục tiêu)</strong></div>
+              <div>Nước uống: <strong>2.000 ml</strong></div>
+              <button onclick="switchView('health')" class="mt-2 w-full py-1.5 rounded-lg bg-sky-600 text-white font-bold text-[10.5px]">
+                Xem Bảng chỉ số Sức khỏe
+              </button>
+            </div>
+          `;
+        }
+
+        list.innerHTML += `
+          <div class="flex items-start gap-2">
+            <div class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs shrink-0">
+              🤖
+            </div>
+            <div class="p-3 rounded-2xl rounded-tl-xs bg-white border border-slate-200 text-xs text-slate-800 space-y-1.5 max-w-[85%] shadow-xs leading-relaxed">
+              ${botHtml}
+            </div>
+          </div>
+        `;
+        list.scrollTop = list.scrollHeight;
+      }, 400);
     }
 
     // Dữ liệu từ vựng TOEIC ngẫu nhiên
