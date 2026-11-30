@@ -111,7 +111,7 @@
     <div id="androidScreen" class="relative w-full h-full bg-[#f8fafc] rounded-[40px] overflow-hidden flex flex-col">
       
       <!-- 1. ANDROID STATUS BAR (Đồng hồ góc trái, pin/sóng góc phải theo chuẩn Android) -->
-      <div class="h-10 px-5 pt-1.5 flex items-center justify-between text-xs font-bold text-slate-900 z-40 bg-transparent">
+      <div class="h-10 px-5 pt-1.5 flex items-center justify-between text-xs font-bold text-slate-900 z-40 bg-white/80 backdrop-blur-xs border-b border-slate-100/60">
         <span class="tracking-tight text-[13px] font-semibold">12:30</span>
         <div class="flex items-center gap-2">
           <span class="text-[10px] font-bold text-slate-600">5G</span>
@@ -125,6 +125,131 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- 1.1 ANDROID APP TOP HEADER (VỚI NÚT 3 GẠCH ☰ SỔ XUỐNG MỤC CÔNG CỤ) -->
+      <div class="h-12 px-3.5 bg-white/95 border-b border-slate-200/90 flex items-center justify-between z-30 shrink-0 shadow-2xs">
+        <div class="flex items-center gap-2.5">
+          <!-- Nút 3 gạch ☰ mở mục công cụ sổ xuống -->
+          <button onclick="toggleToolsDropdown()" id="androidHamburgerBtn" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-90 flex flex-col items-center justify-center gap-1 transition-all border border-slate-200/80 shadow-2xs" title="Mở danh mục công cụ sổ xuống">
+            <div class="w-4 h-0.5 bg-slate-700 rounded-full transition-transform duration-200 origin-center" id="hLine1"></div>
+            <div class="w-4 h-0.5 bg-slate-700 rounded-full transition-opacity duration-200" id="hLine2"></div>
+            <div class="w-4 h-0.5 bg-slate-700 rounded-full transition-transform duration-200 origin-center" id="hLine3"></div>
+          </button>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-black text-slate-900 tracking-tight" id="androidHeaderTitle">Tập trung kiến</span>
+              <span class="text-[8.5px] font-bold px-1.5 py-0.2 rounded-full bg-violet-100 text-violet-700">Life OS</span>
+            </div>
+            <div class="text-[9px] text-slate-400 font-medium" id="androidHeaderSubtitle">Chạm ☰ để sổ xuống công cụ</div>
+          </div>
+        </div>
+        
+        <!-- Nút Trạng thái & Mở sổ xuống nhanh -->
+        <button onclick="toggleToolsDropdown()" class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold transition-all active:scale-95 border border-slate-200/60 shadow-2xs">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Công cụ</span>
+          <span class="text-[8px] transition-transform duration-200" id="headerChevron">▼</span>
+        </button>
+      </div>
+
+      <!-- 1.2 MỤC CÔNG CỤ SỔ XUỐNG TỪ NÚT 3 GẠCH (☰) -->
+      <div id="androidToolsDropdown" class="absolute top-[88px] inset-x-0 bottom-14 z-50 bg-slate-900/50 backdrop-blur-xs transition-opacity duration-200 opacity-0 pointer-events-none flex flex-col justify-start">
+        <div id="androidToolsPanel" class="bg-white rounded-b-3xl shadow-2xl border-b border-slate-200/90 p-3.5 transition-transform duration-300 transform -translate-y-full max-h-[82%] overflow-y-auto">
+          <div class="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center text-xs font-black">☰</div>
+              <div>
+                <div class="text-[11px] font-black text-slate-900 uppercase tracking-wider">Danh mục công cụ Life OS</div>
+                <div class="text-[9.5px] text-slate-400">Chọn công cụ để mở ngay trên điện thoại</div>
+              </div>
+            </div>
+            <button onclick="toggleToolsDropdown(false)" class="w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-xs text-slate-500 font-bold active:scale-90">✕</button>
+          </div>
+
+          <!-- Grid 8 công cụ trong menu sổ xuống -->
+          <div class="grid grid-cols-2 gap-2">
+            <!-- 1. Tổng quan -->
+            <button onclick="selectToolAndClose('home', 'Tổng quan', 'Thời tiết, lịch, tin tức')" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-violet-50 border border-slate-200/80 hover:border-violet-300 flex items-start gap-2 text-left transition-all active:scale-95">
+              <span class="text-xl">🏠</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-slate-800">Tổng quan</div>
+                <div class="text-[9px] text-slate-500 leading-tight">Thời tiết & Tóm tắt</div>
+              </div>
+            </button>
+
+            <!-- 2. Trợ lý AI -->
+            <button onclick="selectToolAndClose('chatbot', 'Trợ lý AI (NLP)', 'Offline parser lịch, ví, email')" class="p-2.5 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/70 border border-indigo-200 flex items-start gap-2 text-left transition-all active:scale-95">
+              <span class="text-xl">🤖</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-indigo-950 flex items-center gap-1">
+                  <span>Trợ lý AI</span>
+                  <span class="text-[7.5px] px-1 bg-indigo-600 text-white rounded font-bold">NLP</span>
+                </div>
+                <div class="text-[9px] text-indigo-700 leading-tight">Lịch, ví, email offline</div>
+              </div>
+            </button>
+
+            <!-- 3. Tập trung kiến -->
+            <button onclick="selectToolAndClose('app', 'Tập trung kiến', 'Pomodoro tha mồi về tổ')" class="p-2.5 rounded-2xl bg-emerald-50/70 hover:bg-emerald-100/70 border border-emerald-200 flex items-start gap-2 text-left transition-all active:scale-95">
+              <span class="text-xl">🎯</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-emerald-950">Tập trung</div>
+                <div class="text-[9px] text-emerald-700 leading-tight">Pomodoro kiến tha mồi</div>
+              </div>
+            </button>
+
+            <!-- 4. Thu chi & Ví -->
+            <button onclick="selectToolAndClose('finance', 'Thu chi & Ví AI', 'MoMo, VCB, ZaloPay')" class="p-2.5 rounded-2xl bg-amber-50/70 hover:bg-amber-100/70 border border-amber-200 flex items-start gap-2 text-left transition-all active:scale-95">
+              <span class="text-xl">💰</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-amber-950">Thu chi & Ví</div>
+                <div class="text-[9px] text-amber-700 leading-tight">Quản lý ví điện tử</div>
+              </div>
+            </button>
+
+            <!-- 5. Sức khỏe AI -->
+            <button onclick="selectToolAndClose('health', 'Sức khỏe AI', 'Bước chân & Giấc ngủ')" class="p-2.5 rounded-2xl bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200 flex items-start gap-2 text-left transition-all active:scale-95">
+              <span class="text-xl">🩺</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-rose-950">Sức khỏe AI</div>
+                <div class="text-[9px] text-rose-700 leading-tight">Bước chân & giấc ngủ</div>
+              </div>
+            </button>
+
+            <!-- 6. Hộp thư Email -->
+            <button onclick="selectToolAndClose('emails', 'Hộp thư AI', 'Phân loại email thông minh')" class="p-2.5 rounded-2xl bg-sky-50/70 hover:bg-sky-100/70 border border-sky-200 flex items-start gap-2 text-left transition-all active:scale-95">
+              <div class="relative">
+                <span class="text-xl">✉️</span>
+                <span class="absolute -top-1 -right-1 px-1 bg-red-500 text-white rounded-full text-[8px] font-black">2</span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-sky-950">Hộp thư AI</div>
+                <div class="text-[9px] text-sky-700 leading-tight">Tự động phân loại</div>
+              </div>
+            </button>
+
+            <!-- 7. Standby Màn hình chờ -->
+            <button onclick="toggleToolsDropdown(false); openModal('standby');" class="p-2.5 rounded-2xl bg-purple-50/70 hover:bg-purple-100/70 border border-purple-200 flex items-start gap-2 text-left transition-all active:scale-95">
+              <span class="text-xl">🌙</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-purple-950">Màn hình chờ</div>
+                <div class="text-[9px] text-purple-700 leading-tight">Từ vựng TOEIC 30s</div>
+              </div>
+            </button>
+
+            <!-- 8. Widget Android -->
+            <button onclick="selectToolAndClose('widget', 'Android Widget', 'Widget 4x2 & 2x2')" class="p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-start gap-2 text-left transition-all active:scale-95">
+              <span class="text-xl">🪟</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-black text-slate-800">Widget Màn hình</div>
+                <div class="text-[9px] text-slate-500 leading-tight">Tiện ích ngoài Home</div>
+              </div>
+            </button>
+          </div>
+        </div>
+        <!-- Backdrop chạm để đóng sổ xuống -->
+        <div class="flex-1" onclick="toggleToolsDropdown(false)"></div>
       </div>
 
       <!-- VIEW 1: APP CHÍNH - MÀN HÌNH TẬP TRUNG KIẾN & BẢNG THỜI GIAN ĐÃ ĐI -->
@@ -882,6 +1007,10 @@
           </div>
           <span>Email</span>
         </button>
+        <button onclick="toggleToolsDropdown()" id="navBtn-tools" class="flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform" title="Mở danh mục công cụ sổ xuống">
+          <span class="text-base">☰</span>
+          <span>Công cụ</span>
+        </button>
       </div>
 
       <!-- 3. ANDROID GESTURE NAVIGATION BAR (Android Pill Bar ở dưới cùng) -->
@@ -1022,6 +1151,68 @@
   </div>
 
   <script>
+    // Quản lý Trạng thái Dropdown Mục Công Cụ Sổ Xuống
+    let toolsDropdownOpen = false;
+
+    function toggleToolsDropdown(force) {
+      const dropdown = document.getElementById('androidToolsDropdown');
+      const panel = document.getElementById('androidToolsPanel');
+      const chevron = document.getElementById('headerChevron');
+      const h1 = document.getElementById('hLine1');
+      const h2 = document.getElementById('hLine2');
+      const h3 = document.getElementById('hLine3');
+      const navTools = document.getElementById('navBtn-tools');
+      
+      if (typeof force === 'boolean') {
+        toolsDropdownOpen = force;
+      } else {
+        toolsDropdownOpen = !toolsDropdownOpen;
+      }
+
+      if (toolsDropdownOpen) {
+        if (dropdown) {
+          dropdown.classList.remove('opacity-0', 'pointer-events-none');
+          dropdown.classList.add('opacity-100', 'pointer-events-auto');
+        }
+        if (panel) {
+          panel.classList.remove('-translate-y-full');
+          panel.classList.add('translate-y-0');
+        }
+        if (chevron) chevron.style.transform = 'rotate(180deg)';
+        if (h1 && h2 && h3) {
+          h1.style.transform = 'translateY(5px) rotate(45deg)';
+          h2.style.opacity = '0';
+          h3.style.transform = 'translateY(-5px) rotate(-45deg)';
+        }
+        if (navTools) navTools.className = 'flex flex-col items-center gap-0.5 text-violet-600 active:scale-95 transition-transform font-bold';
+      } else {
+        if (dropdown) {
+          dropdown.classList.add('opacity-0', 'pointer-events-none');
+          dropdown.classList.remove('opacity-100', 'pointer-events-auto');
+        }
+        if (panel) {
+          panel.classList.add('-translate-y-full');
+          panel.classList.remove('translate-y-0');
+        }
+        if (chevron) chevron.style.transform = 'rotate(0deg)';
+        if (h1 && h2 && h3) {
+          h1.style.transform = 'none';
+          h2.style.opacity = '1';
+          h3.style.transform = 'none';
+        }
+        if (navTools) navTools.className = 'flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform';
+      }
+    }
+
+    function selectToolAndClose(viewName, title, subtitle) {
+      toggleToolsDropdown(false);
+      switchView(viewName);
+      const titleEl = document.getElementById('androidHeaderTitle');
+      const subEl = document.getElementById('androidHeaderSubtitle');
+      if (titleEl && title) titleEl.textContent = title;
+      if (subEl && subtitle) subEl.textContent = subtitle;
+    }
+
     // Quản lý Tab & Màn hình hiển thị
     function switchView(viewName) {
       const views = ['viewApp', 'viewChatbot', 'viewHome', 'viewFinance', 'viewHealth', 'viewEmail', 'viewWidget'];
@@ -1038,40 +1229,57 @@
       });
 
       // Reset Bottom Nav Buttons
-      const navBtns = ['navBtn-app', 'navBtn-chatbot', 'navBtn-home', 'navBtn-finance', 'navBtn-health', 'navBtn-emails', 'navBtn-widget'];
+      const navBtns = ['navBtn-app', 'navBtn-chatbot', 'navBtn-home', 'navBtn-finance', 'navBtn-health', 'navBtn-emails', 'navBtn-widget', 'navBtn-tools'];
       navBtns.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.className = 'flex flex-col items-center gap-0.5 text-slate-400 active:scale-95 transition-transform';
       });
 
+      const titleEl = document.getElementById('androidHeaderTitle');
+      const subEl = document.getElementById('androidHeaderSubtitle');
+
       if (viewName === 'app') {
         document.getElementById('viewApp').classList.remove('hidden');
         document.getElementById('tabAppBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('navBtn-app').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+        document.getElementById('navBtn-app').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform font-bold';
+        if (titleEl) titleEl.textContent = 'Tập trung kiến';
+        if (subEl) subEl.textContent = 'Pomodoro tha mồi về tổ';
       } else if (viewName === 'chatbot') {
         document.getElementById('viewChatbot').classList.remove('hidden');
         document.getElementById('tabChatbotBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white shadow-md';
         document.getElementById('navBtn-chatbot').className = 'flex flex-col items-center gap-0.5 text-indigo-600 active:scale-95 transition-transform font-bold';
+        if (titleEl) titleEl.textContent = 'Trợ lý AI (NLP)';
+        if (subEl) subEl.textContent = 'Offline parser lịch, ví, email';
       } else if (viewName === 'home') {
         document.getElementById('viewHome').classList.remove('hidden');
         document.getElementById('tabHomeBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('navBtn-home').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+        document.getElementById('navBtn-home').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform font-bold';
+        if (titleEl) titleEl.textContent = 'Tổng quan';
+        if (subEl) subEl.textContent = 'Thời tiết & Tóm tắt AI';
       } else if (viewName === 'finance') {
         document.getElementById('viewFinance').classList.remove('hidden');
-        document.getElementById('tabFinanceBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('navBtn-finance').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+        document.getElementById('tabFinanceBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500 text-slate-950 shadow-md';
+        document.getElementById('navBtn-finance').className = 'flex flex-col items-center gap-0.5 text-amber-600 active:scale-95 transition-transform font-bold';
+        if (titleEl) titleEl.textContent = 'Thu chi & Ví AI';
+        if (subEl) subEl.textContent = 'Quản lý ví MoMo, VCB, ZaloPay';
       } else if (viewName === 'health') {
         document.getElementById('viewHealth').classList.remove('hidden');
-        document.getElementById('tabHealthBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('navBtn-health').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+        document.getElementById('tabHealthBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-500 text-white shadow-md';
+        document.getElementById('navBtn-health').className = 'flex flex-col items-center gap-0.5 text-rose-600 active:scale-95 transition-transform font-bold';
+        if (titleEl) titleEl.textContent = 'Sức khỏe AI';
+        if (subEl) subEl.textContent = 'Bước chân & Giấc ngủ';
       } else if (viewName === 'emails') {
         document.getElementById('viewEmail').classList.remove('hidden');
-        document.getElementById('tabEmailsBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('navBtn-emails').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+        document.getElementById('tabEmailsBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-500 text-white shadow-md';
+        document.getElementById('navBtn-emails').className = 'flex flex-col items-center gap-0.5 text-sky-600 active:scale-95 transition-transform font-bold';
+        if (titleEl) titleEl.textContent = 'Hộp thư AI';
+        if (subEl) subEl.textContent = 'Phân loại email tự động';
       } else if (viewName === 'widget') {
         document.getElementById('viewWidget').classList.remove('hidden');
         document.getElementById('tabWidgetBtn').className = 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500 text-slate-950 shadow-md';
-        document.getElementById('navBtn-widget').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform';
+        document.getElementById('navBtn-widget').className = 'flex flex-col items-center gap-0.5 text-emerald-600 active:scale-95 transition-transform font-bold';
+        if (titleEl) titleEl.textContent = 'Android Widget';
+        if (subEl) subEl.textContent = 'Tiện ích ngoài Home';
       }
     }
 

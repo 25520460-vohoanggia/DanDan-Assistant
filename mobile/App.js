@@ -54,15 +54,15 @@ import ChatbotScreen from './src/screens/ChatbotScreen';
 const DRAWER_WIDTH = Math.min(280, Math.round(Dimensions.get('window').width * 0.78));
 
 const MENU_ITEMS = [
-  { id: 'home', label: 'Tổng quan', title: 'Tổng quan' },
-  { id: 'chatbot', label: 'Trợ lý AI Chatbot', title: 'Trợ lý AI Thông minh (Offline NLP)' },
-  { id: 'schedules', label: 'Lịch hẹn', title: 'Lịch hẹn' },
-  { id: 'timers', label: 'Tập trung', title: 'Tập trung & Xây tổ kiến' },
-  { id: 'finance', label: 'Thu chi & Ví', title: 'Thu chi & Ví điện tử' },
-  { id: 'health', label: 'Sức khỏe AI', title: 'Sức khỏe & Giấc ngủ AI' },
-  { id: 'news', label: 'Tin tức AI', title: 'Tin tức AI' },
-  { id: 'emails', label: 'Email & Lịch', title: 'Hộp thư AI' },
-  { id: 'settings', label: 'Cài đặt', title: 'Cài đặt & Đồng bộ' }
+  { id: 'home', label: 'Tổng quan', title: 'Tổng quan', icon: '🏠', desc: 'Thời tiết & tóm tắt' },
+  { id: 'chatbot', label: 'Trợ lý AI', title: 'Trợ lý AI Thông minh (Offline NLP)', icon: '🤖', desc: 'Lịch, ví, email offline' },
+  { id: 'timers', label: 'Tập trung', title: 'Tập trung & Xây tổ kiến', icon: '🎯', desc: 'Pomodoro tha mồi về tổ' },
+  { id: 'schedules', label: 'Lịch hẹn', title: 'Lịch hẹn & Công việc', icon: '📅', desc: 'Quản lý lịch trình' },
+  { id: 'finance', label: 'Thu chi & Ví', title: 'Thu chi & Ví điện tử', icon: '💰', desc: 'MoMo, VCB, ZaloPay' },
+  { id: 'health', label: 'Sức khỏe AI', title: 'Sức khỏe & Giấc ngủ AI', icon: '🩺', desc: 'Bước chân & giấc ngủ' },
+  { id: 'news', label: 'Tin tức AI', title: 'Tin tức AI tổng hợp', icon: '📰', desc: 'Bản tin AI 4h/lần' },
+  { id: 'emails', label: 'Hộp thư AI', title: 'Hộp thư & Email', icon: '✉️', desc: 'Phân loại email tự động' },
+  { id: 'settings', label: 'Cài đặt', title: 'Cài đặt & Đồng bộ', icon: '⚙️', desc: 'Offline SQLite & Cloud' }
 ];
 
 Notifications.setNotificationHandler({
@@ -114,6 +114,14 @@ function MainApp() {
       setDrawerOpen(false);
     });
   }, [drawerAnim]);
+
+  const toggleDrawer = useCallback(() => {
+    if (drawerOpenRef.current) {
+      closeDrawer();
+    } else {
+      openDrawer();
+    }
+  }, [closeDrawer, openDrawer]);
 
   // Left-edge swipe (left -> right) to open drawer
   const edgePanResponder = useRef(
@@ -304,9 +312,9 @@ function MainApp() {
 
   const activeMeta = MENU_ITEMS.find((item) => item.id === tab) || MENU_ITEMS[0];
 
-  const drawerTranslateX = drawerAnim.interpolate({
+  const drawerTranslateY = drawerAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-DRAWER_WIDTH, 0]
+    outputRange: [-380, 0]
   });
 
   const backdropOpacity = drawerAnim.interpolate({
@@ -325,15 +333,15 @@ function MainApp() {
           {/* Top Header Bar with 3-bar Menu */}
           <View style={styles.topHeader}>
             <TouchableOpacity
-              style={styles.hamburgerBtn}
-              onPress={openDrawer}
+              style={[styles.hamburgerBtn, drawerOpen && styles.hamburgerBtnActive]}
+              onPress={toggleDrawer}
               hitSlop={{ top: 6, right: 6, bottom: 6, left: 6 }}
-              accessibilityLabel="Mở danh mục công cụ"
+              accessibilityLabel="Mở danh mục công cụ sổ xuống"
             >
               <View style={styles.hamburgerLines}>
-                <View style={styles.hamburgerLine} />
-                <View style={styles.hamburgerLine} />
-                <View style={styles.hamburgerLine} />
+                <View style={[styles.hamburgerLine, drawerOpen && { transform: [{ rotate: '45deg' }, { translateY: 5 }] }]} />
+                <View style={[styles.hamburgerLine, drawerOpen && { opacity: 0 }]} />
+                <View style={[styles.hamburgerLine, drawerOpen && { transform: [{ rotate: '-45deg' }, { translateY: -5 }] }]} />
               </View>
               {pendingEmailCount > 0 ? <View style={styles.hamburgerDot} /> : null}
             </TouchableOpacity>
@@ -497,73 +505,91 @@ function MainApp() {
 
             <TouchableOpacity
               style={styles.bottomBarItem}
-              onPress={openDrawer}
+              onPress={toggleDrawer}
             >
               <Text style={{ fontSize: 18 }}>☰</Text>
-              <Text style={[styles.bottomBarLabel, { color: colors.textMuted }]}>
-                Thêm
+              <Text style={[styles.bottomBarLabel, { color: drawerOpen ? colors.primary : colors.textMuted }, drawerOpen && { fontWeight: '700' }]}>
+                Công cụ
               </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Left Slide-Over Tool Drawer */}
+          {/* MỤC CÔNG CỤ SỔ XUỐNG TỪ NÚT 3 GẠCH (☰) */}
           {drawerOpen && (
-            <View style={styles.drawerOverlay} pointerEvents="box-none">
-              <Animated.View style={[styles.drawerBackdrop, { opacity: backdropOpacity }]}>
+            <View style={styles.dropdownOverlay} pointerEvents="box-none">
+              <Animated.View style={[styles.dropdownBackdrop, { opacity: backdropOpacity }]}>
                 <Pressable style={{ flex: 1 }} onPress={closeDrawer} />
               </Animated.View>
 
               <Animated.View
-                style={[styles.drawerPanel, { width: DRAWER_WIDTH, transform: [{ translateX: drawerTranslateX }] }]}
-                {...drawerPanResponder.panHandlers}
+                style={[
+                  styles.dropdownPanel,
+                  {
+                    transform: [{ translateY: drawerTranslateY }],
+                    opacity: backdropOpacity,
+                    backgroundColor: colors.surface
+                  }
+                ]}
               >
-                <View style={styles.drawerHeader}>
+                <View style={styles.dropdownHeader}>
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>
                       {(user.fullName || user.email || 'U').trim().slice(0, 1).toUpperCase()}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.drawerTitle} numberOfLines={1}>{user.fullName || 'Life OS'}</Text>
-                    <Text style={styles.drawerSub} numberOfLines={1}>{user.email}</Text>
+                    <Text style={[styles.dropdownTitle, { color: colors.text }]} numberOfLines={1}>
+                      {user.fullName || 'Life OS'}
+                    </Text>
+                    <Text style={[styles.dropdownSub, { color: colors.textMuted }]} numberOfLines={1}>
+                      Danh mục công cụ • Chạm để chuyển nhanh
+                    </Text>
                   </View>
-                  <TouchableOpacity onPress={closeDrawer} style={styles.drawerCloseBtn}>
-                    <Text style={styles.drawerCloseText}>✕</Text>
+                  <TouchableOpacity onPress={closeDrawer} style={styles.dropdownCloseBtn}>
+                    <Text style={styles.dropdownCloseText}>✕</Text>
                   </TouchableOpacity>
                 </View>
 
-                <Text style={styles.drawerSectionLabel}>DANH MỤC CÔNG CỤ</Text>
-                <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-                  {MENU_ITEMS.map((item) => {
-                    const active = tab === item.id;
-                    const badge = item.id === 'emails' ? pendingEmailCount : 0;
-                    return (
-                      <TouchableOpacity
-                        key={item.id}
-                        style={[styles.drawerItem, active && styles.drawerItemActive]}
-                        onPress={() => {
-                          setTab(item.id);
-                          closeDrawer();
-                        }}
-                      >
-                        <Text style={[styles.drawerItemText, active && styles.drawerItemTextActive]}>
-                          {item.label}
-                        </Text>
-                        {badge > 0 ? (
-                          <View style={styles.badge}>
-                            <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
+                <ScrollView style={{ maxHeight: 390 }} showsVerticalScrollIndicator={false}>
+                  <View style={styles.dropdownGrid}>
+                    {MENU_ITEMS.map((item) => {
+                      const active = tab === item.id;
+                      const badge = item.id === 'emails' ? pendingEmailCount : 0;
+                      return (
+                        <TouchableOpacity
+                          key={item.id}
+                          style={[
+                            styles.dropdownGridItem,
+                            {
+                              backgroundColor: active ? 'rgba(99, 102, 241, 0.12)' : colors.glassCard,
+                              borderColor: active ? colors.primary : colors.glassBorder
+                            }
+                          ]}
+                          onPress={() => {
+                            setTab(item.id);
+                            closeDrawer();
+                          }}
+                          activeOpacity={0.75}
+                        >
+                          <View style={styles.dropdownItemTop}>
+                            <Text style={{ fontSize: 20 }}>{item.icon || '📌'}</Text>
+                            {badge > 0 ? (
+                              <View style={styles.badge}>
+                                <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
+                              </View>
+                            ) : null}
                           </View>
-                        ) : null}
-                      </TouchableOpacity>
-                    );
-                  })}
+                          <Text style={[styles.dropdownItemLabel, { color: active ? colors.primary : colors.text }, active && { fontWeight: '800' }]} numberOfLines={1}>
+                            {item.label}
+                          </Text>
+                          <Text style={[styles.dropdownItemDesc, { color: colors.textMuted }]} numberOfLines={1}>
+                            {item.desc || ''}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                 </ScrollView>
-
-                <View style={styles.drawerFooter}>
-                  <Text style={styles.drawerFooterText}>
-                    Vuốt từ mép trái màn hình sang phải để mở nhanh danh mục
-                  </Text>
-                </View>
               </Animated.View>
             </View>
           )}
@@ -605,6 +631,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
     ...SHADOW_GLASS
+  },
+  hamburgerBtnActive: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.violetBorder
   },
   hamburgerLines: {
     width: 18,
@@ -665,35 +695,80 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     textAlign: 'center'
   },
-  drawerOverlay: {
+  dropdownOverlay: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 50,
-    flexDirection: 'row'
+    top: 56,
+    zIndex: 50
   },
-  drawerBackdrop: {
+  dropdownBackdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(30, 27, 75, 0.30)'
+    backgroundColor: 'rgba(15, 23, 42, 0.45)'
   },
-  drawerPanel: {
-    height: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    borderRightWidth: 1.5,
-    borderRightColor: COLORS.glassBorder,
-    paddingTop: 20,
+  dropdownPanel: {
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    borderBottomWidth: 1.5,
+    borderBottomColor: COLORS.glassBorder,
+    paddingTop: 14,
     paddingHorizontal: 14,
     paddingBottom: 16,
-    borderTopRightRadius: 24,
-    borderBottomRightRadius: 24,
     ...SHADOW_GLASS
   },
-  drawerHeader: {
+  dropdownHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingBottom: 14,
-    marginBottom: 12,
+    paddingBottom: 12,
+    marginBottom: 10,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.subtleBorder
+  },
+  dropdownTitle: {
+    fontSize: 15,
+    fontWeight: '800'
+  },
+  dropdownSub: {
+    fontSize: 11,
+    marginTop: 1
+  },
+  dropdownCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  dropdownCloseText: {
+    color: COLORS.primary,
+    fontSize: 15,
+    fontWeight: '700'
+  },
+  dropdownGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'space-between'
+  },
+  dropdownGridItem: {
+    width: '48.5%',
+    padding: 10,
+    borderRadius: 16,
+    borderWidth: 1
+  },
+  dropdownItemTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4
+  },
+  dropdownItemLabel: {
+    fontSize: 13,
+    fontWeight: '700'
+  },
+  dropdownItemDesc: {
+    fontSize: 10,
+    marginTop: 1
   },
   avatar: {
     width: 42,
