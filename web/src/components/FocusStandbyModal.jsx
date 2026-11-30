@@ -51,23 +51,9 @@ export default function FocusStandbyModal({
           </button>
         </div>
 
-        <div className="standby-timer-box">
-          <div className="muted" style={{ fontSize: 13 }}>{activeTimer?.label || 'Phiên tập trung'}</div>
-          <div className="standby-clock">{countdownText}</div>
-        </div>
-
-        <AntNestScene
-          totalPieces={totalPieces}
-          progress={progress}
-          isRunning={!isFinished}
-          isCompleted={isFinished}
-          selectedMinutes={selectedMinutes}
-          inventoryState={inventoryState}
-          compact
-        />
-
+        {/* ── 1. TỪ VỰNG TIẾNG ANH Ở TRÊN ── */}
         {word && (
-          <div className="vocab-flashcard">
+          <div className="vocab-flashcard" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>
                 TỪ VỰNG KHI MỞ MÀN HÌNH (Ngẫu nhiên • {totalWords} từ)
@@ -128,6 +114,23 @@ export default function FocusStandbyModal({
             </div>
           </div>
         )}
+
+        {/* ── 2. ĐỒNG HỒ ĐẾM NGƯỢC Ở DƯỚI ── */}
+        <div className="standby-timer-box" style={{ marginBottom: 14 }}>
+          <div className="muted" style={{ fontSize: 13 }}>{activeTimer?.label || 'Phiên tập trung'}</div>
+          <div className="standby-clock">{countdownText}</div>
+        </div>
+
+        {/* ── 3. BẢN ĐỒ KIẾN THA MỒI VỀ TỔ ── */}
+        <AntNestScene
+          totalPieces={totalPieces}
+          progress={progress}
+          isRunning={!isFinished}
+          isCompleted={isFinished}
+          selectedMinutes={selectedMinutes}
+          inventoryState={inventoryState}
+          compact
+        />
       </div>
     </div>
   );

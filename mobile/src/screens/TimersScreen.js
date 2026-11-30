@@ -781,15 +781,7 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
             </TouchableOpacity>
           </View>
 
-          {/* Ant Nest Miniature in Standby */}
-          <AntNestInteractiveScene
-            activeTimer={activeTimer}
-            selectedMinutes={activeTimer ? Math.round(activeTimer.durationSeconds / 60) : totalMinutes}
-            inventory={inventory}
-            colors={colors}
-          />
-
-          {/* English Vocabulary Card */}
+          {/* 1. English Vocabulary Card ON TOP */}
           {currentWord && (
             <View style={modalStyles.vocabCard}>
               <View style={modalStyles.vocabHeader}>
@@ -812,6 +804,14 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
               ) : null}
             </View>
           )}
+
+          {/* 2. Ant Nest Miniature & Clock BELOW */}
+          <AntNestInteractiveScene
+            activeTimer={activeTimer}
+            selectedMinutes={activeTimer ? Math.round(activeTimer.durationSeconds / 60) : totalMinutes}
+            inventory={inventory}
+            colors={colors}
+          />
 
           {/* Standby Actions */}
           <View style={modalStyles.standbyActions}>
