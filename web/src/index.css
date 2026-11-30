@@ -858,6 +858,106 @@ body.dark .highlights-card {
   border-color: rgba(167, 139, 250, 0.3);
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+   High-Contrast Dark Mode Overrides for All Components & Badges
+   Fixes readability and eliminates clashing colors in Dark Mode
+   ══════════════════════════════════════════════════════════════════════ */
+body.dark .policy-banner {
+  background: rgba(30, 41, 59, 0.90);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  color: #f8fafc;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+body.dark .policy-banner .muted {
+  color: #cbd5e1 !important;
+}
+
+body.dark .event-proposal-box {
+  background: rgba(30, 41, 59, 0.90);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  color: #f8fafc;
+}
+
+body.dark .warning-banner {
+  background: rgba(69, 26, 3, 0.75);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fef08a;
+}
+
+body.dark .warning-banner .muted {
+  color: #fde68a !important;
+}
+
+/* High Contrast Pills in Dark Mode */
+body.dark .pill {
+  font-weight: 600;
+}
+body.dark .pill-work {
+  background: rgba(124, 58, 237, 0.28);
+  color: #c4b5fd;
+  border-color: rgba(167, 139, 250, 0.45);
+}
+body.dark .pill-personal {
+  background: rgba(16, 185, 129, 0.25);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.45);
+}
+body.dark .pill-health {
+  background: rgba(6, 182, 212, 0.25);
+  color: #67e8f9;
+  border-color: rgba(103, 232, 249, 0.45);
+}
+body.dark .pill-reminder {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde047;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+body.dark .pill-important {
+  background: rgba(244, 63, 94, 0.28);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.45);
+}
+body.dark .pill-invoice {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde047;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+body.dark .pill-promo {
+  background: rgba(100, 116, 139, 0.35);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+body.dark .pill-info {
+  background: rgba(14, 165, 233, 0.25);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+body.dark .standby-backdrop {
+  background: rgba(5, 8, 15, 0.88);
+}
+body.dark .standby-panel {
+  background: rgba(15, 23, 42, 0.96);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #f8fafc;
+}
+body.dark .vocab-flashcard {
+  background: rgba(30, 41, 59, 0.90);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+body.dark .vocab-word {
+  color: #f8fafc;
+}
+body.dark .vocab-meaning {
+  color: #cbd5e1;
+}
+body.dark .vocab-example {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(167, 139, 250, 0.25);
+  color: #94a3b8;
+}
+
 /* Dashboard Top Grid: 30-33% Weather + 67-70% Digest Stack */
 .dashboard-top-grid {
   display: grid;

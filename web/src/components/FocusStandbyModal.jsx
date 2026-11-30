@@ -1,5 +1,5 @@
-import React from 'react';
-import { BookOpen, RefreshCw, X, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { BookOpen, RefreshCw, X, Sparkles, Clock } from 'lucide-react';
 import AntNestScene from './AntNestScene';
 
 export default function FocusStandbyModal({
@@ -18,6 +18,26 @@ export default function FocusStandbyModal({
   onClose
 }) {
   const isFinished = !activeTimer || progress >= 1;
+  const [secondsLeft, setSecondsLeft] = useState(30);
+
+  // Tự động chuyển từ vựng sau 30s ở màn hình chờ (Ngẫu nhiên)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          if (onNextWord) onNextWord();
+          return 30;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [onNextWord]);
+
+  const handleManualNext = () => {
+    setSecondsLeft(30);
+    if (onNextWord) onNextWord();
+  };
 
   return (
     <div className="standby-backdrop" role="dialog" aria-modal="true" aria-label="Màn hình chờ Tập trung">
@@ -50,22 +70,57 @@ export default function FocusStandbyModal({
           <div className="vocab-flashcard">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>
-                TỪ VỰNG KHI MỞ MÀN HÌNH ({wordIndex + 1}/{totalWords})
+                TỪ VỰNG KHI MỞ MÀN HÌNH (Ngẫu nhiên • {totalWords} từ)
               </span>
-              {word.pos && (
-                <span className="pill pill-info">{word.pos}</span>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: 'rgba(99, 102, 241, 0.12)',
+                    color: 'var(--primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 3
+                  }}
+                >
+                  <Clock size={11} /> Đổi sau {secondsLeft}s
+                </span>
+                {word.pos && (
+                  <span className="pill pill-info">{word.pos}</span>
+                )}
+              </div>
             </div>
+
+            {/* Thanh đếm ngược 30s trực quan */}
+            <div style={{ height: 3, background: 'rgba(124, 58, 237, 0.12)', borderRadius: 99, overflow: 'hidden', marginBottom: 10 }}>
+              <div
+                style={{
+                  height: '100%',
+                  width: `${(secondsLeft / 30) * 100}%`,
+                  background: 'linear-gradient(90deg, var(--primary), #06b6d4)',
+                  transition: 'width 1s linear'
+                }}
+              />
+            </div>
+
             <div className="vocab-word-row">
               <span className="vocab-word">{word.word}</span>
               {word.ipa && <span className="vocab-ipa">{word.ipa}</span>}
+              {word.topic && (
+                <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 8 }}>
+                  • {word.topic}
+                </span>
+              )}
             </div>
             <div className="vocab-meaning">{word.meaning}</div>
             {word.example && <div className="vocab-example">“{word.example}”</div>}
 
             <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={onNextWord}>
-                <RefreshCw size={14} /> Từ tiếp theo
+              <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={handleManualNext}>
+                <RefreshCw size={14} /> Từ tiếp theo ({secondsLeft}s)
               </button>
               <button type="button" className="btn btn-secondary" onClick={onOpenVocabManager}>
                 <BookOpen size={14} /> Sửa kho từ ({totalWords})

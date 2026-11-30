@@ -4,7 +4,6 @@
  */
 
 export const TOEIC_TOPICS = [
-  'Tất cả',
   'Văn phòng & Công việc',
   'Hợp đồng & Đàm phán',
   'Tài chính & Ngân hàng',
@@ -925,6 +924,45 @@ export const DEFAULT_ENGLISH_WORDS = [
 ];
 
 export const WORDS_STORAGE_KEY = 'life_os_english_vocab_toeic_v2';
+export const CUSTOM_TOPICS_KEY = 'life_os_custom_vocab_topics_v1';
+
+export function getCustomTopics() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TOPICS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomTopics(topics) {
+  try {
+    localStorage.setItem(CUSTOM_TOPICS_KEY, JSON.stringify(topics));
+  } catch {}
+}
+
+export function addCustomTopic(newTopic) {
+  const clean = String(newTopic || '').trim();
+  if (!clean) return getCustomTopics();
+  const current = getCustomTopics();
+  if (!TOEIC_TOPICS.includes(clean) && !current.includes(clean)) {
+    const updated = [...current, clean];
+    saveCustomTopics(updated);
+    return updated;
+  }
+  return current;
+}
+
+export function getAllTopics(wordsList = []) {
+  const custom = getCustomTopics();
+  const fromWords = Array.isArray(wordsList) 
+    ? wordsList.map(w => w.topic).filter(Boolean)
+    : [];
+  const set = new Set([...TOEIC_TOPICS, ...custom, ...fromWords]);
+  return Array.from(set);
+}
 
 export function loadEnglishWords() {
   try {

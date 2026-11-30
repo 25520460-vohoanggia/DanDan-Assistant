@@ -5,6 +5,7 @@ import {
   unlockItem, 
   equipItem 
 } from '../data/antCustomData';
+import { X, Check } from 'lucide-react';
 
 export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange }) {
   const [activeTab, setActiveTab] = useState('skins');
@@ -52,81 +53,103 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
   const categoryKey = tabCategoryMap[activeTab];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+    <div className="ant-wardrobe-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+      <div className="ant-wardrobe-dialog" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-amber-500/10 via-purple-500/10 to-indigo-500/10 dark:from-amber-500/20 dark:to-indigo-500/20 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-indigo-600 flex items-center justify-center text-white text-xl shadow-md">
+        <div className="ant-wardrobe-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{
+              width: 40,
+              height: 40,
+              borderRadius: 12,
+              background: 'linear-gradient(135deg, #f59e0b, #6366f1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 20
+            }}>
               👑
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                Tủ Đồ & Phụ Kiện Kiến
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300 font-semibold">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <strong style={{ fontSize: 16 }}>Tủ Đồ & Phụ Kiện Kiến</strong>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(245, 158, 11, 0.2)', color: '#d97706' }}>
                   Custom
                 </span>
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              </div>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
                 Dùng thức ăn tích lũy từ các phiên tập trung để đổi trang phục rực rỡ
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Kho thức ăn tích lũy */}
-            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 shadow-sm">
-              <span className="text-base animate-bounce">🌾</span>
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Thức ăn:</span>
-              <span className="text-sm font-extrabold text-amber-600 dark:text-amber-400">
-                {inventory.totalFoodMg} <span className="text-xs font-normal">mg</span>
-              </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '6px 12px',
+              borderRadius: 999,
+              background: 'rgba(245, 158, 11, 0.15)',
+              border: '1px solid rgba(245, 158, 11, 0.3)'
+            }}>
+              <span>🌾</span>
+              <span style={{ fontSize: 12, color: 'var(--muted)' }}>Thức ăn:</span>
+              <strong style={{ fontSize: 13, color: '#d97706' }}>{inventory.totalFoodMg} mg</strong>
             </div>
-
             <button
+              type="button"
+              className="drawer-close-btn"
               onClick={onClose}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              aria-label="Đóng tủ đồ"
             >
-              ✕
+              <X size={16} />
             </button>
           </div>
         </div>
 
         {/* Thông báo Alert */}
         {alertMsg && (
-          <div className={`px-6 py-2.5 text-xs font-medium flex items-center justify-between ${
-            alertMsg.type === 'success' 
-              ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-b border-emerald-200 dark:border-emerald-800' 
-              : 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300 border-b border-rose-200 dark:border-rose-800'
-          }`}>
-            <span>{alertMsg.text}</span>
-            <button onClick={() => setAlertMsg(null)} className="opacity-60 hover:opacity-100">✕</button>
+          <div style={{
+            padding: '8px 16px',
+            fontSize: 12,
+            fontWeight: 600,
+            background: alertMsg.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+            color: alertMsg.type === 'success' ? '#059669' : '#dc2626',
+            borderBottom: '1px solid var(--border)'
+          }}>
+            {alertMsg.text}
           </div>
         )}
 
         {/* Nội dung chính: 2 cột (Preview bên trái, Danh mục bên phải) */}
-        <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-12 min-h-0">
+        <div className="ant-wardrobe-body">
           {/* Cột trái: Live Preview nhân vật kiến */}
-          <div className="md:col-span-4 p-6 bg-slate-50/70 dark:bg-slate-950/40 border-r border-slate-200 dark:border-slate-800 flex flex-col items-center justify-between">
-            <div className="w-full text-center">
-              <span className="text-xs uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500">
+          <div className="ant-wardrobe-preview">
+            <div style={{ textAlign: 'center', width: '100%' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--muted)' }}>
                 Tạo hình hiện tại
-              </span>
-              <h3 className="text-base font-bold text-slate-800 dark:text-slate-200 mt-1">
+              </div>
+              <div style={{ fontSize: 15, fontWeight: 800, marginTop: 2, color: 'var(--text)' }}>
                 {currentSkin.name}
-              </h3>
+              </div>
             </div>
 
             {/* Khung vector mô phỏng chú kiến */}
-            <div className="my-6 relative w-44 h-44 rounded-3xl bg-gradient-to-b from-indigo-50/50 to-amber-50/50 dark:from-slate-800/50 dark:to-slate-900/50 border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-center shadow-inner overflow-hidden">
-              {/* Vầng hào quang sáng */}
-              <div 
-                className="absolute w-28 h-28 rounded-full blur-2xl opacity-40 animate-pulse"
-                style={{ backgroundColor: currentSkin.color }}
-              />
-
-              {/* Vector minh họa kiến */}
-              <svg viewBox="0 0 120 120" className="w-32 h-32 relative z-10 drop-shadow-md">
+            <div style={{
+              margin: '20px 0',
+              width: 170,
+              height: 170,
+              borderRadius: 24,
+              background: 'radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, rgba(245, 158, 11, 0.08) 100%)',
+              border: '1.5px solid var(--border)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative',
+              boxShadow: 'inset 0 2px 10px rgba(0,0,0,0.06)'
+            }}>
+              <svg viewBox="0 0 120 120" style={{ width: 130, height: 130 }}>
                 {/* 6 chân */}
                 <g stroke={currentShoes.id !== 'shoes_none' ? currentShoes.color : currentSkin.color} strokeWidth="3" strokeLinecap="round">
                   <path d="M 45 60 L 30 75 L 20 85" />
@@ -137,15 +160,14 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
                   <path d="M 75 55 L 88 42 L 100 36" />
                 </g>
 
-                {/* Bụng kiến (Gaster) */}
+                {/* Bụng kiến */}
                 <ellipse cx="32" cy="58" rx="20" ry="14" fill={currentSkin.color} transform="rotate(-15 32 58)" />
-                {/* Vân bụng */}
                 <ellipse cx="30" cy="57" rx="14" ry="10" fill={currentSkin.accentColor} opacity="0.4" transform="rotate(-15 30 57)" />
 
-                {/* Ngực kiến (Thorax) */}
+                {/* Ngực kiến */}
                 <ellipse cx="58" cy="56" rx="13" ry="10" fill={currentSkin.color} />
 
-                {/* Áo/Trang phục ngực */}
+                {/* Áo/Trang phục */}
                 {currentOutfit.id === 'outfit_backpack' && (
                   <rect x="48" y="44" width="12" height="15" rx="3" fill="#ea580c" stroke="#9a3412" strokeWidth="1" />
                 )}
@@ -159,13 +181,12 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
                   <path d="M 50 50 L 66 50 L 63 64 L 53 64 Z" fill="#94a3b8" stroke="#475569" strokeWidth="1.5" />
                 )}
 
-                {/* Đầu kiến (Head) */}
+                {/* Đầu kiến */}
                 <ellipse cx="80" cy="54" rx="12" ry="11" fill={currentSkin.color} />
-                {/* Mắt lấp lánh */}
                 <circle cx="84" cy="51" r="2.8" fill="#ffffff" />
                 <circle cx="85" cy="50.5" r="1.2" fill="#0f172a" />
 
-                {/* Râu kiến (Antennae) */}
+                {/* Râu kiến */}
                 <path d="M 87 46 Q 96 38 104 40" fill="none" stroke={currentSkin.color} strokeWidth="1.8" strokeLinecap="round" />
                 <path d="M 85 44 Q 92 32 98 28" fill="none" stroke={currentSkin.color} strokeWidth="1.8" strokeLinecap="round" />
 
@@ -198,48 +219,45 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
             </div>
 
             {/* Chi tiết trang bị */}
-            <div className="w-full space-y-2 text-xs">
-              <div className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60">
-                <span className="text-slate-500">Mũ:</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">{currentHat.name}</span>
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                <span className="muted">Mũ:</span>
+                <strong style={{ color: 'var(--text)' }}>{currentHat.name}</strong>
               </div>
-              <div className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60">
-                <span className="text-slate-500">Trang phục:</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">{currentOutfit.name}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                <span className="muted">Trang phục:</span>
+                <strong style={{ color: 'var(--text)' }}>{currentOutfit.name}</strong>
               </div>
-              <div className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700/60">
-                <span className="text-slate-500">Giày:</span>
-                <span className="font-semibold text-slate-700 dark:text-slate-200">{currentShoes.name}</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px', borderRadius: 8, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                <span className="muted">Giày:</span>
+                <strong style={{ color: 'var(--text)' }}>{currentShoes.name}</strong>
               </div>
             </div>
           </div>
 
           {/* Cột phải: Tabs và danh sách vật phẩm */}
-          <div className="md:col-span-8 p-6 flex flex-col">
+          <div className="ant-wardrobe-content">
             {/* Tabs */}
-            <div className="flex items-center gap-2 pb-4 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <div className="ant-wardrobe-tabs">
               {[
-                { id: 'skins', label: '🐜 Loài Kiến', icon: '🐜' },
-                { id: 'hats', label: '🎩 Mũ & Nón', icon: '🎩' },
-                { id: 'outfits', label: '👕 Trang Phục', icon: '👕' },
-                { id: 'shoes', label: '👟 Giày Dép', icon: '👟' },
+                { id: 'skins', label: '🐜 Loài Kiến' },
+                { id: 'hats', label: '🎩 Mũ & Nón' },
+                { id: 'outfits', label: '👕 Trang Phục' },
+                { id: 'shoes', label: '👟 Giày Dép' },
               ].map(tab => (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                    activeTab === tab.id
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
+                  className={`ant-wardrobe-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
                 >
-                  <span>{tab.label}</span>
+                  {tab.label}
                 </button>
               ))}
             </div>
 
             {/* Danh sách thẻ items */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 overflow-y-auto max-h-[460px] pr-1">
+            <div className="ant-wardrobe-grid">
               {items.map(item => {
                 const isOwned = inventory.unlockedItems.includes(item.id);
                 const isEquipped = inventory.equipped[categoryKey] === item.id;
@@ -248,79 +266,82 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
                 return (
                   <div
                     key={item.id}
-                    className={`relative p-4 rounded-2xl border transition-all flex flex-col justify-between ${
-                      isEquipped
-                        ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/30 ring-2 ring-indigo-500/30'
-                        : isOwned
-                        ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700'
-                        : 'border-slate-200/80 dark:border-slate-800/60 bg-slate-50/50 dark:bg-slate-900/40 opacity-90'
-                    }`}
+                    className={`ant-wardrobe-card ${isEquipped ? 'equipped' : ''}`}
                   >
                     <div>
-                      {/* Tiêu đề thẻ & biểu tượng */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           {item.icon ? (
-                            <span className="text-2xl">{item.icon}</span>
+                            <span style={{ fontSize: 22 }}>{item.icon}</span>
                           ) : (
                             <div
-                              className="w-7 h-7 rounded-full shadow-inner border border-white/50"
-                              style={{ backgroundColor: item.color }}
+                              style={{
+                                width: 24,
+                                height: 24,
+                                borderRadius: 999,
+                                backgroundColor: item.color,
+                                border: '2px solid rgba(255,255,255,0.6)'
+                              }}
                             />
                           )}
                           <div>
-                            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text)' }}>
                               {item.name}
-                            </h4>
+                            </div>
                             {item.badge && (
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                              <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: 'rgba(124, 58, 237, 0.15)', color: 'var(--primary)' }}>
                                 {item.badge}
                               </span>
                             )}
                           </div>
                         </div>
 
-                        {/* Giá hoặc trạng thái */}
                         {isOwned ? (
-                          <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#059669', background: 'rgba(16, 185, 129, 0.15)', padding: '2px 7px', borderRadius: 999 }}>
                             ✓ Đã có
                           </span>
                         ) : (
-                          <span className="text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#d97706', background: 'rgba(245, 158, 11, 0.15)', padding: '2px 7px', borderRadius: 999 }}>
                             🌾 {item.cost} mg
                           </span>
                         )}
                       </div>
 
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-2.5 line-clamp-2">
+                      <p style={{ margin: '8px 0 0 0', fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.4 }}>
                         {item.desc}
                       </p>
                     </div>
 
-                    {/* Nút hành động */}
-                    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-end">
+                    <div style={{ marginTop: 12, paddingTop: 8, borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'flex-end' }}>
                       {isEquipped ? (
-                        <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
-                          ● Đang sử dụng
+                        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <Check size={14} /> Đang sử dụng
                         </span>
                       ) : isOwned ? (
                         <button
+                          type="button"
                           onClick={() => handleEquip(categoryKey, item.id)}
-                          className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all shadow-sm"
+                          className="btn btn-primary"
+                          style={{ fontSize: 11.5, padding: '4px 12px', borderRadius: 8 }}
                         >
                           Trang bị
                         </button>
                       ) : (
                         <button
+                          type="button"
                           onClick={() => handleUnlock(item)}
                           disabled={!canAfford}
-                          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
-                            canAfford
-                              ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-sm'
-                              : 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed'
-                          }`}
+                          className="btn btn-secondary"
+                          style={{
+                            fontSize: 11.5,
+                            padding: '4px 12px',
+                            borderRadius: 8,
+                            opacity: canAfford ? 1 : 0.5,
+                            cursor: canAfford ? 'pointer' : 'not-allowed',
+                            color: canAfford ? '#d97706' : 'var(--muted)'
+                          }}
                         >
-                          <span>Mở khóa ({item.cost} mg)</span>
+                          Mở khóa ({item.cost} mg)
                         </button>
                       )}
                     </div>
@@ -332,11 +353,13 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+        <div className="ant-wardrobe-footer">
           <span>Mẹo: Tập trung càng lâu, thức ăn tha về càng nặng (lên tới 500 mg)!</span>
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold transition-colors"
+            className="btn btn-secondary"
+            style={{ padding: '5px 14px', fontSize: 12 }}
           >
             Đóng
           </button>

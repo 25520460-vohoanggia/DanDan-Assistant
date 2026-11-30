@@ -60,21 +60,35 @@ export default function FocusSection({ timers = [], onReload }) {
   const [tick, setTick] = useState(0);
   const completedTimersRef = useRef(new Set());
 
-  /* Tải từ vựng ban đầu */
+  /* Tải từ vựng ban đầu & chọn ngẫu nhiên 1 từ */
   useEffect(() => {
-    setWords(loadEnglishWords());
+    const list = loadEnglishWords();
+    setWords(list);
+    if (list.length > 0) {
+      setCurrentWord(list[Math.floor(Math.random() * list.length)]);
+    }
   }, []);
+
+  const pickRandomWord = () => {
+    if (words.length > 0) {
+      let rand = words[Math.floor(Math.random() * words.length)];
+      if (words.length > 1 && currentWord && rand.id === currentWord.id) {
+        rand = words.find(w => w.id !== currentWord.id) || rand;
+      }
+      setCurrentWord(rand);
+    }
+  };
 
   /* Đổi từ vựng khi màn hình sáng lại */
   useEffect(() => {
     function onVisible() {
       if (document.visibilityState === 'visible' && words.length > 0) {
-        setCurrentWord(words[Math.floor(Math.random() * words.length)]);
+        pickRandomWord();
       }
     }
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [words]);
+  }, [words, currentWord]);
 
   /* Countdown tick */
   useEffect(() => {
@@ -378,7 +392,10 @@ export default function FocusSection({ timers = [], onReload }) {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => setStandbyOpen(true)}
+            onClick={() => {
+              pickRandomWord();
+              setStandbyOpen(true);
+            }}
             style={{ padding: '9px 15px' }}
           >
             <Monitor size={15} style={{ marginRight: 5 }} />
@@ -510,11 +527,7 @@ export default function FocusSection({ timers = [], onReload }) {
           word={currentWord}
           wordIndex={0}
           totalWords={words.length}
-          onNextWord={() => {
-            if (words.length > 0) {
-              setCurrentWord(words[Math.floor(Math.random() * words.length)]);
-            }
-          }}
+          onNextWord={pickRandomWord}
           onOpenVocabManager={() => {
             setStandbyOpen(false);
             setVocabOpen(true);

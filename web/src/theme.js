@@ -150,16 +150,19 @@ export function getSavedWebThemeColor() {
 export function applyWebTheme(hexInput) {
   const palette = buildWebPalette(hexInput);
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, palette.primary);
+    const isDark = document.documentElement.classList.contains('dark');
     const root = document.documentElement;
-    root.style.setProperty('--primary', palette.primary);
-    root.style.setProperty('--primary-hover', palette.hover);
-    root.style.setProperty('--primary-ink', palette.ink);
-    root.style.setProperty('--primary-on-fill', palette.onFill);
-    root.style.setProperty('--primary-soft', palette.softAlpha);
-    root.style.setProperty('--border-strong', palette.borderStrong);
-    root.style.setProperty('--orb-1', palette.orb1);
-    root.style.setProperty('--bg', palette.softBg);
+    root.style.setProperty('--primary', isDark ? '#a78bfa' : palette.primary);
+    root.style.setProperty('--primary-hover', isDark ? '#c4b5fd' : palette.hover);
+    root.style.setProperty('--primary-ink', isDark ? '#c4b5fd' : palette.ink);
+    root.style.setProperty('--primary-on-fill', '#ffffff');
+    root.style.setProperty('--primary-soft', isDark ? 'rgba(167, 139, 250, 0.2)' : palette.softAlpha);
+    // Do NOT override --bg or --surface with light tint in dark mode!
+    if (!isDark) {
+      root.style.setProperty('--bg', palette.softBg);
+    } else {
+      root.style.removeProperty('--bg');
+    }
   } catch {
     // safe in SSR/test
   }

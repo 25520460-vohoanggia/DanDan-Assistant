@@ -16,7 +16,9 @@ import {
   loadEnglishWords, 
   saveEnglishWords, 
   resetEnglishWords, 
-  aiAutoEnrichWord 
+  aiAutoEnrichWord,
+  getAllTopics,
+  addCustomTopic
 } from '../data/englishWords100';
 
 export default function VocabularyManagerModal({
@@ -28,17 +30,22 @@ export default function VocabularyManagerModal({
   const [words, setWords] = useState(() => initialWords || loadEnglishWords());
   const [selectedTopic, setSelectedTopic] = useState('Tất cả');
   const [search, setSearch] = useState('');
+  const [showAddTopic, setShowAddTopic] = useState(false);
+  const [newTopicName, setNewTopicName] = useState('');
   
   // Form inputs
   const [editingId, setEditingId] = useState(null);
   const [wordInput, setWordInput] = useState('');
   const [topicInput, setTopicInput] = useState('Văn phòng & Công việc');
+  const [customTopicInput, setCustomTopicInput] = useState('');
   const [posInput, setPosInput] = useState('noun');
   const [ipaInput, setIpaInput] = useState('');
   const [meaningInput, setMeaningInput] = useState('');
   const [exampleInput, setExampleInput] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuccessMsg, setAiSuccessMsg] = useState(null);
+
+  const allTopics = useMemo(() => getAllTopics(words), [words]);
 
   const filtered = useMemo(() => {
     let list = words;
@@ -128,7 +135,10 @@ export default function VocabularyManagerModal({
     if (!cleanWord) return;
 
     // Nếu người dùng chưa điền đầy đủ, tự động chạy AI để bổ sung
-    let finalTopic = topicInput;
+    let finalTopic = topicInput === '__custom__' ? customTopicInput.trim() : topicInput;
+    if (!finalTopic) finalTopic = 'Văn phòng & Công việc';
+    addCustomTopic(finalTopic);
+
     let finalIpa = ipaInput.trim();
     let finalPos = posInput;
     let finalExample = exampleInput.trim();
@@ -200,9 +210,9 @@ export default function VocabularyManagerModal({
           </button>
         </div>
 
-        {/* Lọc theo 5 chủ đề cốt lõi */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-          {['Tất cả', ...TOEIC_TOPICS].map((topic) => {
+        {/* Lọc theo chủ đề - ĐÃ BỎ BỚT 1 CÁI "TẤT CẢ" VÀ HỖ TRỢ THÊM CHỦ ĐỀ MỚI */}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
+          {['Tất cả', ...allTopics].map((topic) => {
             const active = selectedTopic === topic;
             return (
               <button
@@ -221,6 +231,60 @@ export default function VocabularyManagerModal({
               </button>
             );
           })}
+
+          {!showAddTopic ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowAddTopic(true)}
+              style={{
+                fontSize: 11.5,
+                padding: '4px 10px',
+                borderRadius: 999,
+                color: 'var(--primary)',
+                borderColor: 'var(--primary)',
+                borderStyle: 'dashed'
+              }}
+            >
+              <Plus size={13} style={{ marginRight: 3 }} /> Thêm chủ đề mới
+            </button>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <input
+                className="input"
+                placeholder="Tên chủ đề mới..."
+                value={newTopicName}
+                onChange={(e) => setNewTopicName(e.target.value)}
+                style={{ fontSize: 12, padding: '3px 9px', width: 140, height: 28 }}
+                autoFocus
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ fontSize: 11.5, padding: '3px 8px', height: 28 }}
+                onClick={() => {
+                  const clean = newTopicName.trim();
+                  if (clean) {
+                    addCustomTopic(clean);
+                    setSelectedTopic(clean);
+                    setTopicInput(clean);
+                    setNewTopicName('');
+                    setShowAddTopic(false);
+                  }
+                }}
+              >
+                Lưu
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ fontSize: 11.5, padding: '3px 6px', height: 28 }}
+                onClick={() => setShowAddTopic(false)}
+              >
+                ✕
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Form thêm / sửa từ vựng có hỗ trợ AI Auto-enrich */}
@@ -232,7 +296,7 @@ export default function VocabularyManagerModal({
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.2fr 1fr auto', gap: 8, marginBottom: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.3fr 1fr auto', gap: 8, marginBottom: 8 }}>
             <input
               className="input"
               placeholder="Nhập từ tiếng Anh (vd: negotiate, budget, invoice...)"
@@ -245,9 +309,10 @@ export default function VocabularyManagerModal({
               value={topicInput}
               onChange={(e) => setTopicInput(e.target.value)}
             >
-              {TOEIC_TOPICS.map((t) => (
+              {allTopics.map((t) => (
                 <option key={t} value={t}>{t}</option>
               ))}
+              <option value="__custom__">+ Tự nhập chủ đề khác...</option>
             </select>
             <select
               className="select"
@@ -278,6 +343,19 @@ export default function VocabularyManagerModal({
               {aiLoading ? 'Đang phân tích...' : '🤖 AI Hoàn thiện'}
             </button>
           </div>
+
+          {topicInput === '__custom__' && (
+            <div style={{ marginBottom: 8 }}>
+              <input
+                className="input"
+                placeholder="Nhập tên chủ đề mới của bạn (vd: Logistics, Xuất nhập khẩu, Marketing...)"
+                value={customTopicInput}
+                onChange={(e) => setCustomTopicInput(e.target.value)}
+                required
+                style={{ borderColor: 'var(--primary)', background: 'rgba(124, 58, 237, 0.05)' }}
+              />
+            </div>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 2fr', gap: 8, marginBottom: 8 }}>
             <input

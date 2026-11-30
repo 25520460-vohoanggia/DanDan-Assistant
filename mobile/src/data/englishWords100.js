@@ -6,7 +6,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
  */
 
 export const TOEIC_TOPICS = [
-  'Tất cả',
   'Văn phòng & Công việc',
   'Hợp đồng & Đàm phán',
   'Tài chính & Ngân hàng',

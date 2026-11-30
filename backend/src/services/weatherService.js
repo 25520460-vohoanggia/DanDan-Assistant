@@ -94,7 +94,7 @@ export async function getWeatherForLocation({ city, latitude, longitude }) {
 
     const nowHourIdx = Math.max(0, Math.min(hourlyTimes.length - 1, new Date().getHours()));
     const upcomingHours = [];
-    for (let i = nowHourIdx; i < Math.min(hourlyTimes.length, nowHourIdx + 8); i += 1) {
+    for (let i = nowHourIdx; i < Math.min(hourlyTimes.length, nowHourIdx + 24); i += 1) {
       const hCode = Number(hourlyCodes[i] ?? code);
       upcomingHours.push({
         time: hourlyTimes[i],
@@ -133,6 +133,22 @@ export async function getWeatherForLocation({ city, latitude, longitude }) {
     };
   } catch (err) {
     const fallbackCode = WMO_DESCRIPTIONS[2];
+    const now = new Date();
+    const fallbackHours = [];
+    for (let i = 0; i < 24; i += 1) {
+      const hDate = new Date(now.getTime() + i * 3600000);
+      const hourNum = hDate.getHours();
+      // Realistic diurnal temperature variation
+      const tempVariation = Math.sin((hourNum - 8) * (Math.PI / 12)) * 3;
+      const hTemp = Math.round((28.5 + tempVariation) * 10) / 10;
+      const hRain = (hourNum >= 14 && hourNum <= 17) ? 45 : 10;
+      fallbackHours.push({
+        time: hDate.toISOString(),
+        tempC: hTemp,
+        rainProb: hRain,
+        icon: hRain > 40 ? 'cloud-rain' : (hourNum >= 6 && hourNum <= 18 ? 'sun' : 'moon')
+      });
+    }
     return {
       source: 'offline-fallback',
       live: false,
@@ -149,7 +165,7 @@ export async function getWeatherForLocation({ city, latitude, longitude }) {
         description: fallbackCode.text,
         icon: fallbackCode.icon
       },
-      upcomingHours: [],
+      upcomingHours: fallbackHours,
       advice: buildAdvice(29.5, 72, fallbackCode, 20),
       updatedAt: new Date().toISOString()
     };

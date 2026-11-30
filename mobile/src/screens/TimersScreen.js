@@ -364,6 +364,15 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
     setCurrentWord(rand);
   }, [vocabulary]);
 
+  // Tự động chuyển từ vựng sau 30 giây ở màn hình chờ
+  useEffect(() => {
+    if (!showStandbyModal) return undefined;
+    const interval = setInterval(() => {
+      pickNextWord();
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [showStandbyModal, pickNextWord]);
+
   // Bắt đầu ca tập trung
   const handleStartFocus = async () => {
     if (totalSeconds < 10) {

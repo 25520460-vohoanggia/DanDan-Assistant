@@ -32,14 +32,13 @@ import FinanceSection from './components/FinanceSection';
 import HealthSection from './components/HealthSection';
 import DashboardEmailCard from './components/DashboardEmailCard';
 import DashboardNewsCard from './components/DashboardNewsCard';
-import ThemeCustomizerCard from './components/ThemeCustomizerCard';
 import './focus-styles.css';
 
 const SECTION_META = {
   dashboard: {
     navLabel: 'Tổng quan',
     crumb: 'Tổng quan',
-    subtitle: 'Toàn cảnh thời tiết, lịch trình, tin tức AI 4 giờ/lần và email chờ xác nhận trên một màn hình.'
+    subtitle: ''
   },
   schedules: {
     navLabel: 'Lịch hẹn',
@@ -391,7 +390,9 @@ export default function App() {
             <h1 className="page-title">
               {tab === 'dashboard' ? `Xin chào, ${user.fullName}` : activeMeta.title}
             </h1>
-            <div className="page-subtitle">{activeMeta.subtitle}</div>
+            {tab !== 'dashboard' && activeMeta.subtitle && (
+              <div className="page-subtitle">{activeMeta.subtitle}</div>
+            )}
           </div>
         </div>
 
@@ -438,7 +439,6 @@ export default function App() {
 
         {tab === 'account' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <ThemeCustomizerCard themeColor={themeColor} onChangeColor={handleThemeChange} />
           <div className="grid-2">
             <div className="card">
               <div className="card-title">Cấu hình tài khoản Cloud</div>

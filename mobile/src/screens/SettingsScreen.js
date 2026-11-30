@@ -81,64 +81,6 @@ export default function SettingsScreen({
         <Text style={[styles.muted, { color: colors.textMuted }]}>Thành phố thời tiết: {user.city}</Text>
       </View>
 
-      {/* Custom Theme Color Picker Card */}
-      <View style={[styles.card, { borderColor: colors.subtleBorder }]}>
-        <Text style={[styles.label, { color: colors.text, fontSize: 16 }]}>
-          🎨 Tùy biến màu sắc giao diện
-        </Text>
-        <Text style={[styles.muted, { color: colors.textMuted, marginBottom: 12 }]}>
-          Chọn một bảng màu pastel yêu thích hoặc tự nhập mã màu Hex tùy chọn:
-        </Text>
-
-        {/* Preset Color Swatches */}
-        <View style={styles.swatchesRow}>
-          {THEME_PRESETS.map((preset) => {
-            const isSelected = themeColor.toLowerCase() === preset.hex.toLowerCase();
-            return (
-              <TouchableOpacity
-                key={preset.id}
-                style={[
-                  styles.swatchItem,
-                  { borderColor: isSelected ? colors.text : 'transparent' }
-                ]}
-                onPress={() => {
-                  setCustomHexInput(preset.hex);
-                  setThemeColor(preset.hex);
-                }}
-              >
-                <View style={[styles.swatchCircle, { backgroundColor: preset.hex }]} />
-                <Text
-                  style={[
-                    styles.swatchText,
-                    { color: isSelected ? colors.primary : colors.textMuted }
-                  ]}
-                >
-                  {preset.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Custom Hex Input */}
-        <View style={styles.hexInputRow}>
-          <TextInput
-            style={[styles.input, { flex: 1, marginBottom: 0, borderColor: colors.subtleBorder, color: colors.text }]}
-            value={customHexInput}
-            onChangeText={setCustomHexInput}
-            placeholder="#7c3aed"
-            placeholderTextColor={colors.textMuted}
-            autoCapitalize="none"
-          />
-          <TouchableOpacity
-            style={[styles.btn, { backgroundColor: colors.primary, paddingHorizontal: 16 }]}
-            onPress={handleApplyCustomHex}
-          >
-            <Text style={styles.btnText}>Áp dụng màu</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
       {/* Cloud & Auto-Sync Settings */}
       <View style={[styles.card, { borderColor: colors.subtleBorder }]}>
         <View style={styles.switchRow}>
