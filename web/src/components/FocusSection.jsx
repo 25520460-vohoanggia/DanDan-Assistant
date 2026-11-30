@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { 
   Target, 
   Play, 
@@ -9,7 +9,13 @@ import {
   Clock, 
   Shirt, 
   Sparkles,
-  Award
+  Award,
+  CheckCircle2,
+  RotateCcw,
+  Square,
+  History,
+  TrendingUp,
+  Flame
 } from 'lucide-react';
 import { api } from '../api';
 import AntNestScene from './AntNestScene';
@@ -32,6 +38,25 @@ const PRESETS = [
   { label: '90 phút', h: 1, m: 30, s: 0 },
 ];
 
+const FOCUS_HISTORY_KEY = 'life_os_focus_history_v2';
+
+function loadFocusHistory() {
+  try {
+    const raw = localStorage.getItem(FOCUS_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveFocusHistory(list) {
+  try {
+    localStorage.setItem(FOCUS_HISTORY_KEY, JSON.stringify(list.slice(0, 50)));
+  } catch {}
+}
+
 function formatCountdown(remainingMs) {
   if (remainingMs <= 0) return '00:00:00';
   const s = Math.ceil(remainingMs / 1000);
@@ -39,6 +64,24 @@ function formatCountdown(remainingMs) {
   const m = Math.floor((s % 3600) / 60);
   const ss = s % 60;
   return [h, m, ss].map((v) => String(v).padStart(2, '0')).join(':');
+}
+
+function formatElapsed(elapsedSeconds) {
+  if (!elapsedSeconds || elapsedSeconds <= 0) return '00:00:00';
+  const s = Math.floor(elapsedSeconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  return [h, m, ss].map((v) => String(v).padStart(2, '0')).join(':');
+}
+
+function isTodayDate(dateString) {
+  if (!dateString) return false;
+  const d = new Date(dateString);
+  const now = new Date();
+  return d.getDate() === now.getDate() &&
+         d.getMonth() === now.getMonth() &&
+         d.getFullYear() === now.getFullYear();
 }
 
 export default function FocusSection({ timers = [], onReload }) {
@@ -57,6 +100,7 @@ export default function FocusSection({ timers = [], onReload }) {
   const [words, setWords] = useState([]);
   const [currentWord, setCurrentWord] = useState(null);
   const [inventory, setInventory] = useState(() => getAntInventory());
+  const [sessionHistory, setSessionHistory] = useState(() => loadFocusHistory());
   const [tick, setTick] = useState(0);
   const completedTimersRef = useRef(new Set());
 
@@ -102,10 +146,49 @@ export default function FocusSection({ timers = [], onReload }) {
   // Tính tự động món ăn theo số phút người dùng chọn
   const activeFood = getFoodByMinutes(totalMinutes);
 
+  /* Active timers sorted by remaining */
+  const now = Date.now();
+  const activeTimers = [...timers]
+    .filter((t) => !t.completedAt)
+    .sort((a, b) => new Date(a.targetTime) - new Date(b.targetTime));
+
+  const topTimer = activeTimers[0];
+  const topRemaining = topTimer ? Math.max(0, new Date(topTimer.targetTime) - now) / 1000 : 0;
+  const topDuration = topTimer ? topTimer.durationSeconds : totalSeconds || 1500;
+  const progress = topTimer ? Math.min(1, Math.max(0, 1 - topRemaining / topDuration)) : 0;
+  const isTopCompleted = topTimer ? topRemaining <= 0 : false;
+
+  // Tính thời gian đã đi (đã làm trong bao lâu)
+  const elapsedSeconds = topTimer
+    ? Math.min(topDuration, Math.max(0, Math.floor(topDuration - topRemaining)))
+    : 0;
+
+  // Thống kê hôm nay
+  const todayRecords = useMemo(() => {
+    return sessionHistory.filter((s) => isTodayDate(s.completedAt));
+  }, [sessionHistory]);
+
+  const todayCompletedMinutes = useMemo(() => {
+    return todayRecords.reduce((sum, s) => sum + Math.round((s.durationSeconds || 0) / 60), 0);
+  }, [todayRecords]);
+
+  const todayTotalFoodMg = useMemo(() => {
+    return todayRecords.reduce((sum, s) => sum + (Number(s.foodMg) || 0), 0);
+  }, [todayRecords]);
+
+  // "mỗi lần tập trung kiến sẽ di chuyển 1 lần hoàn toàn mới và xóa đi thời gian cũ"
   async function createTimer() {
     if (totalSeconds < 10) return;
     setCreating(true);
     try {
+      // Xóa tất cả các ca cũ để ca mới xuất phát hoàn toàn mới từ Tổ kiến
+      for (const t of activeTimers) {
+        try {
+          await api.deleteTimer(t.id);
+        } catch {}
+      }
+      completedTimersRef.current.clear();
+
       await api.createTimer({
         label: sessionLabel.trim() || 'Tập trung',
         durationSeconds: totalSeconds
@@ -115,6 +198,25 @@ export default function FocusSection({ timers = [], onReload }) {
       console.error(e);
     } finally {
       setCreating(false);
+    }
+  }
+
+  // Hủy ca hiện tại để đặt lại thời gian và đưa kiến về vị trí xuất phát
+  async function cancelCurrentSession() {
+    if (!topTimer) return;
+    try {
+      await api.deleteTimer(topTimer.id);
+      completedTimersRef.current.clear();
+      await onReload();
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function clearHistory() {
+    if (window.confirm('Bạn có chắc chắn muốn xóa lịch sử các ca tập trung không?')) {
+      setSessionHistory([]);
+      saveFocusHistory([]);
     }
   }
 
@@ -131,19 +233,7 @@ export default function FocusSection({ timers = [], onReload }) {
     setSeconds(p.s);
   }
 
-  /* Active timers sorted by remaining */
-  const now = Date.now();
-  const activeTimers = [...timers]
-    .filter((t) => !t.completedAt)
-    .sort((a, b) => new Date(a.targetTime) - new Date(b.targetTime));
-
-  const topTimer = activeTimers[0];
-  const topRemaining = topTimer ? Math.max(0, new Date(topTimer.targetTime) - now) / 1000 : 0;
-  const topDuration = topTimer ? topTimer.durationSeconds : totalSeconds || 1500;
-  const progress = topTimer ? 1 - topRemaining / topDuration : 0;
-  const isTopCompleted = topTimer ? topRemaining <= 0 : false;
-
-  // Tặng thưởng thức ăn tích lũy khi phiên hoàn thành
+  // Tặng thưởng thức ăn tích lũy & lưu lịch sử khi phiên hoàn thành
   useEffect(() => {
     if (topTimer && topRemaining <= 0 && !completedTimersRef.current.has(topTimer.id)) {
       completedTimersRef.current.add(topTimer.id);
@@ -151,6 +241,22 @@ export default function FocusSection({ timers = [], onReload }) {
       const foodEarned = getFoodByMinutes(sessionMins);
       const newInv = addFoodEarnings(foodEarned.avgMg);
       setInventory(newInv);
+
+      // Lưu ca vào lịch sử để theo dõi
+      const record = {
+        id: `sess-${Date.now()}`,
+        label: topTimer.label || 'Tập trung',
+        durationSeconds: topDuration,
+        completedAt: new Date().toISOString(),
+        foodName: foodEarned.name,
+        foodMg: foodEarned.avgMg,
+        foodIcon: foodEarned.icon
+      };
+      setSessionHistory((prev) => {
+        const next = [record, ...prev];
+        saveFocusHistory(next);
+        return next;
+      });
     }
   }, [topTimer, topRemaining, topDuration]);
 
@@ -422,98 +528,192 @@ export default function FocusSection({ timers = [], onReload }) {
         </div>
       </div>
 
-      {/* ── Bản đồ Hành trình Kiến tha mồi về tổ (100% Vector Tự vẽ) ── */}
-      <div className="card" style={{ padding: '16px' }}>
-        <AntNestScene
-          progress={progress}
-          remainingSeconds={Math.round(topRemaining)}
-          totalSeconds={topDuration}
-          selectedMinutes={topTimer ? Math.round(topDuration / 60) : totalMinutes}
-          isRunning={!!topTimer}
-          isCompleted={isTopCompleted}
-          inventoryState={inventory}
-          onOpenWardrobe={() => setWardrobeOpen(true)}
-        />
-      </div>
+      {/* ── BẢN ĐỒ VÀ BẢNG THỜI GIAN ĐÃ ĐI BÊN CẠNH ── */}
+      <div className="focus-map-layout">
+        {/* Cột trái: Bản đồ Hành trình Kiến tha mồi về tổ (100% Vector Tự vẽ) */}
+        <div className="card" style={{ padding: '16px' }}>
+          <AntNestScene
+            progress={progress}
+            remainingSeconds={Math.round(topRemaining)}
+            totalSeconds={topDuration}
+            selectedMinutes={topTimer ? Math.round(topDuration / 60) : totalMinutes}
+            isRunning={!!topTimer && !isTopCompleted}
+            isCompleted={isTopCompleted}
+            inventoryState={inventory}
+            onOpenWardrobe={() => setWardrobeOpen(true)}
+          />
+        </div>
 
-      {/* ── Active timers list ── */}
-      {activeTimers.length > 0 && (
-        <div className="card">
-          <div className="card-title">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Zap size={16} color="var(--primary)" />
-              Phiên đang chạy ({activeTimers.length})
+        {/* Cột phải: Bảng thời gian đã đi bên cạnh để theo dõi xem mình làm trong bao lâu */}
+        <div className="card focus-companion-card" style={{ padding: '18px' }}>
+          <div className="card-title" style={{ marginBottom: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 15 }}>
+              <Clock size={16} color="var(--primary)" /> Bảng Thời Gian Đã Đi
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: 999,
+                background: topTimer && !isTopCompleted ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.12)',
+                color: topTimer && !isTopCompleted ? '#059669' : 'var(--muted)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4
+              }}
+            >
+              <span style={{ width: 6, height: 6, borderRadius: 999, background: topTimer && !isTopCompleted ? '#10b981' : '#94a3b8' }} />
+              {topTimer && !isTopCompleted ? 'Đang chạy' : 'Sẵn sàng'}
             </span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {activeTimers.map((t) => {
-              const rem = Math.max(0, new Date(t.targetTime) - now);
-              const pct = Math.min(100, Math.round((1 - rem / (t.durationSeconds * 1000)) * 100));
-              const currentFood = getFoodByMinutes(Math.round(t.durationSeconds / 60));
 
-              return (
-                <div
-                  key={t.id}
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 14,
-                    background: 'var(--surface-2)',
-                    border: '1px solid var(--border)'
-                  }}
+          {/* Hộp đồng hồ thời gian đã thực hiện của ca hiện tại */}
+          <div className={`focus-companion-timer-box ${topTimer && !isTopCompleted ? 'running' : ''}`}>
+            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--muted)' }}>
+              {topTimer && !isTopCompleted ? 'Thời gian đã tập trung' : 'Thời gian phiên đã chọn'}
+            </span>
+
+            <div className="focus-elapsed-clock">
+              {topTimer && !isTopCompleted ? formatElapsed(elapsedSeconds) : formatCountdown(totalSeconds * 1000)}
+            </div>
+
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+              {topTimer ? (
+                <>
+                  Mục tiêu: <strong style={{ color: 'var(--text)' }}>{Math.round(topDuration / 60)} phút</strong> • Còn lại:{' '}
+                  <strong style={{ color: 'var(--primary)' }}>{formatCountdown(topRemaining * 1000)}</strong>
+                </>
+              ) : (
+                <>
+                  Dự kiến tha về: <strong style={{ color: '#d97706' }}>{activeFood.name}</strong> ({activeFood.weightRange})
+                </>
+              )}
+            </div>
+
+            {/* Thanh tiến độ */}
+            <div style={{ width: '100%', height: 6, background: 'rgba(124, 58, 237, 0.12)', borderRadius: 99, overflow: 'hidden', marginBottom: 8 }}>
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.round(progress * 100)}%`,
+                  background: 'linear-gradient(90deg, var(--primary), #06b6d4)',
+                  borderRadius: 99,
+                  transition: 'width 1s linear'
+                }}
+              />
+            </div>
+
+            {/* Giai đoạn kiến di chuyển */}
+            <div style={{ fontSize: 11.5, color: 'var(--text)', fontWeight: 600 }}>
+              {isTopCompleted ? (
+                <span style={{ color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                  <CheckCircle2 size={13} /> Hoàn thành! Đã tha về {activeFood.name} (+{activeFood.avgMg} mg)
+                </span>
+              ) : topTimer ? (
+                <span>
+                  {progress < 0.5 ? '🚀 ' : '🎒 '}
+                  {progress < 0.5
+                    ? `Kiến đang chạy đến kho (${Math.round(progress * 100)}%)`
+                    : `Kiến đang tha mồi về tổ (${Math.round(progress * 100)}%)`}
+                </span>
+              ) : (
+                <span className="muted" style={{ fontWeight: 500 }}>
+                  Kiến ở tại Tổ. Bấm bắt đầu để xuất phát!
+                </span>
+              )}
+            </div>
+
+            {/* Nút hủy / làm mới ca khi đang chạy */}
+            {topTimer && !isTopCompleted && (
+              <button
+                type="button"
+                onClick={cancelCurrentSession}
+                className="btn btn-secondary"
+                style={{
+                  marginTop: 10,
+                  width: '100%',
+                  padding: '5px 12px',
+                  fontSize: 12,
+                  color: '#ef4444',
+                  borderColor: 'rgba(239, 68, 68, 0.3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5
+                }}
+              >
+                <Square size={13} /> Dừng & Đặt lại ca này
+              </button>
+            )}
+          </div>
+
+          {/* Thống kê hiệu suất hôm nay */}
+          <div className="focus-companion-stats">
+            <div className="focus-stat-tile">
+              <span className="focus-stat-tile-val">{todayCompletedMinutes}p</span>
+              <span className="focus-stat-tile-label">Đã làm hôm nay</span>
+            </div>
+            <div className="focus-stat-tile">
+              <span className="focus-stat-tile-val" style={{ color: '#d97706' }}>{todayTotalFoodMg} mg</span>
+              <span className="focus-stat-tile-label">Thức ăn về kho</span>
+            </div>
+            <div className="focus-stat-tile">
+              <span className="focus-stat-tile-val" style={{ color: '#059669' }}>{todayRecords.length} ca</span>
+              <span className="focus-stat-tile-label">Đã hoàn thành</span>
+            </div>
+          </div>
+
+          {/* Nhật ký các ca tập trung gần nhất */}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                <History size={13} /> Lịch sử ca gần đây ({sessionHistory.length})
+              </span>
+              {sessionHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearHistory}
+                  style={{ background: 'none', border: 'none', fontSize: 11, color: '#ef4444', cursor: 'pointer', padding: 0 }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 18 }}>{currentFood.icon}</span>
-                      <span style={{ fontWeight: 600, fontSize: 14, color: 'var(--text)' }}>{t.label}</span>
-                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>
-                        ({currentFood.name} · {currentFood.weightRange})
-                      </span>
-                    </div>
+                  Xóa lịch sử
+                </button>
+              )}
+            </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span
-                        style={{
-                          fontWeight: 700,
-                          fontSize: 18,
-                          fontVariantNumeric: 'tabular-nums',
-                          color: 'var(--primary)'
-                        }}
-                      >
-                        {formatCountdown(rem)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => deleteTimer(t.id)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: '#ef4444',
-                          padding: 4
-                        }}
-                        title="Xóa phiên tập trung này"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-                  <div style={{ height: 6, background: 'rgba(124, 58, 237, 0.12)', borderRadius: 99, overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        height: '100%',
-                        width: `${pct}%`,
-                        background: 'linear-gradient(90deg, #7c3aed, #06b6d4)',
-                        borderRadius: 99,
-                        transition: 'width 1s linear'
-                      }}
-                    />
-                  </div>
+            <div className="focus-history-list">
+              {sessionHistory.length === 0 ? (
+                <div className="muted" style={{ fontSize: 12, textAlign: 'center', padding: '14px 8px', fontStyle: 'italic' }}>
+                  Chưa có ca tập trung nào. Hãy bắt đầu ca đầu tiên!
                 </div>
-              );
-            })}
+              ) : (
+                sessionHistory.slice(0, 5).map((s) => {
+                  const mins = Math.round((s.durationSeconds || 0) / 60);
+                  const timeStr = s.completedAt ? new Date(s.completedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+                  return (
+                    <div key={s.id} className="focus-history-item">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                        <span style={{ fontSize: 16 }}>{s.foodIcon || '🌾'}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {s.label} ({mins} phút)
+                          </div>
+                          <div className="muted" style={{ fontSize: 10.5 }}>
+                            {s.foodName} • {timeStr}
+                          </div>
+                        </div>
+                      </div>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: '#d97706', whiteSpace: 'nowrap' }}>
+                        +{s.foodMg || 0} mg
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Standby Modal */}
       {standbyOpen && (

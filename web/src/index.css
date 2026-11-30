@@ -958,11 +958,21 @@ body.dark .vocab-example {
   color: #94a3b8;
 }
 
-/* Dashboard Top Grid: 30-33% Weather + 67-70% Digest Stack */
+/* Dashboard Overview Container: Cân đối bố cục không bị bè rộng trái phải */
+.dashboard-overview-container {
+  max-width: 1080px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Dashboard Top Grid: Cân đối 360px Thời tiết + Cột nội dung chính */
 .dashboard-top-grid {
   display: grid;
-  grid-template-columns: 32% 1fr;
-  gap: 20px;
+  grid-template-columns: 360px 1fr;
+  gap: 22px;
   align-items: start;
 }
 

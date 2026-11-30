@@ -399,8 +399,8 @@ export default function App() {
         {loadError && <div className="error-box">{loadError}</div>}
 
         {tab === 'dashboard' && (
-          <div style={{ display: 'grid', gap: 20 }}>
-            {/* Giao diện Tổng quan tinh gọn: Thời tiết (~30-32%) + Hộp thư phân loại & Tin tức AI mới nhất (~68%) */}
+          <div className="dashboard-overview-container">
+            {/* Giao diện Tổng quan cân đối: Cột trái Thời tiết (360px) + Cột phải Email & Tin tức AI */}
             <div className="dashboard-top-grid">
               <WeatherCard weather={weather} />
               <div className="dashboard-digest-stack">

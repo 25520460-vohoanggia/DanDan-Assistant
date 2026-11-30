@@ -388,6 +388,15 @@ export default function TimersScreen({ timers = [], onReload, onOfflineUpdate })
     };
 
     try {
+      // Xóa các ca cũ đang chạy để ca mới xuất phát hoàn toàn mới từ Tổ kiến
+      if (activeTimers && activeTimers.length > 0) {
+        for (const t of activeTimers) {
+          try {
+            await mobileApi.deleteTimer(t.id);
+          } catch {}
+        }
+      }
+
       if (onOfflineUpdate) {
         onOfflineUpdate({
           id: `timer-${Date.now()}`,
