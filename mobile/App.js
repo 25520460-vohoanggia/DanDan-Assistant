@@ -5,9 +5,11 @@ import {
   BackHandler,
   Dimensions,
   PanResponder,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
+  StatusBar as NativeStatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -159,7 +161,19 @@ function MainApp() {
     setPendingQueueCount(queue.length);
   }, []);
 
+  const hydrateFromCache = useCallback(async () => {
+    const cachedState = await getCachedState();
+    if (Array.isArray(cachedState.schedules)) setSchedules(cachedState.schedules);
+    if (Array.isArray(cachedState.timers)) setTimers(cachedState.timers);
+  }, []);
+
   const loadAll = useCallback(async ({ force = false } = {}) => {
+    const token = await getToken();
+    if (!token) {
+      setIsOffline(true);
+      await Promise.all([hydrateFromCache(), refreshQueueCount()]);
+      return;
+    }
     if (!force && !autoSyncRef.current) {
       await refreshQueueCount();
       return;
@@ -207,13 +221,13 @@ function MainApp() {
       }
       if (err?.isNetworkError) {
         setIsOffline(true);
-        await refreshQueueCount();
+        await Promise.all([hydrateFromCache(), refreshQueueCount()]);
         return;
       }
     } finally {
       setRefreshing(false);
     }
-  }, [refreshQueueCount]);
+  }, [hydrateFromCache, refreshQueueCount]);
 
   useEffect(() => {
     Notifications.requestPermissionsAsync().catch(() => {});
@@ -233,8 +247,9 @@ function MainApp() {
         setLastSyncedAt(cachedState.lastSyncedAt);
       }
 
-      if (token && cachedUser) {
+      if ((token && cachedUser) || cachedUser?.id === 'offline-local') {
         setUser(cachedUser);
+        if (!token) setIsOffline(true);
         if (cachedState.weather) setWeather(cachedState.weather);
         if (Array.isArray(cachedState.schedules)) setSchedules(cachedState.schedules);
         if (Array.isArray(cachedState.timers)) setTimers(cachedState.timers);
@@ -327,7 +342,20 @@ function MainApp() {
       <StatusBar style="dark" />
       <AuroraBackground />
       {!user ? (
-        <AuthScreen onAuthenticated={() => loadAll({ force: true })} />
+        <AuthScreen
+          onAuthenticated={() => loadAll({ force: true })}
+          onUseOffline={async () => {
+            const guestUser = {
+              id: 'offline-local',
+              email: 'offline@lifeos.local',
+              fullName: 'Người dùng Offline',
+              city: 'Ho Chi Minh City'
+            };
+            await setCachedUser(guestUser);
+            setIsOffline(true);
+            setUser(guestUser);
+          }}
+        />
       ) : (
         <View style={styles.shell} {...edgePanResponder.panHandlers}>
           {/* Top Header Bar with 3-bar Menu */}
@@ -608,7 +636,11 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg },
+  root: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    paddingTop: Platform.OS === 'android' ? NativeStatusBar.currentHeight || 0 : 0
+  },
   shell: { flex: 1, position: 'relative' },
   topHeader: {
     height: 60,
@@ -697,7 +729,7 @@ const styles = StyleSheet.create({
   },
   dropdownOverlay: {
     ...StyleSheet.absoluteFillObject,
-    top: 56,
+    top: 60,
     zIndex: 50
   },
   dropdownBackdrop: {

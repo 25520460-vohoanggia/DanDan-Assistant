@@ -1,22 +1,40 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert
+  Alert,
+  ScrollView
 } from 'react-native';
-import { mobileApi, setCachedUser, setToken } from '../services/api';
+import { getApiUrl, mobileApi, setApiUrl, setCachedUser, setToken } from '../services/api';
 import { COLORS, GLASS_CARD, GLASS_INPUT } from '../theme';
 
-export default function AuthScreen({ onAuthenticated }) {
+export default function AuthScreen({ onAuthenticated, onUseOffline }) {
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverUrl, setServerUrl] = useState('');
+
+  useEffect(() => {
+    getApiUrl().then(setServerUrl).catch(() => {});
+  }, []);
+
+  async function handleSaveServerUrl() {
+    if (!serverUrl.trim()) {
+      Alert.alert('Thiếu địa chỉ', 'Vui lòng nhập URL máy chủ (ví dụ https://xxx.awsapprunner.com hoặc http://192.168.1.x:4000).');
+      return;
+    }
+    const saved = await setApiUrl(serverUrl);
+    setServerUrl(saved);
+    setNotice(`Đã lưu địa chỉ Server: ${saved}`);
+    setShowServerConfig(false);
+  }
 
   async function handleSubmit() {
     const cleanEmail = email.trim().toLowerCase();
@@ -79,7 +97,7 @@ export default function AuthScreen({ onAuthenticated }) {
         : 'Life OS Assistant';
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.glassPanel}>
         <Text style={styles.title}>{titleText}</Text>
 
@@ -172,13 +190,48 @@ export default function AuthScreen({ onAuthenticated }) {
             </Text>
           </Text>
         </TouchableOpacity>
+
+        {typeof onUseOffline === 'function' && (
+          <TouchableOpacity style={styles.offlineBtn} onPress={onUseOffline}>
+            <Text style={styles.offlineBtnText}>Dùng chế độ Offline (chưa cần Server)</Text>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          style={styles.serverToggle}
+          onPress={() => setShowServerConfig((v) => !v)}
+        >
+          <Text style={styles.serverToggleText}>
+            {showServerConfig ? 'Ẩn cấu hình Server' : `⚙️ Cấu hình Server AWS / LAN (${serverUrl || 'mặc định'})`}
+          </Text>
+        </TouchableOpacity>
+
+        {showServerConfig && (
+          <View style={styles.serverBox}>
+            <Text style={styles.serverHelp}>
+              Trên điện thoại thật, hãy nhập URL Web AWS (https://...) hoặc IP LAN máy tính (http://192.168.x.x:4000).
+            </Text>
+            <TextInput
+              style={styles.input}
+              placeholder="https://your-app.awsapprunner.com"
+              placeholderTextColor={COLORS.placeholder}
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={serverUrl}
+              onChangeText={setServerUrl}
+            />
+            <TouchableOpacity style={styles.saveServerBtn} onPress={handleSaveServerUrl}>
+              <Text style={styles.saveServerText}>Lưu địa chỉ Server</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'transparent', padding: 20, justifyContent: 'center' },
+  container: { flexGrow: 1, backgroundColor: 'transparent', padding: 20, justifyContent: 'center' },
   glassPanel: {
     ...GLASS_CARD,
     backgroundColor: COLORS.glassStrong,
@@ -214,5 +267,36 @@ const styles = StyleSheet.create({
   buttonText: { color: '#ffffff', fontWeight: '700', fontSize: 16 },
   switchWrap: { marginTop: 18, minHeight: 40, justifyContent: 'center', alignItems: 'center' },
   switchText: { color: COLORS.muted, fontSize: 13.5 },
-  switchAction: { color: COLORS.primary, fontWeight: '700' }
+  switchAction: { color: COLORS.primary, fontWeight: '700' },
+  offlineBtn: {
+    marginTop: 10,
+    minHeight: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.violetBorder,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12
+  },
+  offlineBtnText: { color: COLORS.primary, fontSize: 13.5, fontWeight: '700' },
+  serverToggle: { marginTop: 12, alignItems: 'center', paddingVertical: 6 },
+  serverToggleText: { color: COLORS.subtle, fontSize: 12, textDecorationLine: 'underline', textAlign: 'center' },
+  serverBox: {
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: 'rgba(124, 58, 237, 0.06)',
+    borderWidth: 1,
+    borderColor: COLORS.subtleBorder
+  },
+  serverHelp: { color: COLORS.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 },
+  saveServerBtn: {
+    backgroundColor: COLORS.sky,
+    borderRadius: 12,
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  saveServerText: { color: '#ffffff', fontWeight: '700', fontSize: 13.5 }
 });

@@ -116,6 +116,8 @@ export function getContrastRatio(hexA, hexB) {
 export const COLORS = {
   bg: '#f3f0ff',
   bgSoft: '#eef6ff',
+  surface: '#ffffff',
+  card: 'rgba(255, 255, 255, 0.92)',
   glassCard: 'rgba(255, 255, 255, 0.80)',
   glassStrong: 'rgba(255, 255, 255, 0.94)',
   glassSoft: 'rgba(255, 255, 255, 0.62)',
@@ -126,6 +128,8 @@ export const COLORS = {
 
   text: '#1e1b4b',
   muted: '#4c4870',
+  textMuted: '#4c4870',
+  textSecondary: '#4c4870',
   subtle: '#6b678f',
   placeholder: '#6b678f',
 
@@ -165,6 +169,10 @@ export function buildMobilePalette(customHex) {
   return {
     ...COLORS,
     bg,
+    surface: '#ffffff',
+    card: 'rgba(255, 255, 255, 0.94)',
+    textMuted: COLORS.muted,
+    textSecondary: COLORS.muted,
     primary,
     primaryInk,
     onPrimary,
