@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useSound } from './SoundProvider';
 
 const STATE_PRESETS = {
   spawning: { speed: 1.55, energy: 1.45, turbulence: 0.72, bloom: 1.0 },
@@ -295,6 +296,7 @@ export default function AiOrb({
 }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
+  const { play: playSound } = useSound();
   const effectiveState = STATE_PRESETS[state] ? state : 'idle';
 
   const targetRef = useRef(STATE_PRESETS[effectiveState]);
@@ -629,6 +631,7 @@ export default function AiOrb({
     rippleRef.current.age = 0.002;
     rippleRef.current.kick = 1.0;
     pulseBoostRef.current = Math.min(0.75, pulseBoostRef.current + 0.5);
+    playSound('orbRipple');
   }
 
   const canvasCssPx = Math.round(size * 1.64);
@@ -639,6 +642,7 @@ export default function AiOrb({
       className={`ai-orb-wrap ${className}`.trim()}
       data-testid="ai-orb"
       data-orb-state={effectiveState}
+      data-sound="none"
       aria-hidden="true"
       onPointerMove={handlePointerMove}
       onPointerEnter={handlePointerEnter}

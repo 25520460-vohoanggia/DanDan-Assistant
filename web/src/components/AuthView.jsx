@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { api, setToken } from '../api';
 import { useToast } from './ToastProvider';
+import { useSound } from './SoundProvider';
 import { DanDanMark, SlidingPill, SpringButton, SPRINGS } from './MotionPrimitives';
 
 const CITY_OPTIONS = [
@@ -26,6 +27,7 @@ const CITY_OPTIONS = [
 
 export default function AuthView({ onAuthSuccess }) {
   const { showSuccess, showError } = useToast();
+  const { play: playSound } = useSound();
   const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,9 +49,11 @@ export default function AuthView({ onAuthSuccess }) {
     try {
       const res = await api.guestLogin();
       setToken(res.token);
+      playSound('orbOpen');
       showSuccess('Đã mở không gian trải nghiệm.');
       onAuthSuccess(res);
     } catch (err) {
+      playSound('warning');
       const msg = err.message || 'Không thể mở không gian trải nghiệm.';
       setError(msg);
       showError(msg);
@@ -68,6 +72,7 @@ export default function AuthView({ onAuthSuccess }) {
       if (mode === 'login') {
         const res = await api.login({ email: email.trim(), password });
         setToken(res.token);
+        playSound('success');
         showSuccess('Đăng nhập thành công.');
         onAuthSuccess(res);
       } else if (mode === 'register') {
@@ -78,12 +83,14 @@ export default function AuthView({ onAuthSuccess }) {
           city
         });
         setToken(res.token);
+        playSound('success');
         showSuccess('Tạo tài khoản thành công.');
         onAuthSuccess(res);
       } else if (mode === 'forgot') {
         if (!otpSent) {
           const res = await api.forgotPassword({ email: email.trim() });
           setOtpSent(true);
+          playSound('nav');
           setNotice(res.message || 'Đã gửi mã OTP nếu email tồn tại.');
         } else {
           const res = await api.resetPassword({
@@ -91,6 +98,7 @@ export default function AuthView({ onAuthSuccess }) {
             otp: otp.trim(),
             newPassword
           });
+          playSound('success');
           setNotice(res.message || 'Đã đặt lại mật khẩu.');
           setMode('login');
           setOtp('');
@@ -99,6 +107,7 @@ export default function AuthView({ onAuthSuccess }) {
         }
       }
     } catch (err) {
+      playSound('warning');
       const msg = err.message || 'Thao tác thất bại, vui lòng thử lại.';
       setError(msg);
       showError(msg);
@@ -158,6 +167,7 @@ export default function AuthView({ onAuthSuccess }) {
             <SpringButton
               className="btn btn-primary"
               data-testid="guest-entry-btn"
+              data-sound="none"
               onClick={handleGuestEntry}
               disabled={loadingGuest || submitting}
               style={{ width: '100%', minHeight: 48, fontSize: 15 }}

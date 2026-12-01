@@ -13,6 +13,7 @@ import {
 import { api } from '../api';
 import { WEEKLY_BUDGET_VND, formatVnd } from '../utils/labels';
 import { useToast } from './ToastProvider';
+import { useSound } from './SoundProvider';
 import SegmentBarMeter from './SegmentBarMeter';
 import {
   AnimatedNumber,
@@ -57,6 +58,7 @@ const SAMPLE_NOTIFS = [
 
 export default function FinanceView({ onFinanceChanged }) {
   const { showSuccess, showError } = useToast();
+  const { play: playSound } = useSound();
   const [summary, setSummary] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -100,13 +102,14 @@ export default function FinanceView({ onFinanceChanged }) {
     if (savingTx) return;
     const numeric = Number(amount);
     if (!Number.isFinite(numeric) || numeric <= 0) {
+      playSound('warning');
       showError('Số tiền phải lớn hơn 0.');
       return;
     }
 
     setSavingTx(true);
     try {
-      await api.createFinanceTransaction({
+      const created = await api.createFinanceTransaction({
         amount: numeric,
         type,
         category,
@@ -115,10 +118,12 @@ export default function FinanceView({ onFinanceChanged }) {
       });
       setAmount('');
       setTitle('');
+      playSound(created?.transaction?.isFlagged ? 'warning' : 'success');
       showSuccess('Đã ghi giao dịch.');
       await loadFinance();
       if (onFinanceChanged) await onFinanceChanged();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể lưu giao dịch.');
     } finally {
       setSavingTx(false);
@@ -135,10 +140,12 @@ export default function FinanceView({ onFinanceChanged }) {
         autoSave: true
       });
       setNotifText('');
+      playSound(res?.transaction?.isFlagged ? 'warning' : 'success');
       showSuccess(`Đã lưu: ${res.parsed?.description || res.parsed?.title || 'Giao dịch'} (${formatVnd(res.parsed?.amount)})`);
       await loadFinance();
       if (onFinanceChanged) await onFinanceChanged();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể phân tích thông báo.');
     } finally {
       setParsingNotif(false);
@@ -150,10 +157,12 @@ export default function FinanceView({ onFinanceChanged }) {
     setDeletingId(id);
     try {
       await api.deleteFinanceTransaction(id);
+      playSound('delete');
       showSuccess('Đã xóa giao dịch.');
       await loadFinance();
       if (onFinanceChanged) await onFinanceChanged();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể xóa.');
     } finally {
       setDeletingId(null);
@@ -462,6 +471,7 @@ export default function FinanceView({ onFinanceChanged }) {
                     <td>
                       <SpringButton
                         className="btn btn-danger btn-sm"
+                        data-sound="none"
                         onClick={() => handleDelete(tx.id)}
                         disabled={deletingId === tx.id}
                         aria-label={`Xóa ${tx.description || tx.title || tx.category}`}

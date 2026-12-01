@@ -4,6 +4,7 @@ import { Calendar, Timer, AlertTriangle, ChevronDown } from 'lucide-react';
 import ScheduleSection from './ScheduleSection';
 import CalendarSyncSection from './CalendarSyncSection';
 import FocusSection from './FocusSection';
+import { useSound } from './SoundProvider';
 import { SlidingPill, SPRINGS } from './MotionPrimitives';
 
 function findOverlappingIds(schedules = []) {
@@ -33,6 +34,7 @@ function findOverlappingIds(schedules = []) {
 }
 
 export default function ScheduleFocusView({ schedules = [], timers = [], onReload }) {
+  const { play: playSound } = useSound();
   const [subTab, setSubTab] = useState('schedule');
   const [showSync, setShowSync] = useState(false);
 
@@ -48,8 +50,12 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
             type="button"
             role="tab"
             aria-selected={subTab === 'schedule'}
+            data-sound="none"
             className={`segmented-btn ${subTab === 'schedule' ? 'active' : ''}`}
-            onClick={() => setSubTab('schedule')}
+            onClick={() => {
+              if (subTab !== 'schedule') playSound('nav');
+              setSubTab('schedule');
+            }}
           >
             {subTab === 'schedule' && <SlidingPill layoutId="schedule-tab-pill" className="segmented-active-pill" />}
             <Calendar size={15} />
@@ -59,8 +65,12 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
             type="button"
             role="tab"
             aria-selected={subTab === 'focus'}
+            data-sound="none"
             className={`segmented-btn ${subTab === 'focus' ? 'active' : ''}`}
-            onClick={() => setSubTab('focus')}
+            onClick={() => {
+              if (subTab !== 'focus') playSound('nav');
+              setSubTab('focus');
+            }}
           >
             {subTab === 'focus' && <SlidingPill layoutId="schedule-tab-pill" className="segmented-active-pill" />}
             <Timer size={15} />
@@ -93,7 +103,11 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
               <button
                 type="button"
-                onClick={() => setShowSync((prev) => !prev)}
+                data-sound="none"
+                onClick={() => {
+                  playSound(showSync ? 'toggleOff' : 'toggleOn');
+                  setShowSync((prev) => !prev);
+                }}
                 style={{
                   width: '100%',
                   minHeight: 50,
