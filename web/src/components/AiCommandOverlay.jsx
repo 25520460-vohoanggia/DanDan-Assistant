@@ -52,6 +52,7 @@ function formatShortK(amount) {
 
 export default function AiCommandOverlay({
   open,
+  summonOrigin,
   onClose,
   user,
   financeSummary,
@@ -71,37 +72,81 @@ export default function AiCommandOverlay({
   const [showChart, setShowChart] = useState(false);
   const [activeBarIdx, setActiveBarIdx] = useState(0);
   const [spawning, setSpawning] = useState(false);
+  const [mounted, setMounted] = useState(open);
+  const [closing, setClosing] = useState(false);
   const prevOpenRef = useRef(false);
   const suppressCloseSoundRef = useRef(false);
+  const inputRef = useRef(null);
+  const closeTimerRef = useRef(null);
+  const spawnTimerRef = useRef(null);
+  const focusTimerRef = useRef(null);
+
+  const origin = {
+    x: Number.isFinite(summonOrigin?.x) ? summonOrigin.x : 0,
+    y: Number.isFinite(summonOrigin?.y) ? summonOrigin.y : 42
+  };
+
+  function resetOverlay() {
+    setPhase('idle');
+    setPlan(null);
+    setUserPrompt('');
+    setShowChart(false);
+    setInputText('');
+  }
 
   useEffect(() => {
-    if (open && !prevOpenRef.current) {
-      playSound('orbOpen');
-    } else if (!open && prevOpenRef.current) {
+    clearTimeout(closeTimerRef.current);
+    clearTimeout(spawnTimerRef.current);
+    clearTimeout(focusTimerRef.current);
+
+    if (open) {
+      setMounted(true);
+      setClosing(false);
+      setSpawning(!reduced);
+      if (!prevOpenRef.current) {
+        playSound('orbOpen');
+      }
+      spawnTimerRef.current = setTimeout(() => setSpawning(false), reduced ? 10 : 380);
+      focusTimerRef.current = setTimeout(() => {
+        inputRef.current?.focus({ preventScroll: true });
+      }, reduced ? 20 : 140);
+    } else if (prevOpenRef.current) {
+      setSpawning(false);
       if (!suppressCloseSoundRef.current) {
         playSound('orbClose');
       }
       suppressCloseSoundRef.current = false;
+
+      if (reduced) {
+        setClosing(false);
+        setMounted(false);
+        resetOverlay();
+      } else {
+        setClosing(true);
+        closeTimerRef.current = setTimeout(() => {
+          setClosing(false);
+          setMounted(false);
+          resetOverlay();
+        }, 200);
+      }
     }
+
     prevOpenRef.current = open;
-  }, [open, playSound]);
+    return () => {
+      clearTimeout(spawnTimerRef.current);
+      clearTimeout(focusTimerRef.current);
+    };
+  }, [open, reduced, playSound]);
+
+  useEffect(() => () => clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
-    if (!open) {
-      setSpawning(false);
-      return undefined;
-    }
-    setSpawning(true);
-    const spawnTimer = setTimeout(() => setSpawning(false), 320);
-
+    if (!open) return undefined;
     function onKeyDown(e) {
       if (e.key === 'Escape') onClose();
     }
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      clearTimeout(spawnTimer);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
   const spendingBars = useMemo(() => {
@@ -128,14 +173,6 @@ export default function AiCommandOverlay({
 
   const maxBar = Math.max(...spendingBars.map((b) => b.value), 1);
   const displayName = cleanDisplayName(user?.fullName);
-
-  function resetOverlay() {
-    setPhase('idle');
-    setPlan(null);
-    setUserPrompt('');
-    setShowChart(false);
-    setInputText('');
-  }
 
   async function submitPrompt(rawText, forceChart = false) {
     const clean = String(rawText || '').trim();
@@ -204,7 +241,9 @@ export default function AiCommandOverlay({
   }
 
   const proposals = Array.isArray(plan?.proposals) ? plan.proposals : [];
-  const orbState = !open
+  const isClosing = closing || !open;
+  const shouldRender = open || mounted;
+  const orbState = isClosing
     ? 'closing'
     : loading
     ? 'thinking'
@@ -219,8 +258,8 @@ export default function AiCommandOverlay({
   const dockedScale = 52 / 120;
 
   return (
-    <AnimatePresence onExitComplete={resetOverlay}>
-      {open && (
+    <AnimatePresence>
+      {shouldRender && (
         <motion.div
           key="orb-backdrop"
           className="orb-backdrop"
@@ -228,48 +267,85 @@ export default function AiCommandOverlay({
           aria-modal="true"
           aria-label="Trợ lý DanDan nổi"
           data-testid="ai-orb-overlay"
-          onClick={onClose}
+          onClick={isClosing ? undefined : onClose}
+          style={{ pointerEvents: isClosing ? 'none' : 'auto' }}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.22, delay: 0.02 } }}
-          transition={{ duration: reduced ? 0.01 : 0.2 }}
+          animate={{ opacity: isClosing ? 0 : 1 }}
+          transition={{ duration: reduced ? 0.01 : isClosing ? 0.19 : 0.22, ease: [0.22, 1, 0.36, 1] }}
         >
-          {/* Gemini Mobile Liquid Viewport Edge Aura */}
+          {/* Apple Intelligence Perimeter Viewport Mesh & Edge Prism Sweep */}
           <motion.div
             className="orb-viewport-aura"
             aria-hidden="true"
-            initial={{ opacity: 0 }}
-            animate={reduced ? { opacity: 0.22 } : { opacity: [0, 0.72, 0.24] }}
-            exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.18 } }}
-            transition={{ duration: reduced ? 0.01 : 0.65, ease: [0.22, 1, 0.36, 1] }}
+            initial={reduced ? { opacity: 0.26 } : { opacity: 0, scale: 1.045 }}
+            animate={
+              reduced
+                ? { opacity: isClosing ? 0 : 0.24 }
+                : isClosing
+                ? { opacity: 0, scale: 1.03 }
+                : { opacity: [0, 0.9, 0.38], scale: [1.045, 1, 1] }
+            }
+            transition={{ duration: reduced ? 0.01 : isClosing ? 0.18 : 0.62, ease: [0.22, 1, 0.36, 1] }}
           />
+          {!reduced && (
+            <motion.div
+              className="orb-edge-halo"
+              aria-hidden="true"
+              initial={{ opacity: 0, scale: 1.015 }}
+              animate={
+                isClosing
+                  ? { opacity: 0, scale: 1.01 }
+                  : { opacity: [0, 0.92, 0.34], scale: [1.015, 1, 1] }
+              }
+              transition={{ duration: isClosing ? 0.17 : 0.72, ease: [0.22, 1, 0.36, 1] }}
+            />
+          )}
 
           <motion.div
             key="orb-dialog-shell"
             className="orb-dialog-shell"
             onClick={(e) => e.stopPropagation()}
-            initial={reduced ? false : { opacity: 0, scale: 0.92, y: 22 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={
+            initial={
               reduced
                 ? { opacity: 0 }
-                : {
-                    opacity: 0,
-                    scale: 0.94,
-                    y: 14,
-                    transition: { duration: 0.22, ease: [0.32, 0, 0.67, 0] }
-                  }
+                : { opacity: 0, x: origin.x, y: origin.y, scale: 0.78 }
+            }
+            animate={
+              reduced
+                ? { opacity: isClosing ? 0 : 1 }
+                : isClosing
+                ? { opacity: 0, x: origin.x * 0.75, y: origin.y * 0.75, scale: 0.84 }
+                : { opacity: 1, x: 0, y: 0, scale: 1 }
             }
             transition={
               reduced
                 ? { duration: 0.01 }
-                : { type: 'spring', stiffness: 360, damping: 28, delay: 0.04 }
+                : isClosing
+                ? { duration: 0.185, ease: [0.32, 0, 0.67, 0] }
+                : { type: 'spring', stiffness: 340, damping: 27, mass: 0.86 }
             }
           >
-            <div className="orb-dialog-flare" aria-hidden="true" />
+            <motion.div
+              className="orb-dialog-flare"
+              aria-hidden="true"
+              initial={reduced ? false : { opacity: 0.92, scaleX: 0.55 }}
+              animate={
+                reduced
+                  ? { opacity: isClosing ? 0 : 0.45 }
+                  : isClosing
+                  ? { opacity: 0, scaleX: 0.7 }
+                  : { opacity: [0.95, 0.48], scaleX: [0.55, 1] }
+              }
+              transition={{ duration: reduced ? 0.01 : 0.48, ease: [0.22, 1, 0.36, 1] }}
+            />
 
             <div className="orb-dialog">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <motion.div
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}
+                initial={reduced ? false : { opacity: 0, y: -6 }}
+                animate={{ opacity: isClosing ? 0 : 1, y: isClosing ? -4 : 0 }}
+                transition={{ duration: reduced ? 0.01 : 0.2, delay: reduced || isClosing ? 0 : 0.05 }}
+              >
                 <div style={{ display: 'flex', gap: 6 }}>
                   {phase === 'active' && (
                     <motion.button
@@ -323,29 +399,35 @@ export default function AiCommandOverlay({
                 >
                   <X size={15} />
                 </motion.button>
-              </div>
+              </motion.div>
 
-              {/* Persistent Interactive 3D Liquid Orb Stage */}
+              {/* Persistent Interactive 3D Crystal-Liquid Orb Stage */}
               <motion.div
                 className={`orb-stage ${phase}`}
                 data-testid={`orb-stage-${phase}`}
-                initial={reduced ? false : { opacity: 0, scale: 0.35 }}
+                initial={reduced ? false : { opacity: 0, scale: 0.32 }}
                 animate={{
-                  opacity: 1,
+                  opacity: isClosing ? 0 : 1,
                   height: phase === 'active' ? 56 : 128,
-                  scale: phase === 'active' ? dockedScale : 1
+                  scale: isClosing ? 0.38 : phase === 'active' ? dockedScale : 1
                 }}
-                exit={
-                  reduced
-                    ? { opacity: 0 }
-                    : { opacity: 0, scale: 0.4, transition: { duration: 0.18 } }
-                }
                 transition={
                   reduced
                     ? { duration: 0.01 }
-                    : { type: 'spring', stiffness: 330, damping: 28, delay: phase === 'idle' && spawning ? 0.05 : 0 }
+                    : isClosing
+                    ? { duration: 0.18, ease: [0.32, 0, 0.67, 0] }
+                    : { type: 'spring', stiffness: 320, damping: 25, delay: phase === 'idle' && spawning ? 0.02 : 0 }
                 }
               >
+                {!reduced && phase === 'idle' && !isClosing && (
+                  <motion.div
+                    className="orb-summon-ring"
+                    aria-hidden="true"
+                    initial={{ opacity: 0.88, scale: 0.28 }}
+                    animate={{ opacity: 0, scale: 1.68 }}
+                    transition={{ duration: 0.62, ease: [0.16, 1, 0.3, 1], delay: 0.04 }}
+                  />
+                )}
                 <AiOrb state={orbState} size={120} pulseKey={inputText.length} interactive />
               </motion.div>
 
@@ -354,9 +436,9 @@ export default function AiCommandOverlay({
                   <motion.div
                     key="orb-idle-body"
                     initial={reduced ? false : { opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8, transition: { duration: 0.15 } }}
-                    transition={{ duration: reduced ? 0.01 : 0.24, delay: reduced ? 0 : 0.12 }}
+                    animate={{ opacity: isClosing ? 0 : 1, y: isClosing ? 8 : 0 }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8, transition: { duration: 0.14 } }}
+                    transition={{ duration: reduced ? 0.01 : isClosing ? 0.14 : 0.24, delay: reduced || isClosing ? 0 : 0.08 }}
                     style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
                   >
                     <div style={{ textAlign: 'center', marginTop: 2 }}>
@@ -364,7 +446,7 @@ export default function AiCommandOverlay({
                         Chào {displayName}
                       </div>
                       <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', color: '#E2E8F0', marginTop: 2 }}>
-                        <span style={{ color: '#60A5FA' }}>DanDan</span> giúp gì cho bạn?
+                        <span className="orb-brand-accent">DanDan</span> giúp gì cho bạn?
                       </div>
                     </div>
 
@@ -378,14 +460,20 @@ export default function AiCommandOverlay({
                             className="orb-suggestion-tile"
                             data-testid={`orb-tile-${tile.id}`}
                             data-sound="none"
-                            initial={reduced ? false : { opacity: 0, y: 12 }}
-                            animate={{ opacity: 1, y: 0 }}
+                            initial={reduced ? false : { opacity: 0, y: 14, scale: 0.96 }}
+                            animate={{
+                              opacity: isClosing ? 0 : 1,
+                              y: isClosing ? 8 : 0,
+                              scale: isClosing ? 0.96 : 1
+                            }}
                             whileHover={reduced ? undefined : { y: -2 }}
                             whileTap={reduced ? undefined : { scale: 0.97 }}
                             transition={
                               reduced
                                 ? { duration: 0.01 }
-                                : { type: 'spring', stiffness: 360, damping: 28, delay: 0.14 + idx * 0.045 }
+                                : isClosing
+                                ? { duration: 0.12 }
+                                : { type: 'spring', stiffness: 360, damping: 26, delay: 0.11 + idx * 0.04 }
                             }
                             onClick={() => submitPrompt(tile.prompt, tile.kind === 'chart')}
                           >
@@ -400,7 +488,7 @@ export default function AiCommandOverlay({
                   <motion.div
                     key="orb-active-body"
                     initial={reduced ? false : { opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    animate={{ opacity: isClosing ? 0 : 1, y: isClosing ? 8 : 0 }}
                     exit={reduced ? { opacity: 0 } : { opacity: 0, transition: { duration: 0.15 } }}
                     transition={reduced ? { duration: 0.01 } : SPRINGS.fluid}
                     style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
@@ -584,9 +672,19 @@ export default function AiCommandOverlay({
 
               <motion.form
                 className="orb-composer-pill"
-                initial={reduced ? false : { opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: reduced ? 0.01 : 0.24, delay: reduced ? 0 : 0.2 }}
+                initial={reduced ? false : { opacity: 0, y: 14, scale: 0.96 }}
+                animate={{
+                  opacity: isClosing ? 0 : 1,
+                  y: isClosing ? 10 : 0,
+                  scale: isClosing ? 0.96 : 1
+                }}
+                transition={
+                  reduced
+                    ? { duration: 0.01 }
+                    : isClosing
+                    ? { duration: 0.14 }
+                    : { type: 'spring', stiffness: 360, damping: 28, delay: 0.15 }
+                }
                 onSubmit={(e) => {
                   e.preventDefault();
                   submitPrompt(inputText);
@@ -599,6 +697,7 @@ export default function AiCommandOverlay({
                   <Paperclip size={16} />
                 </span>
                 <input
+                  ref={inputRef}
                   type="text"
                   className="composer-pill-input"
                   data-testid="orb-input"
