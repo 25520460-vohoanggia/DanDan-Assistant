@@ -3,6 +3,8 @@
  * và tổng hợp báo cáo thu chi thông minh (Stage 3).
  */
 
+export const WEEKLY_BUDGET_VND = 1_500_000;
+
 export const FINANCE_PLATFORMS = [
   { id: 'momo', name: 'MoMo', icon: '👛', color: '#db2777' },
   { id: 'zalopay', name: 'ZaloPay', icon: '⚡', color: '#0284c7' },
@@ -241,6 +243,8 @@ export function parseBankingNotification(rawText, packageName = '') {
 export function calculateFinanceSummary(transactions = []) {
   let totalIncome = 0;
   let totalExpense = 0;
+  let weeklyExpense = 0;
+  const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
   const categoryMap = {};
   const platformMap = {};
@@ -251,6 +255,10 @@ export function calculateFinanceSummary(transactions = []) {
       totalIncome += amt;
     } else {
       totalExpense += amt;
+      const txMs = Date.parse(t.transactionTime || t.createdAt || '');
+      if (Number.isNaN(txMs) || txMs >= weekAgoMs) {
+        weeklyExpense += amt;
+      }
       const cat = t.category || 'Khác';
       categoryMap[cat] = (categoryMap[cat] || 0) + amt;
     }
@@ -274,10 +282,15 @@ export function calculateFinanceSummary(transactions = []) {
     }))
     .sort((a, b) => Math.abs(b.netAmount) - Math.abs(a.netAmount));
 
+  const netBalance = totalIncome - totalExpense;
   return {
     totalIncome,
     totalExpense,
-    netSavings: totalIncome - totalExpense,
+    netSavings: netBalance,
+    netBalance,
+    weeklyExpense,
+    weeklyBudgetVnd: WEEKLY_BUDGET_VND,
+    weeklyBudgetPct: Math.round((weeklyExpense / WEEKLY_BUDGET_VND) * 100),
     count: transactions.length,
     categoryBreakdown,
     platformBreakdown

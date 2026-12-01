@@ -8,10 +8,16 @@ export function isGoogleOAuthConfigured() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 }
 
-export function buildGoogleAuthUrl(stateToken) {
+export function resolveGoogleRedirectUri(origin) {
+  if (process.env.GOOGLE_REDIRECT_URI) return process.env.GOOGLE_REDIRECT_URI;
+  const base = (process.env.APP_BASE_URL || origin || '').replace(/\/+$/, '');
+  return base ? `${base}/api/calendar/google/callback` : '/api/calendar/google/callback';
+}
+
+export function buildGoogleAuthUrl(stateToken, origin) {
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID || '',
-    redirect_uri: process.env.GOOGLE_REDIRECT_URI || 'http://localhost:4000/api/calendar/google/callback',
+    redirect_uri: resolveGoogleRedirectUri(origin),
     response_type: 'code',
     access_type: 'offline',
     prompt: 'consent',
@@ -21,7 +27,7 @@ export function buildGoogleAuthUrl(stateToken) {
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
 
-export async function exchangeCodeForTokens(code) {
+export async function exchangeCodeForTokens(code, origin) {
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -29,7 +35,7 @@ export async function exchangeCodeForTokens(code) {
       code,
       client_id: process.env.GOOGLE_CLIENT_ID || '',
       client_secret: process.env.GOOGLE_CLIENT_SECRET || '',
-      redirect_uri: process.env.GOOGLE_REDIRECT_URI || 'http://localhost:4000/api/calendar/google/callback',
+      redirect_uri: resolveGoogleRedirectUri(origin),
       grant_type: 'authorization_code'
     })
   });

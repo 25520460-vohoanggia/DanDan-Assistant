@@ -555,10 +555,18 @@ export default function AntNestScene({
               </g>
             )}
 
-            {/* Hoàn thành: Bắn pháo hoa rực rỡ */}
+            {/* Hoàn thành: Dấu hiệu vector đồng bộ nhẹ nhàng */}
             {isCompleted && (
-              <g transform="translate(0, -22)">
-                <text x="0" y="0" textAnchor="middle" fontSize="20" className="animate-bounce">🎉</text>
+              <g transform="translate(0, -24)">
+                <circle cx="0" cy="0" r="10" fill="#059669" opacity="0.18" />
+                <path
+                  d="M-4 0 L-1 3 L5 -3"
+                  fill="none"
+                  stroke="#059669"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </g>
             )}
           </g>

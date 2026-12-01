@@ -5,4 +5,10 @@ backend/tests/
 *.db-wal
 *.db-shm
 .env
+.env.*
 backend/.env
+backend/.env.*
+.vercel
+audit-screenshots/
+*firebase-adminsdk*.json
+serviceAccountKey.json

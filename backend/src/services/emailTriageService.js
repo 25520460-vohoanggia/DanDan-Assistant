@@ -273,7 +273,7 @@ async function refineClassificationWithLlm({ sender, subject, body, fallback }) 
   if (!geminiKey && !openaiKey) return fallback;
 
   const prompt = [
-    'Phân loại email sau thành JSON duy nhất {"category": "...", "priority": "..."}.',
+    'Bạn là DanDan — trợ lý cá nhân của người dùng. Phân loại email sau thành JSON duy nhất {"category": "...", "priority": "..."}.',
     `category chỉ thuộc: ${EMAIL_CATEGORIES.join(', ')}.`,
     'priority chỉ thuộc: high, normal, low.',
     `Người gửi: ${sender || ''}`,
@@ -287,7 +287,8 @@ async function refineClassificationWithLlm({ sender, subject, body, fallback }) 
   try {
     let rawText = '';
     if (geminiKey) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const geminiModel = String(process.env.GEMINI_MODEL_ID || 'gemini-2.5-flash').trim();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -327,7 +328,7 @@ async function refineClassificationWithLlm({ sender, subject, body, fallback }) 
       ...fallback,
       category,
       priority,
-      reason: `${fallback.reason} (đã tinh chỉnh AI)`
+      reason: `${fallback.reason} (DanDan đã rà soát)`
     };
   } catch {
     return fallback;

@@ -277,10 +277,26 @@ export function dismissEmailEvent(tokenOrId, maybeId) {
 export const api = {
   register: (payload) => request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  guestLogin: () => request('/api/auth/guest', { method: 'POST', body: JSON.stringify({}) }),
+  resetDemoWorkspace: () => request('/api/demo/reset', { method: 'POST', body: JSON.stringify({}) }),
   forgotPassword: (payload) => request('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify(payload) }),
   resetPassword: (payload) => request('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
   getMe: () => request('/api/auth/me'),
   updateMe: (payload) => request('/api/auth/me', { method: 'PUT', body: JSON.stringify(payload) }),
+
+  // --- Stage 4: Agentic AI & Personal Notes ---
+  aiCommand: (payload) => request('/api/ai/command', { method: 'POST', body: JSON.stringify(payload || {}) }),
+  aiExecute: (proposals) => request('/api/ai/execute', { method: 'POST', body: JSON.stringify({ proposals }) }),
+  aiBriefing: () => request('/api/ai/briefing'),
+
+  listNotes: (params = {}) => {
+    const qs = buildQuery(params);
+    return request(`/api/notes${qs}`);
+  },
+  createNote: (payload) => request('/api/notes', { method: 'POST', body: JSON.stringify(payload || {}) }),
+  updateNote: (id, payload) => request(`/api/notes/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload || {}) }),
+  deleteNote: (id) => request(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  askNotes: (question) => request('/api/notes/ask', { method: 'POST', body: JSON.stringify({ question }) }),
 
   getWeather: (city) => request(`/api/weather${city ? `?city=${encodeURIComponent(city)}` : ''}`),
 
@@ -323,7 +339,7 @@ export const api = {
 
   // --- Stage 3: Finance & Health ---
   getFinanceSummary: () => request('/api/finance/summary'),
-  getFinanceTransactions: (params = {}) => request(`/api/finance/transactions?${buildQuery(params)}`),
+  getFinanceTransactions: (params = {}) => request(`/api/finance/transactions${buildQuery(params)}`),
   createFinanceTransaction: (payload) => request('/api/finance/transactions', { method: 'POST', body: JSON.stringify(payload) }),
   parseFinanceNotification: (payload) => request('/api/finance/parse-notification', { method: 'POST', body: JSON.stringify(payload) }),
   deleteFinanceTransaction: (id) => request(`/api/finance/transactions/${id}`, { method: 'DELETE' }),

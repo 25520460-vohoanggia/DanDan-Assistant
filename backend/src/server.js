@@ -40,7 +40,8 @@ try {
     }
   });
 
-  if (process.env.DISABLE_BACKGROUND_JOBS !== 'true') {
+  const isServerless = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+  if (!isServerless && process.env.DISABLE_BACKGROUND_JOBS !== 'true') {
     scheduler.start();
   }
 

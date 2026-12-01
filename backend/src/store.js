@@ -1,9 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { VIETNAM_CITIES } from './services/weatherService.js';
 
-export const DEFAULT_SUPABASE_URL = 'https://kozcrlzkipndwdxffqpn.supabase.co';
-export const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_bPPhhK7SXImQPj73aFe4RQ_zV4QW-tu';
-
 export function sanitizeUser(row) {
   if (!row) return null;
   return {
@@ -64,7 +61,26 @@ export function mapFinanceTransaction(row) {
     transactionTime: toIso(row.transaction_time),
     source: row.source || 'manual',
     rawNotification: row.raw_notification || '',
+    isFlagged: Boolean(row.is_flagged),
+    note: row.note || '',
     createdAt: toIso(row.created_at)
+  };
+}
+
+export function mapPersonalNote(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    title: row.title || '',
+    content: row.content || '',
+    category: row.category || 'personal',
+    dueAt: row.due_at ? toIso(row.due_at) : null,
+    isPinned: Boolean(row.is_pinned),
+    isDone: Boolean(row.is_done),
+    tags: parseJsonArray(row.tags),
+    createdAt: toIso(row.created_at),
+    updatedAt: toIso(row.updated_at)
   };
 }
 
@@ -188,7 +204,7 @@ export function mapUserPreferences(row) {
   };
 }
 
-function mergeUserPreferencesData(currentRow, patch = {}) {
+export function mergeUserPreferencesData(currentRow, patch = {}) {
   const current = mapUserPreferences(currentRow);
   const newsTopics =
     Array.isArray(patch.newsTopics) && patch.newsTopics.length > 0 ? patch.newsTopics : current.newsTopics;
@@ -681,9 +697,9 @@ export function createSqlStore(db) {
     async createFinanceTransaction(userCtx, payload) {
       const row = await db.get(
         `INSERT INTO finance_transactions (
-           user_id, auth_uid, platform, type, amount, currency, category, description, transaction_time, source, raw_notification
+           user_id, auth_uid, platform, type, amount, currency, category, description, transaction_time, source, raw_notification, is_flagged, note
          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
         [
           userCtx.id,
           userCtx.authUid || null,
@@ -695,7 +711,9 @@ export function createSqlStore(db) {
           String(payload.description || '').trim(),
           toIso(payload.transactionTime) || new Date().toISOString(),
           payload.source || 'manual',
-          payload.rawNotification || ''
+          payload.rawNotification || '',
+          payload.isFlagged ? 1 : 0,
+          String(payload.note || '').trim()
         ]
       );
       return mapFinanceTransaction(row);
@@ -751,6 +769,105 @@ export function createSqlStore(db) {
         [userCtx.id, limitDays]
       );
       return rows.map(mapHealthLog);
+    },
+
+    // --- Personal Notes Vault ---
+    async listNotes(userCtx, { category = null, pinnedOnly = false, q = '' } = {}) {
+      let sql = 'SELECT * FROM personal_notes WHERE user_id = ?';
+      const params = [userCtx.id];
+      if (category && category !== 'all') {
+        sql += ' AND category = ?';
+        params.push(category);
+      }
+      if (pinnedOnly) {
+        sql += ' AND is_pinned = 1';
+      }
+      if (q) {
+        sql += ' AND (title LIKE ? OR content LIKE ?)';
+        params.push(`%${q}%`, `%${q}%`);
+      }
+      sql += ' ORDER BY is_pinned DESC, is_done ASC, updated_at DESC, id DESC';
+      const rows = await db.all(sql, params);
+      return rows.map(mapPersonalNote);
+    },
+    async getNoteById(userCtx, id) {
+      const row = await db.get('SELECT * FROM personal_notes WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      return mapPersonalNote(row);
+    },
+    async createNote(userCtx, payload) {
+      const tagsValue =
+        db.dialect === 'sqlite'
+          ? JSON.stringify(Array.isArray(payload.tags) ? payload.tags : [])
+          : Array.isArray(payload.tags)
+            ? payload.tags
+            : [];
+      const row = await db.get(
+        `INSERT INTO personal_notes (
+           user_id, auth_uid, title, content, category, due_at, is_pinned, is_done, tags, updated_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP) RETURNING *`,
+        [
+          userCtx.id,
+          userCtx.authUid || null,
+          String(payload.title || '').trim(),
+          String(payload.content || '').trim(),
+          payload.category || 'personal',
+          payload.dueAt ? toIso(payload.dueAt) : null,
+          payload.isPinned ? 1 : 0,
+          payload.isDone ? 1 : 0,
+          tagsValue
+        ]
+      );
+      return mapPersonalNote(row);
+    },
+    async updateNote(userCtx, id, patch = {}) {
+      const existing = await db.get('SELECT * FROM personal_notes WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      if (!existing) return null;
+      const tagsValue =
+        patch.tags !== undefined
+          ? db.dialect === 'sqlite'
+            ? JSON.stringify(Array.isArray(patch.tags) ? patch.tags : [])
+            : Array.isArray(patch.tags)
+              ? patch.tags
+              : []
+          : existing.tags;
+      const row = await db.get(
+        `UPDATE personal_notes SET
+           title = ?,
+           content = ?,
+           category = ?,
+           due_at = ?,
+           is_pinned = ?,
+           is_done = ?,
+           tags = ?,
+           updated_at = CURRENT_TIMESTAMP
+         WHERE id = ? AND user_id = ?
+         RETURNING *`,
+        [
+          patch.title !== undefined ? String(patch.title).trim() : existing.title,
+          patch.content !== undefined ? String(patch.content).trim() : existing.content,
+          patch.category !== undefined ? patch.category : existing.category,
+          patch.dueAt !== undefined ? (patch.dueAt ? toIso(patch.dueAt) : null) : existing.due_at,
+          patch.isPinned !== undefined ? (patch.isPinned ? 1 : 0) : existing.is_pinned,
+          patch.isDone !== undefined ? (patch.isDone ? 1 : 0) : existing.is_done,
+          tagsValue,
+          id,
+          userCtx.id
+        ]
+      );
+      return mapPersonalNote(row);
+    },
+    async deleteNote(userCtx, id) {
+      const res = await db.run('DELETE FROM personal_notes WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      return res.changes > 0;
+    },
+    async clearUserWorkspaceData(userCtx) {
+      await db.run('DELETE FROM email_messages WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM schedules WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM timers WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM finance_transactions WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM health_logs WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM personal_notes WHERE user_id = ?', [userCtx.id]);
     }
   };
 }
@@ -759,10 +876,11 @@ export function createSqlStore(db) {
  * Supabase Auth + Data API (PostgREST) store using only the safe Publishable Key + RLS.
  * Zero DB password needed in GitHub or .env.
  */
-export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
+export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKey = '' }) {
   const anonClient = createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
+  const resolvedServiceRoleKey = String(serviceRoleKey || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
   function userClient(accessToken) {
     return createClient(supabaseUrl, supabaseKey, {
@@ -867,6 +985,63 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
       return {
         token: data.session.access_token,
         user: sanitizeUser(profile)
+      };
+    },
+
+    async loginOrCreateGuestSupabase({ email, password, fullName, city }) {
+      const loginTry = await anonClient.auth.signInWithPassword({ email, password });
+      if (!loginTry.error && loginTry.data?.session) {
+        const sb = userClient(loginTry.data.session.access_token);
+        const profile = await ensureProfile(sb, loginTry.data.user, { fullName, city });
+        return {
+          token: loginTry.data.session.access_token,
+          user: sanitizeUser(profile),
+          userCtx: { id: profile.id, authUid: loginTry.data.user.id, email: loginTry.data.user.email, token: loginTry.data.session.access_token, sb }
+        };
+      }
+
+      if (resolvedServiceRoleKey) {
+        const adminClient = createClient(supabaseUrl, resolvedServiceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false }
+        });
+        await adminClient.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          user_metadata: { full_name: fullName, city }
+        });
+        const retryLogin = await anonClient.auth.signInWithPassword({ email, password });
+        if (!retryLogin.error && retryLogin.data?.session) {
+          const sb = userClient(retryLogin.data.session.access_token);
+          const profile = await ensureProfile(sb, retryLogin.data.user, { fullName, city });
+          return {
+            token: retryLogin.data.session.access_token,
+            user: sanitizeUser(profile),
+            userCtx: { id: profile.id, authUid: retryLogin.data.user.id, email: retryLogin.data.user.email, token: retryLogin.data.session.access_token, sb }
+          };
+        }
+      }
+
+      const cityObj = VIETNAM_CITIES.find((c) => c.name === city) || VIETNAM_CITIES[0];
+      const { data: signData, error: signErr } = await anonClient.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName, city: cityObj.name } }
+      });
+      if (signErr || !signData?.session) {
+        const err = new Error(
+          signErr?.message ||
+            'Chưa bật đăng nhập khách trên Supabase. Hãy tắt Confirm email hoặc bổ sung SUPABASE_SERVICE_ROLE_KEY.'
+        );
+        err.status = 400;
+        throw err;
+      }
+      const sb = userClient(signData.session.access_token);
+      const profile = await ensureProfile(sb, signData.user, { fullName, city: cityObj.name });
+      return {
+        token: signData.session.access_token,
+        user: sanitizeUser(profile),
+        userCtx: { id: profile.id, authUid: signData.user.id, email: signData.user.email, token: signData.session.access_token, sb }
       };
     },
 
@@ -1417,7 +1592,9 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
             description: String(payload.description || '').trim(),
             transaction_time: toIso(payload.transactionTime) || new Date().toISOString(),
             source: payload.source || 'manual',
-            raw_notification: payload.rawNotification || ''
+            raw_notification: payload.rawNotification || '',
+            is_flagged: payload.isFlagged ? 1 : 0,
+            note: String(payload.note || '').trim()
           })
           .select('*')
           .single()
@@ -1489,6 +1666,90 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey }) {
           .limit(limitDays)
       ) || [];
       return rows.map(mapHealthLog);
+    },
+
+    // --- Personal Notes Vault ---
+    async listNotes(userCtx, { category = null, pinnedOnly = false, q = '' } = {}) {
+      let query = userCtx.sb
+        .from('personal_notes')
+        .select('*')
+        .eq('user_id', userCtx.id)
+        .order('is_pinned', { ascending: false })
+        .order('is_done', { ascending: true })
+        .order('updated_at', { ascending: false });
+      if (category && category !== 'all') query = query.eq('category', category);
+      if (pinnedOnly) query = query.eq('is_pinned', 1);
+      if (q) query = query.ilike('title', `%${q}%`);
+      const rows = unwrap(await query) || [];
+      return rows.map(mapPersonalNote);
+    },
+    async getNoteById(userCtx, id) {
+      const row = unwrap(
+        await userCtx.sb
+          .from('personal_notes')
+          .select('*')
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .maybeSingle()
+      );
+      return mapPersonalNote(row);
+    },
+    async createNote(userCtx, payload) {
+      const row = unwrap(
+        await userCtx.sb
+          .from('personal_notes')
+          .insert({
+            user_id: userCtx.id,
+            auth_uid: userCtx.authUid,
+            title: String(payload.title || '').trim(),
+            content: String(payload.content || '').trim(),
+            category: payload.category || 'personal',
+            due_at: payload.dueAt ? toIso(payload.dueAt) : null,
+            is_pinned: payload.isPinned ? 1 : 0,
+            is_done: payload.isDone ? 1 : 0,
+            tags: Array.isArray(payload.tags) ? payload.tags : [],
+            updated_at: new Date().toISOString()
+          })
+          .select('*')
+          .single()
+      );
+      return mapPersonalNote(row);
+    },
+    async updateNote(userCtx, id, patch = {}) {
+      const body = { updated_at: new Date().toISOString() };
+      if (patch.title !== undefined) body.title = String(patch.title).trim();
+      if (patch.content !== undefined) body.content = String(patch.content).trim();
+      if (patch.category !== undefined) body.category = patch.category;
+      if (patch.dueAt !== undefined) body.due_at = patch.dueAt ? toIso(patch.dueAt) : null;
+      if (patch.isPinned !== undefined) body.is_pinned = patch.isPinned ? 1 : 0;
+      if (patch.isDone !== undefined) body.is_done = patch.isDone ? 1 : 0;
+      if (patch.tags !== undefined) body.tags = Array.isArray(patch.tags) ? patch.tags : [];
+      const row = unwrap(
+        await userCtx.sb
+          .from('personal_notes')
+          .update(body)
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .select('*')
+          .maybeSingle()
+      );
+      return mapPersonalNote(row);
+    },
+    async deleteNote(userCtx, id) {
+      const deleted = unwrap(
+        await userCtx.sb.from('personal_notes').delete().eq('id', id).eq('user_id', userCtx.id).select('id')
+      );
+      return (deleted?.length || 0) > 0;
+    },
+    async clearUserWorkspaceData(userCtx) {
+      await Promise.all([
+        userCtx.sb.from('email_messages').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('schedules').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('timers').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('finance_transactions').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('health_logs').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('personal_notes').delete().eq('user_id', userCtx.id)
+      ]);
     }
   };
 }

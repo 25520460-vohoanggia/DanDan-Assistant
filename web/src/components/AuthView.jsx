@@ -1,224 +1,337 @@
-import React, { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  CalendarCheck,
+  ShieldCheck,
+  StickyNote,
+  ArrowRight,
+  Loader2,
+  AlertCircle
+} from 'lucide-react';
 import { api, setToken } from '../api';
+import { useToast } from './ToastProvider';
+import { DanDanMark, SlidingPill, SpringButton, SPRINGS } from './MotionPrimitives';
 
-const CITIES = [
-  { name: 'Ho Chi Minh City', label: 'TP. Hồ Chí Minh' },
-  { name: 'Hanoi', label: 'Hà Nội' },
-  { name: 'Da Nang', label: 'Đà Nẵng' },
-  { name: 'Can Tho', label: 'Cần Thơ' },
-  { name: 'Da Lat', label: 'Đà Lạt' },
-  { name: 'Nha Trang', label: 'Nha Trang' }
+const CITY_OPTIONS = [
+  'Ho Chi Minh',
+  'Ha Noi',
+  'Da Nang',
+  'Can Tho',
+  'Hai Phong',
+  'Nha Trang',
+  'Da Lat',
+  'Hue',
+  'Vung Tau'
 ];
 
-export default function AuthView({ onAuthenticated }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'reset'
+export default function AuthView({ onAuthSuccess }) {
+  const { showSuccess, showError } = useToast();
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [recoveryToken, setRecoveryToken] = useState('');
   const [fullName, setFullName] = useState('');
-  const [city, setCity] = useState('Ho Chi Minh City');
-  const [loading, setLoading] = useState(false);
+  const [city, setCity] = useState('Ho Chi Minh');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+
+  const [loadingGuest, setLoadingGuest] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  useEffect(() => {
-    const hash = window.location.hash ? window.location.hash.slice(1) : '';
-    if (!hash) return;
-    const params = new URLSearchParams(hash);
-    if (params.get('type') === 'recovery' && params.get('access_token')) {
-      setRecoveryToken(params.get('access_token'));
-      setMode('reset');
-      setNotice('Xác thực Gmail thành công. Hãy nhập mật khẩu mới cho tài khoản của bạn.');
-    }
-  }, []);
-
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function handleGuestEntry() {
+    if (loadingGuest || submitting) return;
+    setLoadingGuest(true);
     setError('');
-    setNotice('');
-    setLoading(true);
     try {
-      if (mode === 'forgot') {
-        const res = await api.forgotPassword({
-          email,
-          redirectTo: window.location.origin
-        });
-        setNotice(res.message);
-        return;
-      }
-
-      if (mode === 'reset') {
-        const res = await api.resetPassword({
-          accessToken: recoveryToken,
-          newPassword
-        });
-        window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        setRecoveryToken('');
-        setNewPassword('');
-        setMode('login');
-        setNotice(res.message);
-        return;
-      }
-
-      const data =
-        mode === 'login'
-          ? await api.login({ email, password })
-          : await api.register({ email, password, fullName, city });
-
-      if (data.requiresEmailConfirmation) {
-        setNotice(data.message);
-        setMode('login');
-        return;
-      }
-
-      setToken(data.token);
-      onAuthenticated(data.user);
+      const res = await api.guestLogin();
+      setToken(res.token);
+      showSuccess('Đã mở không gian trải nghiệm.');
+      onAuthSuccess(res);
     } catch (err) {
-      setError(err.message);
+      const msg = err.message || 'Không thể mở không gian trải nghiệm.';
+      setError(msg);
+      showError(msg);
     } finally {
-      setLoading(false);
+      setLoadingGuest(false);
     }
   }
 
-  const heading =
-    mode === 'register'
-      ? 'Tạo tài khoản'
-      : mode === 'forgot'
-        ? 'Quên mật khẩu'
-        : mode === 'reset'
-          ? 'Đặt lại mật khẩu mới'
-          : 'Life OS Assistant';
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (submitting || loadingGuest) return;
+    setError('');
+    setNotice('');
+    setSubmitting(true);
+    try {
+      if (mode === 'login') {
+        const res = await api.login({ email: email.trim(), password });
+        setToken(res.token);
+        showSuccess('Đăng nhập thành công.');
+        onAuthSuccess(res);
+      } else if (mode === 'register') {
+        const res = await api.register({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim() || 'Người dùng DanDan',
+          city
+        });
+        setToken(res.token);
+        showSuccess('Tạo tài khoản thành công.');
+        onAuthSuccess(res);
+      } else if (mode === 'forgot') {
+        if (!otpSent) {
+          const res = await api.forgotPassword({ email: email.trim() });
+          setOtpSent(true);
+          setNotice(res.message || 'Đã gửi mã OTP nếu email tồn tại.');
+        } else {
+          const res = await api.resetPassword({
+            email: email.trim(),
+            otp: otp.trim(),
+            newPassword
+          });
+          setNotice(res.message || 'Đã đặt lại mật khẩu.');
+          setMode('login');
+          setOtp('');
+          setNewPassword('');
+          setOtpSent(false);
+        }
+      }
+    } catch (err) {
+      const msg = err.message || 'Thao tác thất bại, vui lòng thử lại.';
+      setError(msg);
+      showError(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <div className="auth-wrapper">
-      <div className="card auth-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
-          <div className="brand-badge">
-            <Sparkles size={20} />
+    <main className="auth-page">
+      <motion.div
+        className="auth-hero-card"
+        initial={{ opacity: 0, y: 14, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={SPRINGS.fluid}
+      >
+        <section className="auth-showcase">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div className="brand-mark" aria-hidden="true">
+                  <DanDanMark size={18} />
+                </div>
+                <span className="brand-title" style={{ fontSize: 19 }}>
+                  DanDan
+                </span>
+              </div>
+              <span className="muted" style={{ fontSize: 12, fontWeight: 500 }}>
+                by NoPainNoGain
+              </span>
+            </div>
+
+            <h1
+              className="page-title"
+              style={{ fontSize: 'clamp(23px, 2.5vw, 29px)', lineHeight: 1.28 }}
+            >
+              DanDan — Lịch trình, ghi chú và dòng tiền trong một dòng lệnh.
+            </h1>
+
+            <div className="bento-list">
+              <div className="bento-row" style={{ justifyContent: 'flex-start', gap: 12 }}>
+                <CalendarCheck size={17} style={{ color: 'var(--primary-ink)', flexShrink: 0 }} />
+                <span style={{ fontSize: 14, fontWeight: 500 }}>Tự động phát hiện trùng lịch</span>
+              </div>
+              <div className="bento-row" style={{ justifyContent: 'flex-start', gap: 12 }}>
+                <StickyNote size={17} style={{ color: 'var(--success)', flexShrink: 0 }} />
+                <span style={{ fontSize: 14, fontWeight: 500 }}>Hỏi đáp nhanh từ ghi chú</span>
+              </div>
+              <div className="bento-row" style={{ justifyContent: 'flex-start', gap: 12 }}>
+                <ShieldCheck size={17} style={{ color: 'var(--warning-strong)', flexShrink: 0 }} />
+                <span style={{ fontSize: 14, fontWeight: 500 }}>Cảnh báo giao dịch bất thường</span>
+              </div>
+            </div>
           </div>
-          <h2 style={{ margin: 0, fontSize: 21 }}>{heading}</h2>
-        </div>
 
-        {error && <div className="error-box">{error}</div>}
-        {notice && <div className="success-box">{notice}</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <SpringButton
+              className="btn btn-primary"
+              data-testid="guest-entry-btn"
+              onClick={handleGuestEntry}
+              disabled={loadingGuest || submitting}
+              style={{ width: '100%', minHeight: 48, fontSize: 15 }}
+            >
+              {loadingGuest ? <Loader2 size={17} className="spin" /> : null}
+              <span>{loadingGuest ? 'Đang khởi tạo...' : 'Trải nghiệm ngay'}</span>
+              {!loadingGuest && <ArrowRight size={17} />}
+            </SpringButton>
+            <div className="muted" style={{ fontSize: 12.5, textAlign: 'center' }}>
+              Dùng thử ngay · Không cần đăng ký
+            </div>
+          </div>
+        </section>
 
-        <form onSubmit={handleSubmit}>
-          {mode === 'register' && (
-            <>
-              <div className="form-group">
-                <label>Họ và tên</label>
-                <input
-                  className="input"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Nguyễn Văn A"
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label>Thành phố (để dự báo thời tiết)</label>
-                <select className="select" value={city} onChange={(e) => setCity(e.target.value)}>
-                  {CITIES.map((c) => (
-                    <option key={c.name} value={c.name}>{c.label}</option>
-                  ))}
-                </select>
-              </div>
-            </>
+        <section className="auth-form-pane">
+          <div className="segmented" role="tablist" aria-label="Tài khoản" style={{ width: '100%' }}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'login'}
+              className={`segmented-btn ${mode === 'login' ? 'active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center' }}
+              onClick={() => {
+                setMode('login');
+                setError('');
+                setNotice('');
+              }}
+            >
+              {mode === 'login' && <SlidingPill layoutId="auth-mode-pill" className="segmented-active-pill" />}
+              <span>Đăng nhập</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'register'}
+              className={`segmented-btn ${mode === 'register' ? 'active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center' }}
+              onClick={() => {
+                setMode('register');
+                setError('');
+                setNotice('');
+              }}
+            >
+              {mode === 'register' && <SlidingPill layoutId="auth-mode-pill" className="segmented-active-pill" />}
+              <span>Đăng ký</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'forgot'}
+              className={`segmented-btn ${mode === 'forgot' ? 'active' : ''}`}
+              style={{ flex: 1, justifyContent: 'center' }}
+              onClick={() => {
+                setMode('forgot');
+                setError('');
+                setNotice('');
+              }}
+            >
+              {mode === 'forgot' && <SlidingPill layoutId="auth-mode-pill" className="segmented-active-pill" />}
+              <span>Khôi phục</span>
+            </button>
+          </div>
+
+          {error && (
+            <div className="alert alert-danger" role="alert">
+              <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>{error}</span>
+            </div>
           )}
 
-          {mode !== 'reset' && (
-            <div className="form-group">
-              <label>Email cá nhân (Gmail)</label>
+          {notice && (
+            <div className="alert alert-success" role="status">
+              <span>{notice}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <label className="field">
+              <span className="field-label">Email</span>
               <input
                 type="email"
                 className="input"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@gmail.com"
-                required
+                placeholder="ten@example.com"
+                autoComplete="email"
               />
-            </div>
-          )}
+            </label>
 
-          {(mode === 'login' || mode === 'register') && (
-            <div className="form-group">
-              <label>Mật khẩu (tối thiểu 6 ký tự)</label>
-              <input
-                type="password"
-                className="input"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••"
-                required
-              />
-            </div>
-          )}
+            {mode === 'register' && (
+              <>
+                <label className="field">
+                  <span className="field-label">Họ tên</span>
+                  <input
+                    type="text"
+                    className="input"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Minh Anh"
+                  />
+                </label>
 
-          {mode === 'reset' && (
-            <div className="form-group">
-              <label>Mật khẩu mới (tối thiểu 6 ký tự)</label>
-              <input
-                type="password"
-                className="input"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Nhập mật khẩu mới"
-                required
-              />
-            </div>
-          )}
+                <label className="field">
+                  <span className="field-label">Thành phố</span>
+                  <select className="select" value={city} onChange={(e) => setCity(e.target.value)}>
+                    {CITY_OPTIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
 
-          {mode === 'login' && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -4, marginBottom: 14 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('forgot');
-                  setError('');
-                  setNotice('');
-                }}
-                style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: 13, fontWeight: 500, cursor: 'pointer', padding: 0 }}
-              >
-                Quên mật khẩu?
-              </button>
-            </div>
-          )}
+            {(mode === 'login' || mode === 'register') && (
+              <label className="field">
+                <span className="field-label">Mật khẩu</span>
+                <input
+                  type="password"
+                  className="input"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                />
+              </label>
+            )}
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={loading}>
-            {loading
-              ? 'Đang xử lý...'
-              : mode === 'login'
-                ? 'Đăng nhập'
-                : mode === 'register'
-                  ? 'Tạo tài khoản'
-                  : mode === 'forgot'
-                    ? 'Gửi email xác thực'
-                    : 'Cập nhật mật khẩu mới'}
-          </button>
+            {mode === 'forgot' && otpSent && (
+              <>
+                <label className="field">
+                  <span className="field-label">Mã OTP</span>
+                  <input
+                    type="text"
+                    className="input mono"
+                    required
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    placeholder="123456"
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">Mật khẩu mới</span>
+                  <input
+                    type="password"
+                    className="input"
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Từ 6 ký tự"
+                  />
+                </label>
+              </>
+            )}
 
-          <div style={{ textAlign: 'center', marginTop: 16, fontSize: 13, color: 'var(--muted)' }}>
-            {mode === 'login' && 'Chưa có tài khoản? '}
-            {mode === 'register' && 'Đã có tài khoản? '}
-            <button
-              type="button"
-              onClick={() => {
-                setError('');
-                setNotice('');
-                setMode(mode === 'login' ? 'register' : 'login');
-              }}
-              style={{ background: 'none', border: 'none', color: 'var(--primary)', fontWeight: 700, cursor: 'pointer', padding: 0, fontSize: 13 }}
+            <SpringButton
+              type="submit"
+              className="btn btn-ghost"
+              disabled={submitting || loadingGuest}
+              style={{ width: '100%', marginTop: 4 }}
             >
-              {mode === 'login'
-                ? 'Tạo tài khoản'
-                : mode === 'register'
-                  ? 'Đăng nhập'
-                  : 'Quay lại Đăng nhập'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              {submitting ? <Loader2 size={16} className="spin" /> : null}
+              {mode === 'login' && 'Đăng nhập'}
+              {mode === 'register' && 'Tạo tài khoản'}
+              {mode === 'forgot' && (otpSent ? 'Đặt lại mật khẩu' : 'Gửi mã OTP')}
+            </SpringButton>
+          </form>
+        </section>
+      </motion.div>
+    </main>
   );
 }

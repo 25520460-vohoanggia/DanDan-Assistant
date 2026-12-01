@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Calendar, Plus, Trash2, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { api } from '../api';
+import { EmptyStateCard, SPRINGS } from './MotionPrimitives';
 
 const CATEGORY_LABELS = {
   work: 'Công việc',
@@ -10,9 +12,9 @@ const CATEGORY_LABELS = {
 };
 
 const PRIORITY_OPTIONS = [
-  { id: 'important_urgent', label: 'Quan trọng & khẩn cấp', rank: 1, pillClass: 'pill-important' },
-  { id: 'not_important_urgent', label: 'Không quan trọng & khẩn cấp', rank: 2, pillClass: 'pill-invoice' },
-  { id: 'other', label: 'Khác', rank: 3, pillClass: 'pill-info' }
+  { id: 'important_urgent', label: 'Quan trọng', rank: 1, pillClass: 'pill-important' },
+  { id: 'not_important_urgent', label: 'Khẩn cấp', rank: 2, pillClass: 'pill-invoice' },
+  { id: 'other', label: 'Thường', rank: 3, pillClass: 'pill-info' }
 ];
 
 function getPriorityMeta(id) {
@@ -136,10 +138,10 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
       {error && <div className="error-box">{error}</div>}
 
       <form onSubmit={handleCreate} style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 10 }}>
+        <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 10 }}>
           <input
             className="input"
-            placeholder="Lịch hẹn (vd: Họp dự án, Uống thuốc...)"
+            placeholder="Tên lịch hẹn (VD: Họp đồ án)"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
@@ -152,18 +154,17 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
           </select>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 130px 1fr auto', gap: 8, alignItems: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'center' }}>
           <input
             type="date"
-            className="input"
+            className="input mono"
             value={dateStr}
             onChange={(e) => setDateStr(e.target.value)}
             required
           />
-          <span className="muted" style={{ fontWeight: 700 }}>=&gt;</span>
           <input
             type="time"
-            className="input"
+            className="input mono"
             value={timeStr}
             onChange={(e) => setTimeStr(e.target.value)}
             required
@@ -174,12 +175,12 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
             ))}
           </select>
           <button type="submit" className="btn btn-primary" disabled={saving}>
-            <Plus size={16} /> Tạo lịch hẹn
+            <Plus size={16} /> Tạo lịch
           </button>
         </div>
 
         {!compact && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 160px', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 10 }}>
             <input
               className="input"
               placeholder="Ghi chú thêm (tùy chọn)"
@@ -191,60 +192,68 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
               value={reminderMinutes}
               onChange={(e) => setReminderMinutes(Number(e.target.value))}
             >
-              <option value={5}>Nhắc trước 5p</option>
-              <option value={15}>Nhắc trước 15p</option>
-              <option value={30}>Nhắc trước 30p</option>
-              <option value={60}>Nhắc trước 1h</option>
+              <option value={5}>Nhắc 5p</option>
+              <option value={15}>Nhắc 15p</option>
+              <option value={30}>Nhắc 30p</option>
+              <option value={60}>Nhắc 1h</option>
             </select>
           </div>
         )}
       </form>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="bento-list">
         {shown.length === 0 ? (
-          <div className="muted" style={{ padding: '12px 0' }}>Chưa có lịch hẹn nào. Hãy tạo lịch đầu tiên ở trên!</div>
+          <EmptyStateCard icon={Calendar} title="Chưa có lịch hẹn nào." hint="Thêm lịch mới ở biểu mẫu phía trên hoặc nhấn Ctrl+K để AI lên lịch nhanh." />
         ) : (
-          shown.map((item) => {
+          shown.map((item, idx) => {
             const pMeta = getPriorityMeta(item.priority);
             return (
-              <div key={item.id} className="list-item" style={{ opacity: item.isCompleted ? 0.6 : 1 }}>
-                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                  <button
+              <motion.div
+                key={item.id}
+                className="list-item"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: item.isCompleted ? 0.58 : 1, y: 0 }}
+                transition={{ ...SPRINGS.snappy, delay: Math.min(idx, 10) * 0.035 }}
+              >
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
+                  <motion.button
                     type="button"
+                    className="btn btn-ghost btn-sm"
                     onClick={() => handleToggle(item)}
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: item.isCompleted ? 'var(--success)' : '#64748b' }}
+                    aria-label={`Đánh dấu ${item.title}`}
+                    whileTap={{ scale: 0.88 }}
+                    style={{ minWidth: 44, padding: 0, borderColor: 'transparent', color: item.isCompleted ? 'var(--success)' : 'var(--muted)' }}
                   >
                     {item.isCompleted ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-                  </button>
-                  <div>
+                  </motion.button>
+                  <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, textDecoration: item.isCompleted ? 'line-through' : 'none' }}>
                       {item.title}
                     </div>
-                    {item.description && <div className="muted" style={{ marginTop: 2 }}>{item.description}</div>}
+                    {item.description && <div className="muted" style={{ marginTop: 2, fontSize: 13 }}>{item.description}</div>}
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
-                      <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <Clock size={12} /> {new Date(item.startTime).toLocaleString('vi-VN')}
+                      <span className="muted mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
+                        <Clock size={12} /> {new Date(item.startTime).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                       </span>
                       <span className={`pill ${pMeta.pillClass}`}>{pMeta.label}</span>
                       <span className={`pill pill-${item.category}`}>{CATEGORY_LABELS[item.category] || item.category}</span>
                       {item.source === 'google_calendar' && (
-                        <span className="pill pill-info">
-                          Google Calendar
-                        </span>
+                        <span className="pill pill-info">Google Calendar</span>
                       )}
                     </div>
                   </div>
                 </div>
-                <button
+                <motion.button
                   type="button"
-                  className="btn btn-danger"
-                  style={{ padding: '6px 9px' }}
+                  className="btn btn-danger btn-sm"
+                  style={{ minWidth: 44, padding: 0, flexShrink: 0 }}
                   onClick={() => handleDelete(item.id)}
-                  title="Xóa lịch hẹn"
+                  aria-label={`Xóa lịch ${item.title}`}
+                  whileTap={{ scale: 0.92 }}
                 >
                   <Trash2 size={14} />
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
             );
           })
         )}

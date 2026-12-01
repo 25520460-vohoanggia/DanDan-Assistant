@@ -2,10 +2,15 @@ import crypto from 'node:crypto';
 
 const KEY_PREFIX = 'v1';
 
+const DEV_FALLBACK_MAIL_KEY = 'life-os-dev-mail-key-change-me';
+
 function deriveKey(rawSecret) {
-  const secret = String(
-    rawSecret || process.env.MAIL_ENCRYPTION_KEY || process.env.JWT_SECRET || 'life-os-dev-mail-key-change-me'
-  );
+  const configured = rawSecret || process.env.MAIL_ENCRYPTION_KEY || process.env.JWT_SECRET;
+  const isProd = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+  if (!configured && isProd) {
+    throw new Error('MAIL_ENCRYPTION_KEY hoặc JWT_SECRET phải được cấu hình trong môi trường Production.');
+  }
+  const secret = String(configured || DEV_FALLBACK_MAIL_KEY);
   return crypto.createHash('sha256').update(secret).digest();
 }
 

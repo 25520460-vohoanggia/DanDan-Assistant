@@ -1,0 +1,482 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Wallet,
+  TrendingUp,
+  TrendingDown,
+  Plus,
+  Trash2,
+  Search,
+  ShieldAlert,
+  Loader2,
+  Bot
+} from 'lucide-react';
+import { api } from '../api';
+import { WEEKLY_BUDGET_VND, formatVnd } from '../utils/labels';
+import { useToast } from './ToastProvider';
+import SegmentBarMeter from './SegmentBarMeter';
+import {
+  AnimatedNumber,
+  EmptyStateCard,
+  SpotlightCard,
+  SpringButton,
+  StaggerGrid,
+  StaggerItem,
+  SPRINGS
+} from './MotionPrimitives';
+import { motion } from 'framer-motion';
+
+const PLATFORM_LABELS = {
+  momo: 'MoMo',
+  zalopay: 'ZaloPay',
+  shopeepay: 'ShopeePay',
+  vcb: 'Vietcombank',
+  tcb: 'Techcombank',
+  mb: 'MB Bank',
+  tpbank: 'TPBank',
+  cash: 'Tiền mặt',
+  other: 'Khác'
+};
+
+const CATEGORIES = [
+  'Ăn uống',
+  'Mua sắm',
+  'Di chuyển',
+  'Hóa đơn',
+  'Học tập',
+  'Lương/Thu nhập',
+  'Giải trí',
+  'Sức khỏe',
+  'Khác'
+];
+
+const SAMPLE_NOTIFS = [
+  { label: 'MoMo: Cà phê 45k', text: 'MoMo: Bạn đã thanh toán thành công 45.000đ cho Highlands Coffee.' },
+  { label: 'VCB: Phụ cấp +3.500k', text: 'SD TK 0123... +3,500,000 VND. ND: Nhan phu cap thuc tap T11' },
+  { label: 'MB Bank: Cơm trưa -65k', text: 'Bien dong so du TK 098... -65,000VND. ND: Com van phong' }
+];
+
+export default function FinanceView({ onFinanceChanged }) {
+  const { showSuccess, showError } = useToast();
+  const [summary, setSummary] = useState(null);
+  const [transactions, setTransactions] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const [amount, setAmount] = useState('');
+  const [type, setType] = useState('expense');
+  const [category, setCategory] = useState('Ăn uống');
+  const [platform, setPlatform] = useState('momo');
+  const [title, setTitle] = useState('');
+  const [savingTx, setSavingTx] = useState(false);
+
+  const [notifText, setNotifText] = useState('');
+  const [parsingNotif, setParsingNotif] = useState(false);
+
+  const [searchText, setSearchText] = useState('');
+  const [platformFilter, setPlatformFilter] = useState('all');
+  const [deletingId, setDeletingId] = useState(null);
+
+  async function loadFinance() {
+    setLoading(true);
+    try {
+      const [sumRes, txRes] = await Promise.all([
+        api.getFinanceSummary(),
+        api.getFinanceTransactions({ limit: 50 })
+      ]);
+      setSummary(sumRes.summary || null);
+      setTransactions(txRes.items || []);
+    } catch (err) {
+      showError(err.message || 'Không thể tải tài chính.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadFinance();
+  }, []);
+
+  async function handleAddManual(e) {
+    e.preventDefault();
+    if (savingTx) return;
+    const numeric = Number(amount);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      showError('Số tiền phải lớn hơn 0.');
+      return;
+    }
+
+    setSavingTx(true);
+    try {
+      await api.createFinanceTransaction({
+        amount: numeric,
+        type,
+        category,
+        platform,
+        description: title.trim() || `${category} (${PLATFORM_LABELS[platform] || platform})`
+      });
+      setAmount('');
+      setTitle('');
+      showSuccess('Đã ghi giao dịch.');
+      await loadFinance();
+      if (onFinanceChanged) await onFinanceChanged();
+    } catch (err) {
+      showError(err.message || 'Không thể lưu giao dịch.');
+    } finally {
+      setSavingTx(false);
+    }
+  }
+
+  async function handleParseNotif(e) {
+    e.preventDefault();
+    if (parsingNotif || !notifText.trim()) return;
+    setParsingNotif(true);
+    try {
+      const res = await api.parseFinanceNotification({
+        text: notifText.trim(),
+        autoSave: true
+      });
+      setNotifText('');
+      showSuccess(`Đã lưu: ${res.parsed?.description || res.parsed?.title || 'Giao dịch'} (${formatVnd(res.parsed?.amount)})`);
+      await loadFinance();
+      if (onFinanceChanged) await onFinanceChanged();
+    } catch (err) {
+      showError(err.message || 'Không thể phân tích thông báo.');
+    } finally {
+      setParsingNotif(false);
+    }
+  }
+
+  async function handleDelete(id) {
+    if (deletingId) return;
+    setDeletingId(id);
+    try {
+      await api.deleteFinanceTransaction(id);
+      showSuccess('Đã xóa giao dịch.');
+      await loadFinance();
+      if (onFinanceChanged) await onFinanceChanged();
+    } catch (err) {
+      showError(err.message || 'Không thể xóa.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const filteredTx = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return transactions.filter((tx) => {
+      if (platformFilter !== 'all' && tx.platform !== platformFilter) return false;
+      if (!q) return true;
+      return (
+        String(tx.description || tx.title || '').toLowerCase().includes(q) ||
+        String(tx.category || '').toLowerCase().includes(q) ||
+        String(tx.platform || '').toLowerCase().includes(q)
+      );
+    });
+  }, [transactions, searchText, platformFilter]);
+
+  const categoryBreakdown = useMemo(() => {
+    const map = {};
+    transactions
+      .filter((t) => t.type === 'expense')
+      .forEach((t) => {
+        const key = t.category || 'Khác';
+        map[key] = (map[key] || 0) + Number(t.amount || 0);
+      });
+    const rows = Object.entries(map)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5);
+    const maxVal = rows[0]?.value || 1;
+    return rows.map((r) => ({ ...r, pct: Math.round((r.value / maxVal) * 100) }));
+  }, [transactions]);
+
+  const totalIncome = Number(summary?.totalIncome || 0);
+  const totalExpense = Number(summary?.totalExpense || 0);
+  const netBalance = summary?.netBalance ?? summary?.netSavings ?? totalIncome - totalExpense;
+  const budgetLimit = Number(summary?.weeklyBudgetVnd || WEEKLY_BUDGET_VND);
+  const weeklySpent = Number(summary?.weeklyExpense ?? totalExpense);
+  const budgetPct = Math.min(100, Math.round((weeklySpent / budgetLimit) * 100));
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <header className="page-header">
+        <h1 className="page-title">Tài chính</h1>
+      </header>
+
+      <StaggerGrid as="section" className="grid-3">
+        <StaggerItem>
+          <SpotlightCard style={{ height: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span className="kpi-label">Thu nhập</span>
+              <TrendingUp size={16} style={{ color: 'var(--success-fill)' }} />
+            </div>
+            <AnimatedNumber className="kpi-value" style={{ color: 'var(--success)' }} value={totalIncome} formatter={formatVnd} />
+          </SpotlightCard>
+        </StaggerItem>
+
+        <StaggerItem>
+          <SpotlightCard style={{ height: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span className="kpi-label">Chi tiêu</span>
+              <TrendingDown size={16} style={{ color: 'var(--danger-strong)' }} />
+            </div>
+            <AnimatedNumber className="kpi-value" style={{ color: 'var(--danger)' }} value={totalExpense} formatter={formatVnd} />
+          </SpotlightCard>
+        </StaggerItem>
+
+        <StaggerItem>
+          <SpotlightCard style={{ height: '100%' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span className="kpi-label">Số dư ròng</span>
+              <Wallet size={16} style={{ color: 'var(--primary-ink)' }} />
+            </div>
+            <AnimatedNumber className="kpi-value" data-testid="finance-net-balance" value={netBalance} formatter={formatVnd} />
+          </SpotlightCard>
+        </StaggerItem>
+      </StaggerGrid>
+
+      <section className="grid-2">
+        <SpotlightCard style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="card-title" style={{ marginBottom: 0 }}>
+            <span>Ngân sách tuần</span>
+            <span className="mono muted" style={{ fontSize: 13 }}>{formatVnd(budgetLimit)}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <AnimatedNumber className="kpi-value" value={budgetPct} formatter={(v) => `${Math.round(v)}%`} />
+            <strong className="mono" data-testid="finance-weekly-budget">
+              {formatVnd(weeklySpent)} ({budgetPct}%)
+            </strong>
+          </div>
+          <SegmentBarMeter percent={budgetPct} label="Ngân sách tuần" />
+        </SpotlightCard>
+
+        <SpotlightCard style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="card-title" style={{ marginBottom: 0 }}>Theo nhóm chi</div>
+          {categoryBreakdown.length === 0 ? (
+            <EmptyStateCard icon={Wallet} title="Chưa có dữ liệu chi tiêu." />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {categoryBreakdown.map((row, idx) => (
+                <div key={row.name} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                    <span style={{ fontWeight: 600 }}>{row.name}</span>
+                    <span className="mono">{formatVnd(row.value)}</span>
+                  </div>
+                  <div style={{ width: '100%', height: 7, borderRadius: 999, background: 'var(--bg-elevated)', overflow: 'hidden' }} role="img" aria-label={`${row.name} ${row.pct}%`}>
+                    <motion.div
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: row.pct / 100 }}
+                      transition={{ ...SPRINGS.fluid, delay: idx * 0.05 }}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        borderRadius: 999,
+                        background: 'var(--meter-fill)',
+                        transformOrigin: 'left center'
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </SpotlightCard>
+      </section>
+
+      <section className="grid-2">
+        <form onSubmit={handleParseNotif} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="card-title" style={{ marginBottom: 0 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <Bot size={17} /> Quét SMS ngân hàng / ví
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {SAMPLE_NOTIFS.map((s, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setNotifText(s.text)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <textarea
+            className="textarea"
+            value={notifText}
+            onChange={(e) => setNotifText(e.target.value)}
+            placeholder="Dán tin nhắn biến động số dư hoặc thông báo MoMo..."
+          />
+          <button type="submit" className="btn btn-primary" disabled={parsingNotif || !notifText.trim()}>
+            {parsingNotif ? <Loader2 size={16} className="spin" /> : null}
+            Phân tích & Ghi
+          </button>
+        </form>
+
+        <form onSubmit={handleAddManual} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="card-title" style={{ marginBottom: 0 }}>Ghi giao dịch</div>
+          <div className="grid-2" style={{ gap: 10 }}>
+            <label className="field">
+              <span className="field-label">Loại</span>
+              <select className="select" value={type} onChange={(e) => setType(e.target.value)}>
+                <option value="expense">Chi (-)</option>
+                <option value="income">Thu (+)</option>
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Số tiền</span>
+              <input
+                type="number"
+                min="1"
+                required
+                className="input mono"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="55000"
+              />
+            </label>
+          </div>
+          <div className="grid-2" style={{ gap: 10 }}>
+            <label className="field">
+              <span className="field-label">Nhóm</span>
+              <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field-label">Nguồn</span>
+              <select className="select" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+                {Object.entries(PLATFORM_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="field">
+            <span className="field-label">Mô tả</span>
+            <input
+              type="text"
+              className="input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Cơm trưa"
+            />
+          </label>
+          <button type="submit" className="btn btn-ghost" disabled={savingTx}>
+            <Plus size={15} /> Lưu giao dịch
+          </button>
+        </form>
+      </section>
+
+      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <h2 style={{ fontSize: 16, fontWeight: 700 }}>Giao dịch ({filteredTx.length})</h2>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ position: 'relative', minWidth: 185 }}>
+              <Search size={15} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--muted)' }} />
+              <input
+                type="search"
+                className="input"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Tìm..."
+                style={{ paddingLeft: 34 }}
+              />
+            </div>
+            <select
+              className="select"
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              style={{ width: 'auto', minWidth: 140 }}
+              aria-label="Lọc theo ví"
+            >
+              <option value="all">Tất cả nguồn</option>
+              {Object.entries(PLATFORM_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="muted" style={{ padding: '14px 0' }}>Đang tải...</div>
+        ) : filteredTx.length === 0 ? (
+          <EmptyStateCard
+            icon={Wallet}
+            title="Không có giao dịch khớp bộ lọc."
+            actionLabel={searchText || platformFilter !== 'all' ? 'Xóa bộ lọc' : undefined}
+            onAction={
+              searchText || platformFilter !== 'all'
+                ? () => {
+                    setSearchText('');
+                    setPlatformFilter('all');
+                  }
+                : undefined
+            }
+          />
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Mô tả</th>
+                  <th>Nhóm</th>
+                  <th>Nguồn</th>
+                  <th>Số tiền</th>
+                  <th style={{ width: 64 }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTx.map((tx, idx) => (
+                  <motion.tr
+                    key={tx.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ ...SPRINGS.snappy, delay: Math.min(idx, 12) * 0.025 }}
+                  >
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{tx.description || tx.title || tx.category}</div>
+                      {(tx.isFlagged || tx.note) && (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 4 }} className="pill pill-invoice">
+                          <ShieldAlert size={12} />
+                          {tx.note || 'Cần kiểm tra'}
+                        </div>
+                      )}
+                    </td>
+                    <td>{tx.category}</td>
+                    <td>
+                      <span className="pill pill-neutral">{PLATFORM_LABELS[tx.platform] || tx.platform}</span>
+                    </td>
+                    <td
+                      className="mono"
+                      style={{
+                        fontWeight: 700,
+                        color: tx.type === 'income' ? 'var(--success)' : 'var(--danger)'
+                      }}
+                    >
+                      {tx.type === 'income' ? '+' : '-'}
+                      {formatVnd(tx.amount)}
+                    </td>
+                    <td>
+                      <SpringButton
+                        className="btn btn-danger btn-sm"
+                        onClick={() => handleDelete(tx.id)}
+                        disabled={deletingId === tx.id}
+                        aria-label={`Xóa ${tx.description || tx.title || tx.category}`}
+                        style={{ minWidth: 44, padding: 0 }}
+                      >
+                        <Trash2 size={14} />
+                      </SpringButton>
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

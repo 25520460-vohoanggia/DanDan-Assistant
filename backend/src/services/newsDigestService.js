@@ -424,7 +424,7 @@ async function summarizeBatchWithLlm(items) {
   }));
 
   const prompt = [
-    'Bạn là trợ lý tóm tắt tin tức tiếng Việt súc tích cho ứng dụng Life OS.',
+    'Bạn là trợ lý DanDan chuyên tóm tắt tin tức tiếng Việt súc tích.',
     'Hãy trả về JSON hợp lệ dạng {"items":[{"index":0,"summary":"...","aiHighlights":["...","..."]}]}',
     'Yêu cầu: mỗi mục có summary bằng tiếng Việt 1-2 câu ngắn gọn (<= 220 ký tự) và aiHighlights gồm 2-3 gạch đầu dòng ngắn gọn bằng tiếng Việt.',
     `Dữ liệu đầu vào: ${JSON.stringify(payloadItems)}`
@@ -437,9 +437,10 @@ async function summarizeBatchWithLlm(items) {
     let rawJsonText = '';
 
     if (geminiKey) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-        geminiKey
-      )}`;
+      const geminiModel = String(process.env.GEMINI_MODEL_ID || 'gemini-2.5-flash').trim();
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        geminiModel
+      )}:generateContent?key=${encodeURIComponent(geminiKey)}`;
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
