@@ -248,10 +248,22 @@ export function parseUserInput(inputText, forcedMode = 'auto') {
 
     if (!title || title.length < 3) title = 'Cuộc hẹn / Công việc mới';
 
-    let category = 'Công việc';
-    if (/khám|bệnh|thuốc|chạy bộ|gym/.test(lower)) category = 'Sức khỏe';
-    else if (/sinh nhật|cà phê|ăn tối|gia đình|bạn bè|xem phim/.test(lower)) category = 'Cá nhân';
-    else if (/nhắc|deadline|hạn nộp|đóng tiền/.test(lower)) category = 'Nhắc nhở';
+    let category = 'work';
+    let categoryLabel = 'Công việc';
+    if (/khám|bệnh|thuốc|chạy bộ|gym/.test(lower)) {
+      category = 'health';
+      categoryLabel = 'Sức khỏe';
+    } else if (/sinh nhật|cà phê|ăn tối|gia đình|bạn bè|xem phim/.test(lower)) {
+      category = 'personal';
+      categoryLabel = 'Cá nhân';
+    } else if (/nhắc|deadline|hạn nộp|đóng tiền/.test(lower)) {
+      category = 'reminder';
+      categoryLabel = 'Nhắc nhở';
+    }
+
+    const startMs = new Date(dt.fullIso).getTime();
+    const endIso = new Date(startMs + 60 * 60 * 1000).toISOString();
+    const priority = /khẩn|gấp|quan trọng|deadline/.test(lower) ? 'important_urgent' : 'not_important_urgent';
 
     return {
       success: true,
@@ -260,19 +272,20 @@ export function parseUserInput(inputText, forcedMode = 'auto') {
       icon: '📅',
       payload: {
         title,
-        startAt: dt.fullIso,
-        durationMinutes: 60,
+        description: location && !location.startsWith('Trực tuyến') ? `Địa điểm: ${location}` : '',
+        startTime: dt.fullIso,
+        endTime: endIso,
         category,
-        location,
-        priority: /khẩn|gấp|quan trọng|deadline/.test(lower) ? 'high' : 'medium'
+        priority,
+        reminderMinutes: 15
       },
       displayData: {
         'Nhiệm vụ': title,
         'Thời gian': dt.displayDate,
         'Địa điểm': location,
-        'Phân loại': category
+        'Phân loại': categoryLabel
       },
-      message: `🤖 Trợ lý AI đã bóc tách lịch hẹn:\n• Tiêu đề: ${title}\n• Thời gian: ${dt.displayDate}\n• Địa điểm: ${location}\n• Nhóm: ${category}`
+      message: `🤖 Trợ lý AI đã bóc tách lịch hẹn:\n• Tiêu đề: ${title}\n• Thời gian: ${dt.displayDate}\n• Địa điểm: ${location}\n• Nhóm: ${categoryLabel}`
     };
   }
 
@@ -302,7 +315,8 @@ export function parseUserInput(inputText, forcedMode = 'auto') {
         platform: details.platform,
         category: details.category,
         description: details.description,
-        date: new Date().toISOString()
+        transactionTime: new Date().toISOString(),
+        source: 'chatbot'
       },
       displayData: {
         'Số tiền': `${details.type === 'income' ? '+' : '-'}${formattedVnd}`,
@@ -370,7 +384,11 @@ export function parseUserInput(inputText, forcedMode = 'auto') {
 
     const sleepHours = sleepMatch ? parseFloat(sleepMatch[1].replace(',', '.')) : 7.5;
     const steps = stepsMatch ? parseInt(stepsMatch[1].replace(/[^\d]/g, ''), 10) : 6500;
-    const waterMl = waterMatch ? (waterMatch[0].includes('l') ? parseFloat(waterMatch[1]) * 1000 : parseInt(waterMatch[1], 10)) : 2000;
+    const waterMl = waterMatch
+      ? /ml/.test(waterMatch[0])
+        ? parseInt(waterMatch[1], 10)
+        : Math.round(parseFloat(waterMatch[1].replace(',', '.')) * 1000)
+      : 2000;
 
     return {
       success: true,
@@ -378,6 +396,7 @@ export function parseUserInput(inputText, forcedMode = 'auto') {
       actionTitle: 'Ghi Nhận Chỉ Số Sức Khỏe',
       icon: '🩺',
       payload: {
+        logDate: new Date().toISOString().slice(0, 10),
         sleepHours,
         steps,
         waterMl,

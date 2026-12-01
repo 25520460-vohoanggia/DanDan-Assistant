@@ -74,10 +74,20 @@ export default function ChatbotSection({ onActionCompleted, onNavigateTab }) {
         if (onActionCompleted) onActionCompleted();
         if (onNavigateTab) onNavigateTab('finance');
       } else if (actionResult.intent === 'email') {
-        alert('✉️ Đã phân loại 12 email theo 4 cấp độ ưu tiên và phát hiện 1 cuộc họp chờ xác nhận!');
+        const res = await api.syncEmails().catch(() => api.fetchEmails());
+        const total = Array.isArray(res?.emails) ? res.emails.length : (res?.syncedCount ?? 0);
+        alert(`✉️ Đã sắp xếp ${total > 0 ? total : 'các'} email theo cấp độ ưu tiên!`);
+        if (onActionCompleted) onActionCompleted();
         if (onNavigateTab) onNavigateTab('emails');
       } else if (actionResult.intent === 'timer') {
+        const durationSeconds = actionResult.payload.durationSeconds || 25 * 60;
+        await api.createTimer({
+          label: actionResult.payload.label,
+          durationSeconds,
+          targetTime: new Date(Date.now() + durationSeconds * 1000).toISOString()
+        });
         alert(`🎯 Đã thiết lập ca tập trung ${actionResult.payload.durationMinutes} phút. Kiến xuất phát từ Tổ!`);
+        if (onActionCompleted) onActionCompleted();
         if (onNavigateTab) onNavigateTab('timers');
       } else if (actionResult.intent === 'health') {
         await api.logHealth(actionResult.payload);
@@ -85,8 +95,8 @@ export default function ChatbotSection({ onActionCompleted, onNavigateTab }) {
         if (onActionCompleted) onActionCompleted();
         if (onNavigateTab) onNavigateTab('health');
       }
-    } catch {
-      alert('Đã lưu dữ liệu vào bộ nhớ máy thành công.');
+    } catch (err) {
+      alert(`Không thể thực thi: ${err?.message || 'Vui lòng kiểm tra đăng nhập / kết nối máy chủ.'}`);
     }
   };
 

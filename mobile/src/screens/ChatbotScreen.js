@@ -12,7 +12,7 @@ import {
   View
 } from 'react-native';
 import { CHATBOT_MODES, parseUserInput } from '../services/chatbotNlp';
-import { mobileApi } from '../services/api';
+import { enqueueOfflineAction, getCachedState, mergeCachedState, mobileApi, refreshNativeWidget } from '../services/api';
 import { APP_FONT, COLORS, useAppTheme } from '../theme';
 
 const SAMPLE_PROMPTS = [
@@ -78,6 +78,7 @@ export default function ChatbotScreen({ onActionTriggered }) {
     try {
       if (actionResult.intent === 'schedule') {
         await mobileApi.createSchedule(actionResult.payload);
+        await refreshNativeWidget();
         Alert.alert('🎉 Thành công', `Đã lưu lịch hẹn: "${actionResult.payload.title}" vào ngày ${actionResult.displayData['Thời gian']}!`);
         if (onActionTriggered) onActionTriggered('schedules');
       } else if (actionResult.intent === 'finance') {
@@ -85,9 +86,17 @@ export default function ChatbotScreen({ onActionTriggered }) {
         Alert.alert('🎉 Thành công', `Đã ghi nhận giao dịch: ${actionResult.displayData['Số tiền']} (${actionResult.displayData['Danh mục']})!`);
         if (onActionTriggered) onActionTriggered('finance');
       } else if (actionResult.intent === 'email') {
-        Alert.alert('✉️ Sắp xếp hoàn tất', 'Đã phân loại 12 email theo 4 cấp độ ưu tiên và phát hiện 1 cuộc họp chờ xác nhận!');
+        const res = await mobileApi.syncEmails().catch(() => mobileApi.fetchEmails());
+        const total = Array.isArray(res?.emails) ? res.emails.length : (res?.syncedCount ?? 0);
+        Alert.alert('✉️ Sắp xếp hoàn tất', `Đã sắp xếp ${total > 0 ? total : 'các'} email theo cấp độ ưu tiên!`);
         if (onActionTriggered) onActionTriggered('emails');
       } else if (actionResult.intent === 'timer') {
+        const durationSeconds = actionResult.payload.durationSeconds || 25 * 60;
+        await mobileApi.createTimer({
+          label: actionResult.payload.label,
+          durationSeconds,
+          targetTime: new Date(Date.now() + durationSeconds * 1000).toISOString()
+        });
         Alert.alert('🎯 Ca tập trung', `Đã kích hoạt ca tập trung ${actionResult.payload.durationMinutes} phút. Kiến sẵn sàng tha mồi về tổ!`);
         if (onActionTriggered) onActionTriggered('timers');
       } else if (actionResult.intent === 'health') {
@@ -95,8 +104,50 @@ export default function ChatbotScreen({ onActionTriggered }) {
         Alert.alert('🩺 Sức khỏe', 'Đã lưu chỉ số giấc ngủ và vận động vào hệ thống!');
         if (onActionTriggered) onActionTriggered('health');
       }
-    } catch {
-      Alert.alert('Thông báo', 'Đã ghi nhận hành động vào bộ nhớ tạm offline của máy.');
+    } catch (err) {
+      if (err?.isNetworkError || err?.status === 401) {
+        if (actionResult.intent === 'schedule') {
+          await enqueueOfflineAction({ type: 'createSchedule', payload: actionResult.payload });
+          const cached = await getCachedState();
+          const currentSchedules = Array.isArray(cached.schedules) ? cached.schedules : [];
+          await mergeCachedState({
+            schedules: [{ id: `offline-${Date.now()}`, ...actionResult.payload, isCompleted: false }, ...currentSchedules]
+          });
+          Alert.alert('Đã lưu Offline', 'Lịch hẹn đã lưu vào máy và sẽ tự đồng bộ khi có mạng.');
+          if (onActionTriggered) onActionTriggered('schedules');
+          return;
+        }
+        if (actionResult.intent === 'finance') {
+          await enqueueOfflineAction({ type: 'createFinanceTransaction', payload: actionResult.payload });
+          Alert.alert('Đã lưu Offline', 'Giao dịch đã lưu tạm trên máy và sẽ tự đồng bộ khi có mạng.');
+          if (onActionTriggered) onActionTriggered('finance');
+          return;
+        }
+        if (actionResult.intent === 'timer') {
+          const durationSeconds = actionResult.payload.durationSeconds || 25 * 60;
+          const payload = {
+            label: actionResult.payload.label,
+            durationSeconds,
+            targetTime: new Date(Date.now() + durationSeconds * 1000).toISOString()
+          };
+          await enqueueOfflineAction({ type: 'createTimer', payload });
+          const cached = await getCachedState();
+          const currentTimers = Array.isArray(cached.timers) ? cached.timers : [];
+          await mergeCachedState({
+            timers: [{ id: `offline-${Date.now()}`, ...payload, status: 'running', createdAt: new Date().toISOString() }, ...currentTimers]
+          });
+          Alert.alert('Đã tạo Offline', `Đã khởi chạy ca tập trung ${actionResult.payload.durationMinutes} phút ở chế độ Offline!`);
+          if (onActionTriggered) onActionTriggered('timers');
+          return;
+        }
+        if (actionResult.intent === 'health') {
+          await enqueueOfflineAction({ type: 'logHealth', payload: actionResult.payload });
+          Alert.alert('Đã lưu Offline', 'Chỉ số sức khỏe đã lưu tạm trên máy và sẽ tự đồng bộ khi có mạng.');
+          if (onActionTriggered) onActionTriggered('health');
+          return;
+        }
+      }
+      Alert.alert('Không thể thực thi', err?.message || 'Vui lòng kiểm tra kết nối máy chủ.');
     }
   };
 

@@ -12,6 +12,7 @@ dotenv.config({ path: path.join(rootDir, '.env') });
 dotenv.config({ path: path.join(rootDir, 'backend', '.env') });
 
 const PORT = Number(process.env.PORT || 4000);
+const HOST = process.env.HOST || '0.0.0.0';
 const isDevMode = process.argv.includes('--dev') || process.env.DEV_VITE === 'true';
 const distDir = path.join(rootDir, 'dist');
 const distIndexPath = path.join(distDir, 'index.html');
@@ -43,14 +44,14 @@ try {
     scheduler.start();
   }
 
-  app.listen(PORT, () => {
+  app.listen(PORT, HOST, () => {
     const uiMode = isDevMode
       ? 'vite-dev'
       : fs.existsSync(distIndexPath)
         ? 'static-dist'
         : 'api-only';
     console.log(
-      `Life OS Unified Server (Stage 2) running on http://localhost:${PORT} [ui=${uiMode}, db=${db.mode}, jobs=${scheduler.getStatus().running ? 'on' : 'off'}]`
+      `Life OS Unified Server (Stage 2) running on http://${HOST}:${PORT} [ui=${uiMode}, db=${db.mode}, jobs=${scheduler.getStatus().running ? 'on' : 'off'}]`
     );
   });
 } catch (err) {

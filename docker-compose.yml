@@ -1,0 +1,26 @@
+services:
+  life-os-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: life-os-web
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4000}:4000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET:-change-this-production-secret}
+      USE_LOCAL_SQLITE: ${USE_LOCAL_SQLITE:-false}
+      SUPABASE_URL: ${SUPABASE_URL:-https://kozcrlzkipndwdxffqpn.supabase.co}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-sb_publishable_bPPhhK7SXImQPj73aFe4RQ_zV4QW-tu}
+      DATABASE_URL: ${DATABASE_URL:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DISABLE_BACKGROUND_JOBS: ${DISABLE_BACKGROUND_JOBS:-false}
+    volumes:
+      - life_os_data:/app/backend/data
+
+volumes:
+  life_os_data:

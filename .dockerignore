@@ -1,0 +1,14 @@
+.git
+.github
+.gitignore
+.env
+backend/.env
+backend/data
+node_modules
+dist
+mobile
+*.db
+*.db-wal
+*.db-shm
+*.log
+.DS_Store

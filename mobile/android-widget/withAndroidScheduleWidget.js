@@ -11,6 +11,8 @@ const { withAndroidManifest, withDangerousMod, withMainApplication } = require('
 function withAndroidScheduleWidget(config) {
   config = withAndroidManifest(config, (cfg) => {
     const app = cfg.modResults.manifest.application[0];
+    app.$ = app.$ || {};
+    app.$['android:usesCleartextTraffic'] = 'true';
     app.receiver = app.receiver || [];
     const receiverName = '.widget.ScheduleWidgetProvider';
     const exists = app.receiver.some((r) => r.$['android:name'] === receiverName);
