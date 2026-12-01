@@ -70,6 +70,7 @@ function AppShell() {
   const [theme, setTheme] = useState(() => sanitizeTheme(localStorage.getItem('life_os_theme_v3')));
 
   const [orbOpen, setOrbOpen] = useState(false);
+  const [orbOrigin, setOrbOrigin] = useState({ x: 0, y: 42 });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [externalPromptRequest, setExternalPromptRequest] = useState(null);
@@ -92,7 +93,10 @@ function AppShell() {
     function onKeyDown(e) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (token) setOrbOpen((prev) => !prev);
+        if (token) {
+          setOrbOrigin({ x: 0, y: 42 });
+          setOrbOpen((prev) => !prev);
+        }
       }
       if (e.key === 'Escape') {
         setProfileOpen(false);
@@ -142,6 +146,23 @@ function AppShell() {
     showSuccess(`Giao diện: ${next.name}`);
   }
 
+  function openOrb(triggerEvent) {
+    const rect = triggerEvent?.currentTarget?.getBoundingClientRect?.();
+    if (rect && typeof window !== 'undefined') {
+      const vw = window.innerWidth || 1;
+      const vh = window.innerHeight || 1;
+      const rawDx = rect.left + rect.width * 0.5 - vw * 0.5;
+      const rawDy = rect.top + rect.height * 0.5 - vh * 0.5;
+      setOrbOrigin({
+        x: Math.max(-140, Math.min(140, Math.round(rawDx * 0.28))),
+        y: Math.max(-140, Math.min(140, Math.round(rawDy * 0.28)))
+      });
+    } else {
+      setOrbOrigin({ x: 0, y: 42 });
+    }
+    setOrbOpen(true);
+  }
+
   function triggerAssistantPrompt(prompt, autoRun = true) {
     navigateTab('assistant');
     if (prompt) {
@@ -185,7 +206,7 @@ function AppShell() {
             className="rail-plus-btn"
             data-testid="rail-open-orb"
             data-sound="none"
-            onClick={() => setOrbOpen(true)}
+            onClick={openOrb}
             title="Hỏi DanDan (Ctrl+K)"
             aria-label="Mở DanDan nổi"
           >
@@ -354,7 +375,7 @@ function AppShell() {
               className="orb-quick-pill desktop-only"
               data-testid="open-orb-overlay-btn"
               data-sound="none"
-              onClick={() => setOrbOpen(true)}
+              onClick={openOrb}
               whileHover={{ y: -1, scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
               transition={SPRINGS.snappy}
@@ -416,7 +437,7 @@ function AppShell() {
                   financeSummary={financeSummary}
                   transactions={transactions}
                   onNavigate={navigateTab}
-                  onOpenOrb={() => setOrbOpen(true)}
+                  onOpenOrb={openOrb}
                 />
               </PageTransition>
             )}
@@ -496,7 +517,7 @@ function AppShell() {
           data-testid="mobile-orb-trigger"
           data-sound="none"
           className="dock-btn dock-btn-center"
-          onClick={() => setOrbOpen(true)}
+          onClick={openOrb}
           aria-label="Mở DanDan"
           whileTap={{ scale: 0.92 }}
           transition={SPRINGS.snappy}
@@ -533,6 +554,7 @@ function AppShell() {
       {/* Luminous Orb Overlay (Pillar 1) */}
       <AiCommandOverlay
         open={orbOpen}
+        summonOrigin={orbOrigin}
         onClose={() => setOrbOpen(false)}
         user={user}
         financeSummary={financeSummary}
