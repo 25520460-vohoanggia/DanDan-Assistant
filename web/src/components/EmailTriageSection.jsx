@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Mail,
   RefreshCw,
@@ -20,9 +20,9 @@ import {
   PlugZap,
   Unplug
 } from 'lucide-react';
+import { useWorkspace } from '../context/WorkspaceContext';
 import {
   getToken,
-  fetchEmails,
   syncEmails,
   fetchEmailSettings,
   saveEmailSettings,
@@ -76,22 +76,17 @@ function formatDateTime(isoString) {
 export default function EmailTriageSection({
   onScheduleCreated,
   compact = false,
-  refreshTrigger = 0,
   onPendingCountChange,
   onOpenFull
 }) {
-  const [emails, setEmails] = useState([]);
-  const [pendingCount, setPendingCount] = useState(0);
-  const [archivedCount, setArchivedCount] = useState(0);
-  const [highPriorityCount, setHighPriorityCount] = useState(0);
-  const [countsByCategory, setCountsByCategory] = useState({});
+  const workspace = useWorkspace();
+  const allEmails = workspace?.emails ?? [];
   const [categoryFilter, setCategoryFilter] = useState('Tất cả');
   const [pendingOnly, setPendingOnly] = useState(false);
   const [highPriorityOnly, setHighPriorityOnly] = useState(false);
   const [archivedMode, setArchivedMode] = useState('active');
   const [searchText, setSearchText] = useState('');
 
-  const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [submittingIngest, setSubmittingIngest] = useState(false);
   const [busyId, setBusyId] = useState(null);
@@ -116,6 +111,62 @@ export default function EmailTriageSection({
 
   const [drafts, setDrafts] = useState({});
 
+  const { emails, pendingCount, archivedCount, highPriorityCount, countsByCategory } = useMemo(() => {
+    const active = allEmails.filter((e) => !e.isArchived);
+    const archived = allEmails.filter((e) => Boolean(e.isArchived));
+    const counts = { 'Tất cả': active.length };
+    active.forEach((e) => {
+      const cat = e.category || 'Khác';
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    const q = searchText.trim().toLowerCase();
+    const list = allEmails.filter((e) => {
+      if (archivedMode === 'only' && !e.isArchived) return false;
+      if (archivedMode === 'active' && e.isArchived) return false;
+      if (categoryFilter !== 'Tất cả' && e.category !== categoryFilter) return false;
+      if (pendingOnly && e.proposalStatus !== 'pending') return false;
+      if (highPriorityOnly && e.priority !== 'high') return false;
+      if (!q) return true;
+      return (
+        String(e.sender || '').toLowerCase().includes(q) ||
+        String(e.subject || '').toLowerCase().includes(q) ||
+        String(e.snippet || '').toLowerCase().includes(q)
+      );
+    });
+    return {
+      emails: list,
+      pendingCount: active.filter((e) => e.proposalStatus === 'pending').length,
+      archivedCount: archived.length,
+      highPriorityCount: active.filter((e) => e.priority === 'high').length,
+      countsByCategory: counts
+    };
+  }, [allEmails, categoryFilter, pendingOnly, highPriorityOnly, archivedMode, searchText]);
+
+  useEffect(() => {
+    if (onPendingCountChange) {
+      onPendingCountChange(pendingCount);
+    }
+  }, [pendingCount, onPendingCountChange]);
+
+  useEffect(() => {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      allEmails.forEach((email) => {
+        if (email.extractedEvent && !next[email.id]) {
+          changed = true;
+          next[email.id] = {
+            title: email.extractedEvent.title || email.subject || 'Lịch hẹn từ Email',
+            startTime: toDateTimeLocalValue(email.extractedEvent.startTime),
+            category: email.extractedEvent.category || 'work',
+            reminderMinutes: email.extractedEvent.reminderMinutes ?? 15
+          };
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [allEmails]);
+
   const loadImapSettings = useCallback(async () => {
     if (compact) return;
     try {
@@ -130,55 +181,9 @@ export default function EmailTriageSection({
     }
   }, [compact]);
 
-  const loadEmails = useCallback(async () => {
-    setError('');
-    try {
-      const data = await fetchEmails(getToken(), {
-        category: categoryFilter !== 'Tất cả' ? categoryFilter : undefined,
-        proposalStatus: pendingOnly ? 'pending' : undefined,
-        priority: highPriorityOnly ? 'high' : undefined,
-        archived: archivedMode,
-        q: searchText.trim() || undefined
-      });
-      const list = Array.isArray(data.emails) ? data.emails : [];
-      setEmails(list);
-      const nextPending = data.pendingEventCount ?? list.filter((e) => e.proposalStatus === 'pending').length;
-      setPendingCount(nextPending);
-      setArchivedCount(data.archivedCount ?? 0);
-      setHighPriorityCount(data.highPriorityCount ?? 0);
-      setCountsByCategory(data.countsByCategory || {});
-      if (onPendingCountChange) {
-        onPendingCountChange(nextPending);
-      }
-
-      setDrafts((prev) => {
-        const next = { ...prev };
-        list.forEach((email) => {
-          if (email.extractedEvent && !next[email.id]) {
-            next[email.id] = {
-              title: email.extractedEvent.title || email.subject || 'Lịch hẹn từ Email',
-              startTime: toDateTimeLocalValue(email.extractedEvent.startTime),
-              category: email.extractedEvent.category || 'work',
-              reminderMinutes: email.extractedEvent.reminderMinutes ?? 15
-            };
-          }
-        });
-        return next;
-      });
-    } catch (err) {
-      setError(err.message || 'Không tải được danh sách email.');
-    } finally {
-      setLoading(false);
-    }
-  }, [categoryFilter, pendingOnly, highPriorityOnly, archivedMode, searchText, onPendingCountChange]);
-
   useEffect(() => {
     loadImapSettings();
   }, [loadImapSettings]);
-
-  useEffect(() => {
-    loadEmails();
-  }, [loadEmails, refreshTrigger]);
 
   function handleProviderChange(nextProvider) {
     setImapProvider(nextProvider);
@@ -228,11 +233,11 @@ export default function EmailTriageSection({
       setImapStatus(saved);
       setImapPassword('');
       const syncRes = await syncEmails(getToken(), { mode: 'imap', limit: 15 });
+      if (Array.isArray(syncRes?.emails)) workspace?.mergeEmails(syncRes.emails);
       setMessage(
         `${saved.message} ${syncRes.notice || `Đã quét thêm ${syncRes.addedCount ?? 0} email mới.`}`
       );
       setShowImapPanel(false);
-      await loadEmails();
     } catch (err) {
       setError(err.message || 'Không thể lưu cấu hình IMAP.');
     } finally {
@@ -278,8 +283,8 @@ export default function EmailTriageSection({
           ? `${res.notice} (Thêm ${res.addedCount ?? 0} email mới)`
           : `Đã quét hộp thư (${sourceLabel}): thêm ${res.addedCount ?? 0} email mới.`
       );
+      if (Array.isArray(res?.emails)) workspace?.mergeEmails(res.emails);
       await loadImapSettings();
-      await loadEmails();
     } catch (err) {
       setError(err.message || 'Không thể quét hộp thư.');
     } finally {
@@ -306,12 +311,12 @@ export default function EmailTriageSection({
         body: body.trim(),
         receivedAt: new Date().toISOString()
       });
+      if (Array.isArray(res?.emails)) workspace?.mergeEmails(res.emails);
       setMessage(`Đã phân tích và lưu ${res.addedCount ?? 1} email vào hộp thư thông minh.`);
       setSender('');
       setSubject('');
       setBody('');
       setShowIngestForm(false);
-      await loadEmails();
     } catch (err) {
       setError(err.message || 'Không thể phân tích email.');
     } finally {
@@ -334,8 +339,8 @@ export default function EmailTriageSection({
         reminderMinutes: Number(draft.reminderMinutes ?? email.extractedEvent?.reminderMinutes ?? 15)
       };
       const res = await confirmEmailEvent(getToken(), email.id, overrides);
+      workspace?.updateEmailInStore(res.email, res.schedule);
       setMessage(`Đã xác nhận thêm "${res.schedule?.title || overrides.title}" vào Lịch hẹn!`);
-      await loadEmails();
       if (onScheduleCreated) {
         await onScheduleCreated();
       }
@@ -351,9 +356,9 @@ export default function EmailTriageSection({
     setError('');
     setMessage('');
     try {
-      await dismissEmailEvent(getToken(), emailId);
+      const res = await dismissEmailEvent(getToken(), emailId);
+      workspace?.updateEmailInStore(res.email);
       setMessage('Đã bỏ qua đề xuất lịch hẹn từ email.');
-      await loadEmails();
     } catch (err) {
       setError(err.message || 'Không thể bỏ qua đề xuất lịch.');
     } finally {
@@ -362,34 +367,26 @@ export default function EmailTriageSection({
   }
 
   async function handleToggleArchive(email) {
-    setBusyId(email.id);
-    setError('');
-    setMessage('');
+    const nextArchived = !email.isArchived;
+    workspace?.updateEmailInStore({ ...email, isArchived: nextArchived });
+    setMessage(nextArchived ? 'Đã chuyển email vào mục Lưu trữ.' : 'Đã khôi phục email về hộp thư chính.');
     try {
-      const nextArchived = !email.isArchived;
-      await archiveEmail(getToken(), email.id, nextArchived);
-      setMessage(nextArchived ? 'Đã chuyển email vào mục Lưu trữ.' : 'Đã khôi phục email về hộp thư chính.');
-      await loadEmails();
+      const res = await archiveEmail(getToken(), email.id, nextArchived);
+      if (res?.email) workspace?.updateEmailInStore(res.email);
     } catch (err) {
+      workspace?.updateEmailInStore(email);
       setError(err.message || 'Không thể cập nhật lưu trữ email.');
-    } finally {
-      setBusyId(null);
     }
   }
 
-  async function handleDeleteEmail(emailId) {
-    setBusyId(emailId);
-    setError('');
-    setMessage('');
-    try {
-      await deleteEmail(getToken(), emailId);
-      setMessage('Đã xóa email khỏi danh sách.');
-      await loadEmails();
-    } catch (err) {
+  function handleDeleteEmail(emailId) {
+    const prev = allEmails.find((e) => e.id === emailId);
+    workspace?.removeEmailInStore(emailId);
+    setMessage('Đã xóa email khỏi danh sách.');
+    deleteEmail(getToken(), emailId).catch((err) => {
+      if (prev) workspace?.mergeEmails([prev]);
       setError(err.message || 'Không thể xóa email.');
-    } finally {
-      setBusyId(null);
-    }
+    });
   }
 
   const shownEmails = compact ? emails.slice(0, 3) : emails;
@@ -714,9 +711,7 @@ export default function EmailTriageSection({
       {error && <div className="error-box">{error}</div>}
       {message && <div className="success-box">{message}</div>}
 
-      {loading ? (
-        <div className="muted" style={{ padding: '12px 0' }}>Đang tải hộp thư thông minh...</div>
-      ) : shownEmails.length === 0 ? (
+      {shownEmails.length === 0 ? (
         <div className="muted" style={{ padding: '14px 0' }}>
           Chưa có email nào trong mục này. Bấm &ldquo;{imapStatus?.configured ? 'Quét Email thật' : 'Quét hộp thư (Sync)'}&rdquo; để kiểm tra email mới!
         </div>

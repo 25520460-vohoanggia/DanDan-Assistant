@@ -353,6 +353,48 @@ export function createSqlStore(db) {
         ]
       );
     },
+    async patchSchedule(userCtx, id, patch = {}) {
+      const sets = [];
+      const params = [];
+      if (patch.title !== undefined) {
+        sets.push('title = ?');
+        params.push(patch.title);
+      }
+      if (patch.description !== undefined) {
+        sets.push('description = ?');
+        params.push(patch.description);
+      }
+      if (patch.startTime !== undefined) {
+        sets.push('start_time = ?');
+        params.push(patch.startTime);
+      }
+      if (patch.endTime !== undefined) {
+        sets.push('end_time = ?');
+        params.push(patch.endTime);
+      }
+      if (patch.category !== undefined) {
+        sets.push('category = ?');
+        params.push(patch.category);
+      }
+      if (patch.priority !== undefined) {
+        sets.push('priority = ?');
+        params.push(patch.priority || 'other');
+      }
+      if (patch.isCompleted !== undefined) {
+        sets.push('is_completed = ?');
+        params.push(patch.isCompleted ? 1 : 0);
+      }
+      if (patch.reminderMinutes !== undefined) {
+        sets.push('reminder_minutes = ?');
+        params.push(patch.reminderMinutes);
+      }
+      if (sets.length === 0) {
+        return db.get('SELECT * FROM schedules WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      }
+      sets.push('updated_at = CURRENT_TIMESTAMP');
+      params.push(id, userCtx.id);
+      return db.get(`UPDATE schedules SET ${sets.join(', ')} WHERE id = ? AND user_id = ? RETURNING *`, params);
+    },
     async deleteSchedule(userCtx, id) {
       const res = await db.run('DELETE FROM schedules WHERE id = ? AND user_id = ?', [id, userCtx.id]);
       return res.changes > 0;
@@ -881,8 +923,46 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
     auth: { persistSession: false, autoRefreshToken: false }
   });
   const resolvedServiceRoleKey = String(serviceRoleKey || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const adminClient = resolvedServiceRoleKey
+    ? createClient(supabaseUrl, resolvedServiceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      })
+    : null;
+
+  // Bounded warm-instance auth cache so CRUD calls skip repeated auth.getUser + profile roundtrips.
+  // Postgres RLS still enforces JWT validity via userClient(token).
+  const SESSION_CACHE_TTL_MS = 90_000;
+  const SESSION_CACHE_MAX = 200;
+  const sessionCache = new Map();
+
+  function parseJwtExpMs(jwtToken) {
+    try {
+      const part = String(jwtToken || '').split('.')[1];
+      if (!part) return 0;
+      const json = JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+      return Number.isFinite(json?.exp) ? json.exp * 1000 : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function cacheSession(token, { id, authUid, email, sb, profile }) {
+    if (!token || !id || !sb) return;
+    if (sessionCache.size >= SESSION_CACHE_MAX) {
+      const firstKey = sessionCache.keys().next().value;
+      if (firstKey) sessionCache.delete(firstKey);
+    }
+    const jwtExpMs = parseJwtExpMs(token);
+    const maxExp = jwtExpMs > 0 ? jwtExpMs - 5_000 : Date.now() + SESSION_CACHE_TTL_MS;
+    const expiresAt = Math.min(Date.now() + SESSION_CACHE_TTL_MS, maxExp);
+    if (expiresAt > Date.now()) {
+      sessionCache.set(token, { id, authUid, email, token, sb, profile, expiresAt });
+    }
+  }
 
   function userClient(accessToken) {
+    const existing = sessionCache.get(accessToken);
+    if (existing?.sb) return existing.sb;
     return createClient(supabaseUrl, supabaseKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: `Bearer ${accessToken}` } }
@@ -927,11 +1007,35 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
     async close() {},
 
     async verifyBearerToken(token) {
+      const cached = sessionCache.get(token);
+      if (cached) {
+        if (Date.now() < cached.expiresAt) {
+          return {
+            id: cached.id,
+            authUid: cached.authUid,
+            email: cached.email,
+            token: cached.token,
+            sb: cached.sb,
+            profile: cached.profile
+          };
+        }
+        sessionCache.delete(token);
+      }
+
       const { data, error } = await anonClient.auth.getUser(token);
       if (error || !data?.user) return null;
       const sb = userClient(token);
       const profile = await ensureProfile(sb, data.user);
-      return { id: profile.id, authUid: data.user.id, email: data.user.email, token, sb };
+      const userCtx = {
+        id: profile.id,
+        authUid: data.user.id,
+        email: data.user.email,
+        token,
+        sb,
+        profile
+      };
+      cacheSession(token, userCtx);
+      return userCtx;
     },
 
     async registerSupabase({ email, password, fullName, city }) {
@@ -964,6 +1068,13 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
 
       const sb = userClient(data.session.access_token);
       const profile = await ensureProfile(sb, data.user, { fullName, city: cityObj.name });
+      cacheSession(data.session.access_token, {
+        id: profile.id,
+        authUid: data.user.id,
+        email: data.user.email,
+        sb,
+        profile
+      });
       return {
         token: data.session.access_token,
         user: sanitizeUser(profile)
@@ -982,6 +1093,13 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
       }
       const sb = userClient(data.session.access_token);
       const profile = await ensureProfile(sb, data.user);
+      cacheSession(data.session.access_token, {
+        id: profile.id,
+        authUid: data.user.id,
+        email: data.user.email,
+        sb,
+        profile
+      });
       return {
         token: data.session.access_token,
         user: sanitizeUser(profile)
@@ -993,17 +1111,23 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
       if (!loginTry.error && loginTry.data?.session) {
         const sb = userClient(loginTry.data.session.access_token);
         const profile = await ensureProfile(sb, loginTry.data.user, { fullName, city });
+        const userCtx = {
+          id: profile.id,
+          authUid: loginTry.data.user.id,
+          email: loginTry.data.user.email,
+          token: loginTry.data.session.access_token,
+          sb,
+          profile
+        };
+        cacheSession(loginTry.data.session.access_token, userCtx);
         return {
           token: loginTry.data.session.access_token,
           user: sanitizeUser(profile),
-          userCtx: { id: profile.id, authUid: loginTry.data.user.id, email: loginTry.data.user.email, token: loginTry.data.session.access_token, sb }
+          userCtx
         };
       }
 
-      if (resolvedServiceRoleKey) {
-        const adminClient = createClient(supabaseUrl, resolvedServiceRoleKey, {
-          auth: { persistSession: false, autoRefreshToken: false }
-        });
+      if (adminClient) {
         await adminClient.auth.admin.createUser({
           email,
           password,
@@ -1014,10 +1138,19 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
         if (!retryLogin.error && retryLogin.data?.session) {
           const sb = userClient(retryLogin.data.session.access_token);
           const profile = await ensureProfile(sb, retryLogin.data.user, { fullName, city });
+          const userCtx = {
+            id: profile.id,
+            authUid: retryLogin.data.user.id,
+            email: retryLogin.data.user.email,
+            token: retryLogin.data.session.access_token,
+            sb,
+            profile
+          };
+          cacheSession(retryLogin.data.session.access_token, userCtx);
           return {
             token: retryLogin.data.session.access_token,
             user: sanitizeUser(profile),
-            userCtx: { id: profile.id, authUid: retryLogin.data.user.id, email: retryLogin.data.user.email, token: retryLogin.data.session.access_token, sb }
+            userCtx
           };
         }
       }
@@ -1038,10 +1171,19 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
       }
       const sb = userClient(signData.session.access_token);
       const profile = await ensureProfile(sb, signData.user, { fullName, city: cityObj.name });
+      const userCtx = {
+        id: profile.id,
+        authUid: signData.user.id,
+        email: signData.user.email,
+        token: signData.session.access_token,
+        sb,
+        profile
+      };
+      cacheSession(signData.session.access_token, userCtx);
       return {
         token: signData.session.access_token,
         user: sanitizeUser(profile),
-        userCtx: { id: profile.id, authUid: signData.user.id, email: signData.user.email, token: signData.session.access_token, sb }
+        userCtx
       };
     },
 
@@ -1068,10 +1210,11 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
     },
 
     async getUserById(userCtx) {
+      if (userCtx?.profile) return userCtx.profile;
       return unwrap(await userCtx.sb.from('users').select('*').eq('id', userCtx.id).maybeSingle());
     },
     async updateUserProfile(userCtx, { fullName, city, latitude, longitude }) {
-      return unwrap(
+      const updated = unwrap(
         await userCtx.sb
           .from('users')
           .update({
@@ -1085,6 +1228,11 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
           .select('*')
           .single()
       );
+      if (userCtx?.token && sessionCache.has(userCtx.token)) {
+        const cached = sessionCache.get(userCtx.token);
+        sessionCache.set(userCtx.token, { ...cached, profile: updated });
+      }
+      return updated;
     },
     async saveGoogleTokens(userId, { accessToken, refreshToken, expiryMs }, sb) {
       if (!sb) return;
@@ -1189,6 +1337,26 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
           .eq('user_id', userCtx.id)
           .select('*')
           .single()
+      );
+    },
+    async patchSchedule(userCtx, id, patch = {}) {
+      const body = { updated_at: new Date().toISOString() };
+      if (patch.title !== undefined) body.title = patch.title;
+      if (patch.description !== undefined) body.description = patch.description;
+      if (patch.startTime !== undefined) body.start_time = patch.startTime;
+      if (patch.endTime !== undefined) body.end_time = patch.endTime;
+      if (patch.category !== undefined) body.category = patch.category;
+      if (patch.priority !== undefined) body.priority = patch.priority || 'other';
+      if (patch.isCompleted !== undefined) body.is_completed = patch.isCompleted ? 1 : 0;
+      if (patch.reminderMinutes !== undefined) body.reminder_minutes = patch.reminderMinutes;
+      return unwrap(
+        await userCtx.sb
+          .from('schedules')
+          .update(body)
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .select('*')
+          .maybeSingle()
       );
     },
     async deleteSchedule(userCtx, id) {

@@ -28,9 +28,11 @@ export async function seedDemoWorkspace(store, userCtx, { resetFirst = false } =
     await store.clearUserWorkspaceData(userCtx);
   }
 
-  const existingSchedules = await store.listSchedules(userCtx);
-  const existingTx = await store.getAllFinanceTransactionsForSummary(userCtx);
-  const existingNotes = await store.listNotes(userCtx);
+  const [existingSchedules, existingTx, existingNotes] = await Promise.all([
+    store.listSchedules(userCtx),
+    store.getAllFinanceTransactionsForSummary(userCtx),
+    store.listNotes(userCtx)
+  ]);
 
   if (!resetFirst && (existingSchedules.length > 0 || existingTx.length > 0 || existingNotes.length > 0)) {
     return {

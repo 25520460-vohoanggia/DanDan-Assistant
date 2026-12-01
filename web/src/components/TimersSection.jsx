@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Timer, Play, Trash2, Check } from 'lucide-react';
-import { api } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 
 function formatCountdown(targetTime) {
   const diff = Math.max(0, Math.floor((new Date(targetTime).getTime() - Date.now()) / 1000));
@@ -25,7 +25,9 @@ function playBeep() {
   }
 }
 
-export default function TimersSection({ timers, onReload }) {
+export default function TimersSection({ timers: propTimers }) {
+  const workspace = useWorkspace();
+  const timers = workspace?.timers ?? propTimers ?? [];
   const [label, setLabel] = useState('Tập trung làm việc');
   const [minutes, setMinutes] = useState(25);
   const [, setTick] = useState(0);
@@ -35,28 +37,25 @@ export default function TimersSection({ timers, onReload }) {
     return () => clearInterval(id);
   }, []);
 
-  async function createQuickTimer(mins, customLabel) {
-    await api.createTimer({
+  function createQuickTimer(mins, customLabel) {
+    workspace?.createTimerSession({
       label: customLabel || label || `Hẹn giờ ${mins} phút`,
       durationSeconds: Number(mins) * 60
     });
-    await onReload();
   }
 
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault();
-    await createQuickTimer(minutes, label);
+    createQuickTimer(minutes, label);
   }
 
-  async function handleComplete(id) {
+  function handleComplete(id) {
     playBeep();
-    await api.updateTimer(id, { status: 'completed' });
-    await onReload();
+    workspace?.completeTimer(id);
   }
 
-  async function handleDelete(id) {
-    await api.deleteTimer(id);
-    await onReload();
+  function handleDelete(id) {
+    workspace?.deleteTimer(id);
   }
 
   return (

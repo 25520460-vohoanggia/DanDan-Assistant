@@ -17,7 +17,7 @@ import {
   TrendingUp,
   Flame
 } from 'lucide-react';
-import { api } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { useSound } from './SoundProvider';
 import AntNestScene from './AntNestScene';
 import FocusStandbyModal from './FocusStandbyModal';
@@ -85,7 +85,9 @@ function isTodayDate(dateString) {
          d.getFullYear() === now.getFullYear();
 }
 
-export default function FocusSection({ timers = [], onReload }) {
+export default function FocusSection({ timers: propTimers }) {
+  const workspace = useWorkspace();
+  const timers = workspace?.timers ?? propTimers ?? [];
   const { play: playSound } = useSound();
   // Trạng thái đếm giờ (Giờ : Phút : Giây)
   const [hours, setHours] = useState(0);
@@ -93,7 +95,6 @@ export default function FocusSection({ timers = [], onReload }) {
   const [seconds, setSeconds] = useState(0);
 
   const [sessionLabel, setSessionLabel] = useState('Phiên tập trung');
-  const [creating, setCreating] = useState(false);
   const [standbyOpen, setStandbyOpen] = useState(false);
   const [vocabOpen, setVocabOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
@@ -179,43 +180,23 @@ export default function FocusSection({ timers = [], onReload }) {
   }, [todayRecords]);
 
   // "mỗi lần tập trung kiến sẽ di chuyển 1 lần hoàn toàn mới và xóa đi thời gian cũ"
-  async function createTimer() {
+  function createTimer() {
     if (totalSeconds < 10) return;
-    setCreating(true);
-    try {
-      // Xóa tất cả các ca cũ để ca mới xuất phát hoàn toàn mới từ Tổ kiến
-      for (const t of activeTimers) {
-        try {
-          await api.deleteTimer(t.id);
-        } catch {}
-      }
-      completedTimersRef.current.clear();
-
-      await api.createTimer({
-        label: sessionLabel.trim() || 'Tập trung',
-        durationSeconds: totalSeconds
-      });
-      playSound('toggleOn');
-      await onReload();
-    } catch (e) {
-      playSound('warning');
-      console.error(e);
-    } finally {
-      setCreating(false);
-    }
+    completedTimersRef.current.clear();
+    playSound('toggleOn');
+    workspace?.createTimerSession({
+      label: sessionLabel.trim() || 'Tập trung',
+      durationSeconds: totalSeconds,
+      replaceIds: activeTimers.map((t) => t.id)
+    });
   }
 
   // Hủy ca hiện tại để đặt lại thời gian và đưa kiến về vị trí xuất phát
-  async function cancelCurrentSession() {
+  function cancelCurrentSession() {
     if (!topTimer) return;
-    try {
-      await api.deleteTimer(topTimer.id);
-      completedTimersRef.current.clear();
-      playSound('toggleOff');
-      await onReload();
-    } catch (e) {
-      console.error(e);
-    }
+    completedTimersRef.current.clear();
+    playSound('toggleOff');
+    workspace?.deleteTimer(topTimer.id);
   }
 
   function clearHistory() {
@@ -225,11 +206,8 @@ export default function FocusSection({ timers = [], onReload }) {
     }
   }
 
-  async function deleteTimer(id) {
-    try {
-      await api.deleteTimer(id);
-      await onReload();
-    } catch {}
+  function deleteTimer(id) {
+    workspace?.deleteTimer(id);
   }
 
   function applyPreset(p) {
@@ -490,17 +468,11 @@ export default function FocusSection({ timers = [], onReload }) {
             className="btn btn-primary"
             data-sound="none"
             onClick={createTimer}
-            disabled={creating || totalSeconds < 10}
+            disabled={totalSeconds < 10}
             style={{ flex: 1, minWidth: 160 }}
           >
-            {creating ? (
-              <span className="spin">⏳</span>
-            ) : (
-              <>
-                <Play size={15} style={{ marginRight: 4 }} />
-                Bắt đầu tập trung ({formatCountdown(totalSeconds * 1000)})
-              </>
-            )}
+            <Play size={15} style={{ marginRight: 4 }} />
+            Bắt đầu tập trung ({formatCountdown(totalSeconds * 1000)})
           </button>
           <button
             type="button"

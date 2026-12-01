@@ -24,6 +24,7 @@ async function request(path, options = {}) {
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, {
+      cache: 'no-store',
       ...fetchOptions,
       headers
     });
@@ -279,6 +280,7 @@ export const api = {
   login: (payload) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
   guestLogin: () => request('/api/auth/guest', { method: 'POST', body: JSON.stringify({}) }),
   resetDemoWorkspace: () => request('/api/demo/reset', { method: 'POST', body: JSON.stringify({}) }),
+  workspaceBootstrap: () => request('/api/workspace/bootstrap'),
   forgotPassword: (payload) => request('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify(payload) }),
   resetPassword: (payload) => request('/api/auth/reset-password', { method: 'POST', body: JSON.stringify(payload) }),
   getMe: () => request('/api/auth/me'),

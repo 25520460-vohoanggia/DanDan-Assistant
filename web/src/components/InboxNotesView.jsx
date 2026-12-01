@@ -16,6 +16,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { api } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { getNoteCategoryLabel } from '../utils/labels';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
@@ -33,7 +34,9 @@ const NOTE_FILTER_CATEGORIES = [
   { id: 'reference', label: 'Lưu trữ' }
 ];
 
-export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSchedules }) {
+export default function InboxNotesView({ notes: propNotes }) {
+  const workspace = useWorkspace();
+  const notes = workspace?.notes ?? propNotes ?? [];
   const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
   const reduced = useReducedMotion();
@@ -68,12 +71,10 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
   const [newContent, setNewContent] = useState('');
   const [newCategory, setNewCategory] = useState('work');
   const [newPinned, setNewPinned] = useState(true);
-  const [savingNote, setSavingNote] = useState(false);
 
   const [askQuestion, setAskQuestion] = useState('');
   const [askingAi, setAskingAi] = useState(false);
   const [askAnswer, setAskAnswer] = useState(null);
-  const [busyId, setBusyId] = useState(null);
 
   const filteredNotes = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -90,75 +91,37 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
   const frontNote =
     filteredNotes.length > 0 ? filteredNotes[deckIndex % filteredNotes.length] : null;
 
-  async function handleCreateNote(e) {
+  function handleCreateNote(e) {
     e.preventDefault();
-    if (savingNote || !newTitle.trim()) return;
-    setSavingNote(true);
-    try {
-      await api.createNote({
-        title: newTitle.trim(),
-        content: newContent.trim(),
-        category: newCategory,
-        isPinned: newPinned
-      });
-      setNewTitle('');
-      setNewContent('');
-      setNewModalOpen(false);
-      playSound('success');
-      showSuccess('Đã lưu ghi chú.');
-      if (onReloadNotes) await onReloadNotes();
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể lưu.');
-    } finally {
-      setSavingNote(false);
-    }
+    const cleanTitle = newTitle.trim();
+    if (!cleanTitle) return;
+    workspace?.createNote({
+      title: cleanTitle,
+      content: newContent.trim(),
+      category: newCategory,
+      isPinned: newPinned
+    });
+    setNewTitle('');
+    setNewContent('');
+    setNewModalOpen(false);
+    playSound('success');
+    showSuccess('Đã lưu ghi chú.');
   }
 
-  async function handleTogglePin(note) {
-    if (busyId) return;
-    setBusyId(note.id);
-    try {
-      await api.updateNote(note.id, { isPinned: !note.isPinned });
-      playSound(note.isPinned ? 'toggleOff' : 'toggleOn');
-      if (onReloadNotes) await onReloadNotes();
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể ghim.');
-    } finally {
-      setBusyId(null);
-    }
+  function handleTogglePin(note) {
+    playSound(note.isPinned ? 'toggleOff' : 'toggleOn');
+    workspace?.toggleNotePin(note);
   }
 
-  async function handleToggleDone(note) {
-    if (busyId) return;
-    setBusyId(note.id);
-    try {
-      await api.updateNote(note.id, { isDone: !note.isDone });
-      playSound(note.isDone ? 'toggleOff' : 'toggleOn');
-      if (onReloadNotes) await onReloadNotes();
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể cập nhật.');
-    } finally {
-      setBusyId(null);
-    }
+  function handleToggleDone(note) {
+    playSound(note.isDone ? 'toggleOff' : 'toggleOn');
+    workspace?.toggleNoteDone(note);
   }
 
-  async function handleDeleteNote(noteId) {
-    if (busyId) return;
-    setBusyId(noteId);
-    try {
-      await api.deleteNote(noteId);
-      playSound('delete');
-      showSuccess('Đã xóa ghi chú.');
-      if (onReloadNotes) await onReloadNotes();
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể xóa.');
-    } finally {
-      setBusyId(null);
-    }
+  function handleDeleteNote(note) {
+    playSound('delete');
+    showSuccess('Đã xóa ghi chú.');
+    workspace?.deleteNote(note);
   }
 
   async function handleAskNotes(e) {
@@ -396,7 +359,6 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                         className={`btn btn-sm ${frontNote.isPinned ? 'btn-primary' : 'btn-ghost'}`}
                         data-sound="none"
                         onClick={() => handleTogglePin(frontNote)}
-                        disabled={busyId === frontNote.id}
                         aria-label={`Ghim ${frontNote.title}`}
                       >
                         <Pin size={14} />
@@ -405,7 +367,6 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                         className="btn btn-ghost btn-sm"
                         data-sound="none"
                         onClick={() => handleToggleDone(frontNote)}
-                        disabled={busyId === frontNote.id}
                       >
                         {frontNote.isDone ? <CheckCircle2 size={14} style={{ color: 'var(--success)' }} /> : <Circle size={14} />}
                         {frontNote.isDone ? 'Đã xong' : 'Xong'}
@@ -439,14 +400,14 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
             </div>
           ) : (
             <section className="grid-2">
-              {filteredNotes.map((note, idx) => {
+              {filteredNotes.map((note) => {
                 const isMatched = matchedIds.has(note.id);
                 return (
                   <SpotlightCard
-                    key={note.id}
-                    initial={reduced ? false : { opacity: 0, y: 10 }}
+                    key={note._clientKey || note.id}
+                    initial={reduced ? false : { opacity: 0.94, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ ...SPRINGS.snappy, delay: Math.min(idx, 10) * 0.035 }}
+                    transition={{ ...SPRINGS.snappy }}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -462,7 +423,6 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                           className="btn btn-ghost btn-sm"
                           data-sound="none"
                           onClick={() => handleToggleDone(note)}
-                          disabled={busyId === note.id}
                           aria-label={`Hoàn thành ${note.title}`}
                           style={{ minWidth: 38, padding: 0, borderColor: 'transparent', background: 'transparent' }}
                         >
@@ -484,7 +444,6 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                           className={`btn btn-sm ${note.isPinned ? 'btn-primary' : 'btn-ghost'}`}
                           data-sound="none"
                           onClick={() => handleTogglePin(note)}
-                          disabled={busyId === note.id}
                           aria-label={`Ghim ${note.title}`}
                           style={{ minWidth: 38, padding: 0 }}
                         >
@@ -494,8 +453,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                           type="button"
                           className="btn btn-danger btn-sm"
                           data-sound="none"
-                          onClick={() => handleDeleteNote(note.id)}
-                          disabled={busyId === note.id}
+                          onClick={() => handleDeleteNote(note)}
                           aria-label={`Xóa ${note.title}`}
                           style={{ minWidth: 38, padding: 0 }}
                         >
@@ -534,7 +492,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
           exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
           transition={{ duration: reduced ? 0.01 : 0.18 }}
         >
-          <EmailTriageSection onScheduleCreated={onReloadSchedules} />
+          <EmailTriageSection />
         </motion.div>
       )}
       </AnimatePresence>
@@ -620,8 +578,8 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
               </label>
             </div>
 
-            <SpringButton type="submit" className="btn btn-primary" disabled={savingNote || !newTitle.trim()}>
-              {savingNote ? <Loader2 size={15} className="spin" /> : <Plus size={15} />}
+            <SpringButton type="submit" className="btn btn-primary" disabled={!newTitle.trim()}>
+              <Plus size={15} />
               Lưu ghi chú
             </SpringButton>
           </motion.form>

@@ -296,7 +296,7 @@ export default function AssistantStudio({
       setInputText('');
       setImagePayload(null);
       if (onExecuted) {
-        await onExecuted();
+        await onExecuted(res);
       }
     } catch (err) {
       playSound('warning');

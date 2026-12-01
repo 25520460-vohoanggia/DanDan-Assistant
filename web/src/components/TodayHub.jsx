@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -12,7 +12,7 @@ import {
   Loader2,
   Plus
 } from 'lucide-react';
-import { api } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { WEEKLY_BUDGET_VND, formatVnd, getNoteCategoryLabel } from '../utils/labels';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
@@ -66,19 +66,24 @@ function getConflictSummary(schedules = []) {
 }
 
 export default function TodayHub({
-  schedules = [],
-  notes = [],
-  financeSummary,
-  transactions = [],
+  schedules: propSchedules,
+  notes: propNotes,
+  financeSummary: propFinanceSummary,
+  transactions: propTransactions,
   onNavigate,
   onOpenOrb,
   onReloadWorkspace
 }) {
+  const workspace = useWorkspace();
+  const schedules = workspace?.schedules ?? propSchedules ?? [];
+  const notes = workspace?.notes ?? propNotes ?? [];
+  const financeSummary = workspace?.financeSummary ?? propFinanceSummary;
+  const transactions = workspace?.transactions ?? propTransactions ?? [];
+  const briefing = workspace?.briefing ?? null;
+
   const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
-  const [busyScheduleId, setBusyScheduleId] = useState(null);
   const [seedingDemo, setSeedingDemo] = useState(false);
-  const [briefing, setBriefing] = useState(null);
 
   const upcomingSchedules = useMemo(
     () =>
@@ -125,34 +130,11 @@ export default function TodayHub({
     totalIncome === 0 &&
     totalExpense === 0;
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .aiBriefing()
-      .then((res) => {
-        if (!cancelled && res?.briefing) {
-          setBriefing(res.briefing);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [schedules.length, notes.length, weeklySpent, flaggedCount]);
-
-  async function toggleScheduleDone(item) {
-    if (busyScheduleId) return;
-    setBusyScheduleId(item.id);
-    try {
-      await api.updateSchedule(item.id, { isCompleted: !item.isCompleted });
-      playSound(item.isCompleted ? 'toggleOff' : 'toggleOn');
-      showSuccess(item.isCompleted ? 'Đã mở lại lịch.' : `Xong "${item.title}".`);
-      if (onReloadWorkspace) await onReloadWorkspace();
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể cập nhật.');
-    } finally {
-      setBusyScheduleId(null);
+  function toggleScheduleDone(item) {
+    playSound(item.isCompleted ? 'toggleOff' : 'toggleOn');
+    showSuccess(item.isCompleted ? 'Đã mở lại lịch.' : `Xong "${item.title}".`);
+    if (workspace?.toggleSchedule) {
+      workspace.toggleSchedule(item);
     }
   }
 
@@ -160,10 +142,13 @@ export default function TodayHub({
     if (seedingDemo) return;
     setSeedingDemo(true);
     try {
-      await api.resetDemoWorkspace();
+      if (workspace?.resetDemoWorkspace) {
+        await workspace.resetDemoWorkspace();
+      } else if (onReloadWorkspace) {
+        await onReloadWorkspace();
+      }
       playSound('success');
       showSuccess('Đã nạp dữ liệu mẫu để bạn trải nghiệm.');
-      if (onReloadWorkspace) await onReloadWorkspace();
     } catch (err) {
       playSound('warning');
       showError(err.message || 'Không thể nạp dữ liệu mẫu.');
@@ -310,22 +295,21 @@ export default function TodayHub({
             </div>
           ) : (
             <div className="bento-list">
-              {upcomingSchedules.map((item, idx) => {
+              {upcomingSchedules.map((item) => {
                 const isConflict = conflictIds.has(item.id);
                 return (
                   <motion.div
-                    key={item.id}
+                    key={item._clientKey || item.id}
                     className={`bento-row ${isConflict ? 'schedule-conflict-row' : ''}`}
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={false}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ ...SPRINGS.snappy, delay: idx * 0.04 }}
+                    transition={{ ...SPRINGS.snappy }}
                   >
                     <motion.button
                       type="button"
                       className="btn btn-ghost btn-sm"
                       data-sound="none"
                       onClick={() => toggleScheduleDone(item)}
-                      disabled={busyScheduleId === item.id}
                       aria-label={`Hoàn thành ${item.title}`}
                       whileTap={{ scale: 0.88 }}
                       style={{ minWidth: 36, minHeight: 36, padding: 0, borderColor: 'transparent', background: 'transparent' }}
@@ -470,7 +454,7 @@ export default function TodayHub({
           weeklySpent={weeklySpent}
           weeklyBudget={budgetLimit}
           deadlineCount={notes.filter((n) => !n.isDone && n.category === 'deadline').length}
-          onRescan={onReloadWorkspace}
+          onRescan={workspace?.refreshBriefing || onReloadWorkspace}
           onPrimaryAction={() => onNavigate('assistant')}
         />
       </section>

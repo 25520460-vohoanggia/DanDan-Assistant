@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
-import { mapEmailMessage } from '../store.js';
+import { mapEmailMessage, mapSchedule, mapTimer } from '../store.js';
 import { parseBankingNotification, calculateFinanceSummary, WEEKLY_BUDGET_VND } from './financeService.js';
 
 function normalizeScheduleRow(row) {
@@ -708,65 +708,71 @@ export async function executeApprovedProposals({ store, userCtx, proposals }) {
   const results = [];
   const errors = [];
 
-  for (const prop of proposals) {
-    try {
-      if (prop.kind === 'create_schedule') {
-        const startIso = new Date(prop.startTime).toISOString();
-        const endIso = prop.endTime
-          ? new Date(prop.endTime).toISOString()
-          : new Date(Date.parse(startIso) + 60 * 60 * 1000).toISOString();
-        const descParts = [prop.location ? `Địa điểm: ${prop.location}` : '', prop.notes || ''].filter(Boolean);
-        const created = await store.createSchedule(userCtx, {
-          title: prop.title,
-          description: descParts.join(' · '),
-          startTime: startIso,
-          endTime: endIso,
-          category: prop.category,
-          priority: prop.priority,
-          reminderMinutes: 15
-        });
-        results.push({ kind: prop.kind, id: created.id, item: created, summaryVi: `Đã thêm lịch: ${created.title}` });
-      } else if (prop.kind === 'log_finance') {
-        const created = await store.createFinanceTransaction(userCtx, {
-          platform: prop.platform,
-          type: prop.type,
-          amount: prop.amount,
-          category: prop.category,
-          description: prop.description,
-          transactionTime: prop.occurredAt || new Date().toISOString(),
-          source: 'ai_command',
-          isFlagged: Boolean(prop.isFlagged),
-          note: prop.anomalyWarning || ''
-        });
-        results.push({
-          kind: prop.kind,
-          id: created.id,
-          item: created,
-          summaryVi: `Đã ghi ${created.type === 'income' ? 'thu' : 'chi'} ${Number(created.amount).toLocaleString('vi-VN')} ₫ (${created.description})`
-        });
-      } else if (prop.kind === 'create_note') {
-        const created = await store.createNote(userCtx, {
-          title: prop.title,
-          content: prop.content || prop.title,
-          category: prop.category,
-          dueAt: prop.dueAt || null,
-          isPinned: Boolean(prop.isPinned)
-        });
-        results.push({ kind: prop.kind, id: created.id, item: created, summaryVi: `Đã lưu ghi chú: ${created.title}` });
-      } else if (prop.kind === 'start_focus') {
-        const durationSeconds = Math.max(60, Number(prop.durationMinutes || 25) * 60);
-        const targetTime = new Date(Date.now() + durationSeconds * 1000).toISOString();
-        const created = await store.createTimer(userCtx, {
-          label: prop.taskTitle,
-          durationSeconds,
-          targetTime
-        });
-        results.push({ kind: prop.kind, id: created.id, item: created, summaryVi: `Đã bật phiên tập trung ${prop.durationMinutes} phút` });
+  await Promise.all(
+    proposals.map(async (prop) => {
+      try {
+        if (prop.kind === 'create_schedule') {
+          const startIso = new Date(prop.startTime).toISOString();
+          const endIso = prop.endTime
+            ? new Date(prop.endTime).toISOString()
+            : new Date(Date.parse(startIso) + 60 * 60 * 1000).toISOString();
+          const descParts = [prop.location ? `Địa điểm: ${prop.location}` : '', prop.notes || ''].filter(Boolean);
+          const created = mapSchedule(
+            await store.createSchedule(userCtx, {
+              title: prop.title,
+              description: descParts.join(' · '),
+              startTime: startIso,
+              endTime: endIso,
+              category: prop.category,
+              priority: prop.priority,
+              reminderMinutes: 15
+            })
+          );
+          results.push({ kind: prop.kind, id: created.id, item: created, summaryVi: `Đã thêm lịch: ${created.title}` });
+        } else if (prop.kind === 'log_finance') {
+          const created = await store.createFinanceTransaction(userCtx, {
+            platform: prop.platform,
+            type: prop.type,
+            amount: prop.amount,
+            category: prop.category,
+            description: prop.description,
+            transactionTime: prop.occurredAt || new Date().toISOString(),
+            source: 'ai_command',
+            isFlagged: Boolean(prop.isFlagged),
+            note: prop.anomalyWarning || ''
+          });
+          results.push({
+            kind: prop.kind,
+            id: created.id,
+            item: created,
+            summaryVi: `Đã ghi ${created.type === 'income' ? 'thu' : 'chi'} ${Number(created.amount).toLocaleString('vi-VN')} ₫ (${created.description})`
+          });
+        } else if (prop.kind === 'create_note') {
+          const created = await store.createNote(userCtx, {
+            title: prop.title,
+            content: prop.content || prop.title,
+            category: prop.category,
+            dueAt: prop.dueAt || null,
+            isPinned: Boolean(prop.isPinned)
+          });
+          results.push({ kind: prop.kind, id: created.id, item: created, summaryVi: `Đã lưu ghi chú: ${created.title}` });
+        } else if (prop.kind === 'start_focus') {
+          const durationSeconds = Math.max(60, Number(prop.durationMinutes || 25) * 60);
+          const targetTime = new Date(Date.now() + durationSeconds * 1000).toISOString();
+          const created = mapTimer(
+            await store.createTimer(userCtx, {
+              label: prop.taskTitle,
+              durationSeconds,
+              targetTime
+            })
+          );
+          results.push({ kind: prop.kind, id: created.id, item: created, summaryVi: `Đã bật phiên tập trung ${prop.durationMinutes} phút` });
+        }
+      } catch (err) {
+        errors.push({ kind: prop.kind, message: err.message || 'Lỗi thực thi tác vụ.' });
       }
-    } catch (err) {
-      errors.push({ kind: prop.kind, message: err.message || 'Lỗi thực thi tác vụ.' });
-    }
-  }
+    })
+  );
 
   return {
     ok: errors.length === 0 || results.length > 0,
@@ -785,11 +791,11 @@ const BriefingLlmSchema = z.object({
 });
 
 export async function generateDailyBriefing({ store, userCtx }) {
-  const user = await store.getUserById(userCtx);
   const todayStr = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);
   const tomorrowStr = new Date(Date.now() + VN_OFFSET_MS + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const [rawSchedules, transactions, notes, rawEmails] = await Promise.all([
+  const [user, rawSchedules, transactions, notes, rawEmails] = await Promise.all([
+    store.getUserById(userCtx),
     store.listSchedules(userCtx),
     store.getAllFinanceTransactionsForSummary(userCtx),
     store.listNotes(userCtx),

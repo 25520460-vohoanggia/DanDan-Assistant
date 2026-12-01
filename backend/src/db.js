@@ -508,6 +508,8 @@ export function parsePostgresConfig(rawUrl) {
   return { user, password, host, port, database, ssl };
 }
 
+const pgPoolInitCache = new Map();
+
 /**
  * Initializes either Supabase PostgreSQL (when databaseUrl is provided)
  * or local SQLite (fallback for offline/testing).
@@ -521,41 +523,63 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   }
 
   if (connStr) {
-    const pgConfig = parsePostgresConfig(connStr);
-    const pool = new Pool(pgConfig);
-
-    try {
-      await pool.query(POSTGRES_SCHEMA);
-    } catch (err) {
-      await pool.end().catch(() => {});
-      const isTenantNotFound = String(err.message || '').toLowerCase().includes('tenant');
-      const hint = isTenantNotFound
-        ? 'Lỗi "tenant/user not found" thường do sai cụm host Pooler (ví dụ ghi nhầm aws-0 thay vì aws-1). Hãy vào Supabase Dashboard -> Connect -> Session pooler và copy NGUYÊN VĂN chuỗi URI của project.'
-        : 'Hãy kiểm tra lại DATABASE_URL trong backend/.env (nên dùng Session Pooler URI và mã hóa ký tự đặc biệt trong mật khẩu nếu có).';
-      throw new Error(`Không kết nối được Supabase/PostgreSQL (${err.message}). ${hint}`);
+    if (pgPoolInitCache.has(connStr)) {
+      return pgPoolInitCache.get(connStr);
     }
 
-    return {
-      dialect: 'postgres',
-      async get(sql, params = []) {
-        const res = await pool.query(toPgPlaceholders(sql), params);
-        return res.rows[0] || null;
-      },
-      async all(sql, params = []) {
-        const res = await pool.query(toPgPlaceholders(sql), params);
-        return res.rows;
-      },
-      async run(sql, params = []) {
-        const res = await pool.query(toPgPlaceholders(sql), params);
-        return {
-          changes: res.rowCount ?? 0,
-          lastInsertRowid: res.rows?.[0]?.id ?? null
-        };
-      },
-      async close() {
-        await pool.end();
+    const initPromise = (async () => {
+      const pgConfig = {
+        ...parsePostgresConfig(connStr),
+        max: 5,
+        idleTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 8_000
+      };
+      const pool = new Pool(pgConfig);
+
+      try {
+        if (!isVercel || process.env.FORCE_SCHEMA_SYNC === 'true') {
+          await pool.query(POSTGRES_SCHEMA);
+        }
+      } catch (err) {
+        await pool.end().catch(() => {});
+        const isTenantNotFound = String(err.message || '').toLowerCase().includes('tenant');
+        const hint = isTenantNotFound
+          ? 'Lỗi "tenant/user not found" thường do sai cụm host Pooler (ví dụ ghi nhầm aws-0 thay vì aws-1). Hãy vào Supabase Dashboard -> Connect -> Session pooler và copy NGUYÊN VĂN chuỗi URI của project.'
+          : 'Hãy kiểm tra lại DATABASE_URL trong backend/.env (nên dùng Session Pooler URI và mã hóa ký tự đặc biệt trong mật khẩu nếu có).';
+        throw new Error(`Không kết nối được Supabase/PostgreSQL (${err.message}). ${hint}`);
       }
-    };
+
+      return {
+        dialect: 'postgres',
+        async get(sql, params = []) {
+          const res = await pool.query(toPgPlaceholders(sql), params);
+          return res.rows[0] || null;
+        },
+        async all(sql, params = []) {
+          const res = await pool.query(toPgPlaceholders(sql), params);
+          return res.rows;
+        },
+        async run(sql, params = []) {
+          const res = await pool.query(toPgPlaceholders(sql), params);
+          return {
+            changes: res.rowCount ?? 0,
+            lastInsertRowid: res.rows?.[0]?.id ?? null
+          };
+        },
+        async close() {
+          pgPoolInitCache.delete(connStr);
+          await pool.end();
+        }
+      };
+    })();
+
+    pgPoolInitCache.set(connStr, initPromise);
+    try {
+      return await initPromise;
+    } catch (err) {
+      pgPoolInitCache.delete(connStr);
+      throw err;
+    }
   }
 
   let DatabaseSync;

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Calendar, Plus, Trash2, CheckCircle2, Circle, Clock } from 'lucide-react';
-import { api } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { useSound } from './SoundProvider';
 import { EmptyStateCard, SPRINGS } from './MotionPrimitives';
 
@@ -32,8 +32,11 @@ function defaultDateParts() {
   };
 }
 
-export default function ScheduleSection({ schedules, onReload, compact = false }) {
+export default function ScheduleSection({ schedules: propSchedules, compact = false }) {
+  const workspace = useWorkspace();
+  const schedules = workspace?.schedules ?? propSchedules ?? [];
   const { play: playSound } = useSound();
+  const reduced = useReducedMotion();
   const init = useMemo(() => defaultDateParts(), []);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -44,46 +47,41 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
   const [reminderMinutes, setReminderMinutes] = useState(15);
   const [filter, setFilter] = useState('all');
   const [sortMode, setSortMode] = useState('time_priority');
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  async function handleCreate(e) {
+  function handleCreate(e) {
     e.preventDefault();
-    if (!title.trim()) return;
-    setSaving(true);
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return;
     setError('');
-    try {
-      const combined = new Date(`${dateStr}T${timeStr || '09:00'}`);
-      await api.createSchedule({
-        title: title.trim(),
-        description: description.trim(),
-        startTime: combined.toISOString(),
-        category,
-        priority,
-        reminderMinutes: Number(reminderMinutes)
-      });
-      setTitle('');
-      setDescription('');
-      playSound('success');
-      await onReload();
-    } catch (err) {
+    const combined = new Date(`${dateStr}T${timeStr || '09:00'}`);
+    if (Number.isNaN(combined.getTime())) {
       playSound('warning');
-      setError(err.message);
-    } finally {
-      setSaving(false);
+      setError('Thời gian bắt đầu không hợp lệ.');
+      return;
     }
+
+    setTitle('');
+    setDescription('');
+    playSound('success');
+    workspace?.createSchedule({
+      title: cleanTitle,
+      description: description.trim(),
+      startTime: combined.toISOString(),
+      category,
+      priority,
+      reminderMinutes: Number(reminderMinutes)
+    });
   }
 
-  async function handleToggle(item) {
+  function handleToggle(item) {
     playSound(item.isCompleted ? 'toggleOff' : 'toggleOn');
-    await api.updateSchedule(item.id, { isCompleted: !item.isCompleted });
-    await onReload();
+    workspace?.toggleSchedule(item);
   }
 
-  async function handleDelete(id) {
+  function handleDelete(item) {
     playSound('delete');
-    await api.deleteSchedule(id);
-    await onReload();
+    workspace?.deleteSchedule(item);
   }
 
   const visible = useMemo(() => {
@@ -180,7 +178,7 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
               <option key={opt.id} value={opt.id}>{opt.label}</option>
             ))}
           </select>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
+          <button type="submit" className="btn btn-primary">
             <Plus size={16} /> Tạo lịch
           </button>
         </div>
@@ -211,15 +209,15 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
         {shown.length === 0 ? (
           <EmptyStateCard icon={Calendar} title="Chưa có lịch hẹn nào." hint="Thêm lịch mới ở biểu mẫu phía trên hoặc nhấn Ctrl+K để AI lên lịch nhanh." />
         ) : (
-          shown.map((item, idx) => {
+          shown.map((item) => {
             const pMeta = getPriorityMeta(item.priority);
             return (
               <motion.div
-                key={item.id}
+                key={item._clientKey || item.id}
                 className="list-item"
-                initial={{ opacity: 0, y: 8 }}
+                initial={reduced ? false : { opacity: 0.94, y: 6 }}
                 animate={{ opacity: item.isCompleted ? 0.58 : 1, y: 0 }}
-                transition={{ ...SPRINGS.snappy, delay: Math.min(idx, 10) * 0.035 }}
+                transition={{ ...SPRINGS.snappy }}
               >
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
                   <motion.button
@@ -255,7 +253,7 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
                   className="btn btn-danger btn-sm"
                   data-sound="none"
                   style={{ minWidth: 44, padding: 0, flexShrink: 0 }}
-                  onClick={() => handleDelete(item.id)}
+                  onClick={() => handleDelete(item)}
                   aria-label={`Xóa lịch ${item.title}`}
                   whileTap={{ scale: 0.92 }}
                 >
