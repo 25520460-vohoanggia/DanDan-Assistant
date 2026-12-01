@@ -5,9 +5,12 @@ import {
   Circle,
   StickyNote,
   Wallet,
-  BatteryCharging,
-  MessageSquare,
-  Loader2
+  ShieldCheck,
+  AlertTriangle,
+  Sparkles,
+  ArrowRight,
+  Loader2,
+  Plus
 } from 'lucide-react';
 import { api } from '../api';
 import { WEEKLY_BUDGET_VND, formatVnd, getNoteCategoryLabel } from '../utils/labels';
@@ -15,78 +18,67 @@ import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import SegmentBarMeter from './SegmentBarMeter';
 import DiagnosticFlowCard from './DiagnosticFlowCard';
-import WeatherCard from './WeatherCard';
 import {
   AnimatedNumber,
   DanDanMark,
   EmptyStateCard,
   SpotlightCard,
   SpringButton,
-  StaggerGrid,
-  StaggerItem,
   SPRINGS
 } from './MotionPrimitives';
 import { motion } from 'framer-motion';
 
-function formatDateTimeShort(iso) {
+function formatTimeDatePill(iso) {
   if (!iso) return 'Chưa đặt';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'Chưa đặt';
-  return d.toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+  return `${timeStr} · ${dateStr}`;
 }
 
-function countOverlaps(schedules = []) {
+function getConflictSummary(schedules = []) {
   const active = schedules
     .filter((s) => !s.isCompleted && s.startTime)
     .map((s) => {
       const start = Date.parse(s.startTime);
       const end = s.endTime ? Date.parse(s.endTime) : start + 60 * 60 * 1000;
-      return { start, end: Number.isFinite(end) && end > start ? end : start + 60 * 60 * 1000 };
+      return {
+        id: s.id,
+        start,
+        end: Number.isFinite(end) && end > start ? end : start + 60 * 60 * 1000
+      };
     })
     .filter((x) => Number.isFinite(x.start));
 
   let overlaps = 0;
+  const conflictIds = new Set();
   for (let i = 0; i < active.length; i += 1) {
     for (let j = i + 1; j < active.length; j += 1) {
       if (active[i].start < active[j].end && active[i].end > active[j].start) {
         overlaps += 1;
+        conflictIds.add(active[i].id);
+        conflictIds.add(active[j].id);
       }
     }
   }
-  return overlaps;
+  return { conflictCount: overlaps, conflictIds };
 }
 
 export default function TodayHub({
-  weather,
   schedules = [],
   notes = [],
   financeSummary,
-  healthDaily,
+  transactions = [],
   onNavigate,
   onOpenOrb,
   onReloadWorkspace
 }) {
   const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
-  const [savingSleep, setSavingSleep] = useState(false);
-  const [sleepHours, setSleepHours] = useState(healthDaily?.sleepHours ?? 7);
-  const [sleepQuality, setSleepQuality] = useState(healthDaily?.sleepQuality || 'good');
   const [busyScheduleId, setBusyScheduleId] = useState(null);
+  const [seedingDemo, setSeedingDemo] = useState(false);
   const [briefing, setBriefing] = useState(null);
-
-  useEffect(() => {
-    if (healthDaily?.sleepHours !== undefined && healthDaily?.sleepHours !== null) {
-      setSleepHours(healthDaily.sleepHours);
-    }
-    if (healthDaily?.sleepQuality) {
-      setSleepQuality(healthDaily.sleepQuality);
-    }
-  }, [healthDaily]);
 
   const upcomingSchedules = useMemo(
     () =>
@@ -97,8 +89,22 @@ export default function TodayHub({
     [schedules]
   );
 
-  const pinnedNotes = useMemo(() => notes.filter((n) => !n.isDone).slice(0, 4), [notes]);
-  const conflictCount = useMemo(() => countOverlaps(schedules), [schedules]);
+  const pinnedNotes = useMemo(
+    () =>
+      [...notes]
+        .filter((n) => !n.isDone)
+        .sort((a, b) => {
+          if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+          if ((a.category === 'deadline') !== (b.category === 'deadline')) {
+            return a.category === 'deadline' ? -1 : 1;
+          }
+          return 0;
+        })
+        .slice(0, 4),
+    [notes]
+  );
+
+  const { conflictCount, conflictIds } = useMemo(() => getConflictSummary(schedules), [schedules]);
   const budgetLimit = Number(financeSummary?.weeklyBudgetVnd || WEEKLY_BUDGET_VND);
   const totalIncome = Number(financeSummary?.totalIncome || 0);
   const totalExpense = Number(financeSummary?.totalExpense || 0);
@@ -107,6 +113,17 @@ export default function TodayHub({
     financeSummary?.netSavings ??
     totalIncome - totalExpense;
   const weeklySpent = Number(financeSummary?.weeklyExpense ?? totalExpense);
+  const flaggedCount = useMemo(
+    () => transactions.filter((t) => Number(t.isFlagged ?? t.is_flagged) === 1).length,
+    [transactions]
+  );
+
+  const isEmptyWorkspace =
+    schedules.length === 0 &&
+    notes.length === 0 &&
+    transactions.length === 0 &&
+    totalIncome === 0 &&
+    totalExpense === 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -121,7 +138,7 @@ export default function TodayHub({
     return () => {
       cancelled = true;
     };
-  }, [schedules.length, notes.length, weeklySpent]);
+  }, [schedules.length, notes.length, weeklySpent, flaggedCount]);
 
   async function toggleScheduleDone(item) {
     if (busyScheduleId) return;
@@ -139,207 +156,166 @@ export default function TodayHub({
     }
   }
 
-  async function handleSaveEnergy(e) {
-    e.preventDefault();
-    if (savingSleep) return;
-    setSavingSleep(true);
+  async function handleSeedDemo() {
+    if (seedingDemo) return;
+    setSeedingDemo(true);
     try {
-      await api.logHealth({
-        sleepHours: Number(sleepHours) || 7,
-        sleepQuality,
-        waterGlasses: healthDaily?.waterGlasses ?? 6,
-        exerciseMinutes: healthDaily?.exerciseMinutes ?? 20
-      });
+      await api.resetDemoWorkspace();
       playSound('success');
-      showSuccess('Đã lưu thể trạng.');
+      showSuccess('Đã nạp dữ liệu mẫu để bạn trải nghiệm.');
       if (onReloadWorkspace) await onReloadWorkspace();
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể lưu.');
+      showError(err.message || 'Không thể nạp dữ liệu mẫu.');
     } finally {
-      setSavingSleep(false);
+      setSeedingDemo(false);
     }
   }
 
   const budgetPct = Math.min(100, Math.round((weeklySpent / budgetLimit) * 100));
-  const energyPct = Math.min(100, Math.round(((Number(sleepHours) || 0) / 8) * 100));
+  const needsAttention = conflictCount > 0 || flaggedCount > 0 || budgetPct >= 85;
+
   const briefingHeadline =
     briefing?.headline ||
-    (upcomingSchedules.length > 0
-      ? `DanDan thấy có ${upcomingSchedules.length} lịch sắp tới và ${pinnedNotes.length} ghi chú đang mở.`
-      : `Hôm nay lịch trống — DanDan đang giữ ${pinnedNotes.length} ghi chú cho bạn.`);
-  const briefingAction =
+    (isEmptyWorkspace
+      ? 'Không gian mới sẵn sàng — hãy nhắn DanDan thêm lịch hẹn, ghi chú hoặc giao dịch đầu tiên.'
+      : upcomingSchedules.length > 0
+      ? `Có ${upcomingSchedules.length} lịch sắp tới, ${pinnedNotes.length} ghi chú mở và ${formatVnd(weeklySpent)} chi tiêu tuần.`
+      : `Lịch hôm nay thông thoáng — đang theo dõi ${pinnedNotes.length} ghi chú mở và ngân sách tuần (${budgetPct}%).`);
+
+  const briefingSubline =
     briefing?.suggestedAction ||
-    (conflictCount > 0 ? 'Có lịch trùng giờ cần sắp xếp lại.' : 'Sẵn sàng tiếp nhận lệnh mới.');
+    (conflictCount > 0
+      ? `Phát hiện ${conflictCount} lịch trùng giờ cần sắp xếp lại.`
+      : flaggedCount > 0
+      ? `Có ${flaggedCount} giao dịch bất thường cần kiểm tra trong Tài chính.`
+      : isEmptyWorkspace
+      ? 'Nhập 1 câu lệnh tiếng Việt để DanDan tách lịch, ghi chú và chi tiêu tự động.'
+      : 'Lịch trình, ghi chú và chi tiêu tuần đều đang trong tầm kiểm soát.');
+
+  const safetyTone = flaggedCount > 0 || budgetPct >= 90 ? 'danger' : budgetPct >= 75 ? 'warning' : 'success';
+  const safetyLabel =
+    flaggedCount > 0
+      ? `Cảnh báo ${flaggedCount} giao dịch lạ`
+      : budgetPct >= 85
+      ? 'Sắp chạm ngưỡng tuần'
+      : 'Chi tiêu ổn định';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Concise Daily Briefing Header */}
-      <SpotlightCard as="section" className="card briefing-banner" data-testid="dandan-briefing-card" aria-label="Bản tin từ DanDan">
-        <div className="briefing-banner-main">
-          <div className="brand-mark" aria-hidden="true">
-            <DanDanMark size={16} />
+      {/* Executive Hero Card */}
+      <SpotlightCard
+        as="section"
+        className="card executive-hero-card"
+        data-testid="dandan-briefing-card"
+        aria-label="Tóm tắt hôm nay"
+      >
+        <div className="executive-hero-head">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <div className="brand-mark" aria-hidden="true">
+              <DanDanMark size={16} />
+            </div>
+            <h1 className="page-title" style={{ fontSize: 'clamp(17px, 2vw, 20px)' }}>
+              Tóm tắt hôm nay
+            </h1>
           </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 700, fontSize: 14.5 }}>Bản tin từ DanDan</span>
-              {conflictCount > 0 && (
-                <span className="pill pill-invoice">{conflictCount} trùng lịch</span>
-              )}
-            </div>
-            <div style={{ fontSize: 13.5, fontWeight: 500, marginTop: 3, lineHeight: 1.45 }}>
-              {briefingHeadline}
-            </div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-              {briefingAction}
-            </div>
-          </div>
+
+          <span className={`pill ${needsAttention ? 'pill-invoice' : 'pill-personal'}`} style={{ flexShrink: 0 }}>
+            <span className="status-dot" style={needsAttention ? { background: 'var(--warning-strong)' } : undefined} />
+            {needsAttention ? 'Cần rà soát' : 'Ổn định'}
+          </span>
         </div>
-        <SpringButton className="btn btn-primary btn-sm" data-sound="none" onClick={onOpenOrb} style={{ flexShrink: 0 }}>
-          <MessageSquare size={14} /> Hỏi DanDan
-        </SpringButton>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <p style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text)', lineHeight: 1.45 }}>
+            {briefingHeadline}
+          </p>
+          <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.45 }}>
+            {briefingSubline}
+          </p>
+        </div>
+
+        {isEmptyWorkspace && (
+          <div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm seed-demo-chip"
+              data-testid="seed-demo-chip"
+              data-sound="none"
+              onClick={handleSeedDemo}
+              disabled={seedingDemo}
+            >
+              {seedingDemo ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+              {seedingDemo ? 'Đang nạp dữ liệu mẫu...' : 'Nạp dữ liệu mẫu để trải nghiệm'}
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="today-command-trigger"
+          data-testid="today-inline-command"
+          data-sound="none"
+          onClick={onOpenOrb}
+        >
+          <span className="orb-mini-dot" aria-hidden="true" />
+          <span className="today-command-placeholder">
+            Nhắn DanDan hoặc dán ảnh biên lai...
+          </span>
+          <span className="kbd-chip desktop-only">Ctrl K</span>
+          <ArrowRight size={15} className="muted" style={{ flexShrink: 0 }} />
+        </button>
       </SpotlightCard>
 
-      {/* Precision 2x2 Bento Metric Tiles (Pillar 3) */}
-      <StaggerGrid as="section" className="grid-2" aria-label="Tổng quan nhanh">
-        <StaggerItem>
-          <SpotlightCard style={{ height: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Wallet size={15} /> Ngân sách tuần
-              </span>
-              <span className="mono muted" style={{ fontSize: 12.5 }}>{formatVnd(budgetLimit)}</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-              <AnimatedNumber className="kpi-value" value={budgetPct} formatter={(v) => `${Math.round(v)}%`} />
-              <AnimatedNumber className="mono muted" style={{ fontSize: 12.5 }} value={weeklySpent} formatter={formatVnd} />
-            </div>
-            <SegmentBarMeter percent={budgetPct} label="Ngân sách tuần" />
-          </SpotlightCard>
-        </StaggerItem>
-
-        <StaggerItem>
-          <SpotlightCard style={{ height: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Wallet size={15} /> Số dư ròng
-              </span>
-              <SpringButton className="btn btn-ghost btn-sm" data-sound="none" onClick={() => onNavigate('finance')} style={{ minHeight: 30, padding: '0 10px' }}>
-                Chi tiết
-              </SpringButton>
-            </div>
-            <AnimatedNumber className="kpi-value" data-testid="today-net-balance" value={netBalance} formatter={formatVnd} />
-            <div className="muted mono" style={{ fontSize: 12, marginTop: 8 }}>
-              Thu {formatVnd(totalIncome)} · Chi {formatVnd(totalExpense)}
-            </div>
-          </SpotlightCard>
-        </StaggerItem>
-
-        <StaggerItem>
-          <SpotlightCard style={{ height: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <BatteryCharging size={15} /> Năng lượng & Giấc ngủ
-              </span>
-              <span className="muted" style={{ fontSize: 12.5 }}>
-                {sleepQuality === 'good' ? 'Tốt' : sleepQuality === 'fair' ? 'Bình thường' : 'Mệt'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-              <AnimatedNumber
-                className="kpi-value"
-                value={Number(sleepHours) || 0}
-                formatter={(v) => `${Number(v.toFixed(1))}h`}
-              />
-              <span className="mono muted" style={{ fontSize: 12.5 }}>{energyPct}% mục tiêu</span>
-            </div>
-            <SegmentBarMeter percent={energyPct} label="Giấc ngủ" />
-          </SpotlightCard>
-        </StaggerItem>
-
-        <StaggerItem>
-          <SpotlightCard style={{ height: '100%' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Calendar size={15} /> Lịch hôm nay
-              </span>
-              <SpringButton className="btn btn-ghost btn-sm" data-sound="none" onClick={onOpenOrb} style={{ minHeight: 30, padding: '0 10px' }}>
-                <MessageSquare size={13} /> Hỏi DanDan
-              </SpringButton>
-            </div>
-            <AnimatedNumber
-              className="kpi-value"
-              value={upcomingSchedules.length}
-              formatter={(v) => `${Math.round(v)} lịch`}
-            />
-            <div className="muted" style={{ fontSize: 12.5, marginTop: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {upcomingSchedules[0]
-                ? `${upcomingSchedules[0].title} · ${formatDateTimeShort(upcomingSchedules[0].startTime)}`
-                : 'Lịch trình đang trống'}
-            </div>
-          </SpotlightCard>
-        </StaggerItem>
-      </StaggerGrid>
-
-      {/* Diagnostic Scanner + Schedule & Pinned Notes */}
+      {/* Row 1: Core Pillar 1 (Work & Time) + Core Pillar 2 (Finance & Safety) — Above the fold */}
       <section className="grid-2" style={{ alignItems: 'start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <DiagnosticFlowCard
-            conflictCount={conflictCount}
-            weeklySpent={weeklySpent}
-            weeklyBudget={budgetLimit}
-            deadlineCount={notes.filter((n) => !n.isDone && n.category === 'deadline').length}
-            onRescan={onReloadWorkspace}
-            onPrimaryAction={() => onNavigate('assistant')}
-          />
-
-          <form onSubmit={handleSaveEnergy} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontWeight: 600, fontSize: 14.5 }}>Cập nhật giấc ngủ</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr auto', gap: 8, alignItems: 'center' }}>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="16"
-                className="input mono"
-                aria-label="Số giờ ngủ"
-                value={sleepHours}
-                onChange={(e) => setSleepHours(e.target.value)}
-              />
-              <select className="select" aria-label="Thể trạng" value={sleepQuality} onChange={(e) => setSleepQuality(e.target.value)}>
-                <option value="good">Tốt</option>
-                <option value="fair">Bình thường</option>
-                <option value="poor">Mệt</option>
-              </select>
-              <button type="submit" className="btn btn-primary btn-sm" data-sound="none" disabled={savingSleep}>
-                {savingSleep ? <Loader2 size={14} className="spin" /> : 'Lưu'}
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="card">
-            <div className="card-title">
-              <span>Lịch sắp tới</span>
-              <button type="button" className="btn btn-ghost btn-sm" data-sound="none" onClick={() => onNavigate('schedule')}>
+        {/* Core Pillar 1: Work & Time */}
+        <SpotlightCard as="div" className="card" data-testid="today-schedules-card">
+          <div className="card-title" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              <Calendar size={16} /> Lịch trình & Hạn chót hôm nay
+            </span>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {conflictCount > 0 && (
+                <span className="pill pill-invoice" style={{ fontSize: 11.5 }}>
+                  <AlertTriangle size={12} /> Trùng {conflictCount} giờ
+                </span>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                data-sound="none"
+                onClick={() => onNavigate('schedule')}
+                style={{ minHeight: 32, padding: '0 10px' }}
+              >
                 Tất cả
               </button>
             </div>
+          </div>
 
-            {upcomingSchedules.length === 0 ? (
-              <EmptyStateCard
-                icon={Calendar}
-                title="Chưa có lịch hẹn."
-                actionLabel="+ Nhờ DanDan tạo"
-                onAction={onOpenOrb}
-              />
-            ) : (
-              <div className="bento-list">
-                {upcomingSchedules.map((item, idx) => (
+          {upcomingSchedules.length === 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '6px 0', flexWrap: 'wrap' }}>
+              <span className="muted" style={{ fontSize: 13.5 }}>
+                Chưa có lịch hẹn sắp tới.
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                data-sound="none"
+                onClick={onOpenOrb}
+                style={{ minHeight: 34 }}
+              >
+                <Plus size={14} /> Thêm lịch
+              </button>
+            </div>
+          ) : (
+            <div className="bento-list">
+              {upcomingSchedules.map((item, idx) => {
+                const isConflict = conflictIds.has(item.id);
+                return (
                   <motion.div
                     key={item.id}
-                    className="bento-row"
+                    className={`bento-row ${isConflict ? 'schedule-conflict-row' : ''}`}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ ...SPRINGS.snappy, delay: idx * 0.04 }}
@@ -352,7 +328,7 @@ export default function TodayHub({
                       disabled={busyScheduleId === item.id}
                       aria-label={`Hoàn thành ${item.title}`}
                       whileTap={{ scale: 0.88 }}
-                      style={{ minWidth: 40, padding: 0, borderColor: 'transparent', background: 'transparent' }}
+                      style={{ minWidth: 36, minHeight: 36, padding: 0, borderColor: 'transparent', background: 'transparent' }}
                     >
                       {item.isCompleted ? <CheckCircle2 size={18} style={{ color: 'var(--success-fill)' }} /> : <Circle size={18} />}
                     </motion.button>
@@ -360,8 +336,13 @@ export default function TodayHub({
                       <div style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {item.title}
                       </div>
-                      <div className="muted mono" style={{ fontSize: 12 }}>
-                        {formatDateTimeShort(item.startTime)}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
+                        <span className="time-date-pill mono">{formatTimeDatePill(item.startTime)}</span>
+                        {isConflict && (
+                          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--warning)' }}>
+                            Trùng khung giờ
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span
@@ -376,51 +357,122 @@ export default function TodayHub({
                       {item.priority === 'important_urgent' ? 'Ưu tiên' : item.priority === 'not_important_urgent' ? 'Gấp' : 'Thường'}
                     </span>
                   </motion.div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="card">
-            <div className="card-title">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                <StickyNote size={16} /> Ghi chú ghim
-              </span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate('inbox')}>
-                Kho ghi chú
-              </button>
+                );
+              })}
             </div>
-            {pinnedNotes.length === 0 ? (
-              <EmptyStateCard
-                icon={StickyNote}
-                title="Chưa có ghi chú ghim."
-                actionLabel="+ Nhờ DanDan tạo"
-                onAction={onOpenOrb}
-              />
-            ) : (
-              <div className="bento-list">
-                {pinnedNotes.map((note, idx) => (
-                  <motion.div
-                    key={note.id}
-                    className="bento-row"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ ...SPRINGS.snappy, delay: idx * 0.04 }}
-                    style={{ alignItems: 'flex-start' }}
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{note.title}</div>
-                      <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>{note.content}</div>
-                    </div>
-                    <span className="pill pill-neutral">{getNoteCategoryLabel(note.category)}</span>
-                  </motion.div>
-                ))}
-              </div>
-            )}
+          )}
+        </SpotlightCard>
+
+        {/* Core Pillar 2: Consolidated Finance Snapshot & Digital Safety */}
+        <SpotlightCard as="div" className="card" data-testid="finance-snapshot-card">
+          <div className="card-title" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              <Wallet size={16} /> Tài chính & An toàn ví
+            </span>
+            <SpringButton
+              className="btn btn-ghost btn-sm"
+              data-sound="none"
+              onClick={() => onNavigate('finance')}
+              style={{ minHeight: 32, padding: '0 10px' }}
+            >
+              Chi tiết
+            </SpringButton>
           </div>
 
-          <WeatherCard weather={weather} />
+          <div className="finance-snapshot-grid">
+            <div className="finance-snapshot-pane">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span className="kpi-label" style={{ marginBottom: 0 }}>Ngân sách tuần</span>
+                <span className="mono muted" style={{ fontSize: 11.5 }}>{formatVnd(budgetLimit)}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+                <AnimatedNumber className="kpi-value" style={{ fontSize: 'clamp(20px, 2vw, 24px)' }} value={budgetPct} formatter={(v) => `${Math.round(v)}%`} />
+                <AnimatedNumber className="mono muted" style={{ fontSize: 12 }} value={weeklySpent} formatter={formatVnd} />
+              </div>
+              <SegmentBarMeter percent={budgetPct} label="Ngân sách tuần" />
+            </div>
+
+            <div className="finance-snapshot-pane">
+              <span className="kpi-label" style={{ marginBottom: 0 }}>Số dư ròng</span>
+              <AnimatedNumber
+                className="kpi-value"
+                style={{ fontSize: 'clamp(20px, 2vw, 24px)', marginTop: 4 }}
+                data-testid="today-net-balance"
+                value={netBalance}
+                formatter={formatVnd}
+              />
+              <div className="muted mono" style={{ fontSize: 11.5, marginTop: 6 }}>
+                Thu {formatVnd(totalIncome)} · Chi {formatVnd(totalExpense)}
+              </div>
+            </div>
+          </div>
+
+          <div className={`finance-safety-strip tone-${safetyTone}`} style={{ marginTop: 12 }}>
+            {flaggedCount > 0 ? <AlertTriangle size={14} /> : <ShieldCheck size={14} />}
+            <span style={{ fontWeight: 600, fontSize: 12.5 }}>{safetyLabel}</span>
+            <span className="muted" style={{ fontSize: 12, marginLeft: 'auto' }}>
+              {flaggedCount > 0 ? 'Cần xác nhận' : 'Bảo vệ 24/7'}
+            </span>
+          </div>
+        </SpotlightCard>
+      </section>
+
+      {/* Row 2: Core Pillar 3 (Personal Info Vault) + Live 3-Pillar Diagnostic */}
+      <section className="grid-2" style={{ alignItems: 'start' }}>
+        <div className="card" data-testid="pinned-notes-card">
+          <div className="card-title">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              <StickyNote size={16} /> Ghi chú & Hạn chót đã ghim
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              data-sound="none"
+              onClick={() => onNavigate('inbox')}
+              style={{ minHeight: 32, padding: '0 10px' }}
+            >
+              Ghi chú
+            </button>
+          </div>
+          {pinnedNotes.length === 0 ? (
+            <EmptyStateCard
+              icon={StickyNote}
+              title="Chưa có ghi chú ghim."
+              actionLabel="+ Lưu ghi chú"
+              onAction={onOpenOrb}
+            />
+          ) : (
+            <div className="bento-list">
+              {pinnedNotes.map((note, idx) => (
+                <motion.div
+                  key={note.id}
+                  className="bento-row"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...SPRINGS.snappy, delay: idx * 0.04 }}
+                  style={{ alignItems: 'flex-start' }}
+                >
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>{note.title}</div>
+                    {note.content && (
+                      <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>{note.content}</div>
+                    )}
+                  </div>
+                  <span className="pill pill-neutral">{getNoteCategoryLabel(note.category)}</span>
+                </motion.div>
+              ))}
+            </div>
+          )}
         </div>
+
+        <DiagnosticFlowCard
+          conflictCount={conflictCount}
+          weeklySpent={weeklySpent}
+          weeklyBudget={budgetLimit}
+          deadlineCount={notes.filter((n) => !n.isDone && n.category === 'deadline').length}
+          onRescan={onReloadWorkspace}
+          onPrimaryAction={() => onNavigate('assistant')}
+        />
       </section>
     </div>
   );

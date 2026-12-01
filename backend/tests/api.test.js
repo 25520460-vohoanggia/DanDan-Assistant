@@ -972,6 +972,9 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
     const briefRes = await req('/api/ai/briefing');
     assert.equal(briefRes.status, 200);
     assert.ok(briefRes.data.briefing?.headline);
+    assert.equal(briefRes.data.briefing?.metrics?.sleepHours, undefined);
+    assert.equal(briefRes.data.briefing?.metrics?.weatherTempC, undefined);
+    assert.ok(!/ngủ|thời tiết/i.test(briefRes.data.briefing.headline));
 
     const resetRes = await req('/api/demo/reset', { method: 'POST', body: '{}' });
     assert.equal(resetRes.status, 200);

@@ -2,7 +2,6 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { mapEmailMessage } from '../store.js';
 import { parseBankingNotification, calculateFinanceSummary, WEEKLY_BUDGET_VND } from './financeService.js';
-import { getWeatherForLocation } from './weatherService.js';
 
 function normalizeScheduleRow(row) {
   if (!row) return row;
@@ -790,13 +789,11 @@ export async function generateDailyBriefing({ store, userCtx }) {
   const todayStr = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);
   const tomorrowStr = new Date(Date.now() + VN_OFFSET_MS + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const [rawSchedules, transactions, notes, rawEmails, healthLog, weather] = await Promise.all([
+  const [rawSchedules, transactions, notes, rawEmails] = await Promise.all([
     store.listSchedules(userCtx),
     store.getAllFinanceTransactionsForSummary(userCtx),
     store.listNotes(userCtx),
-    store.listEmailMessages(userCtx, { archived: false }),
-    store.getHealthLogByDate(userCtx, todayStr),
-    getWeatherForLocation({ city: user?.city || 'Ho Chi Minh City', latitude: user?.latitude, longitude: user?.longitude }).catch(() => null)
+    store.listEmailMessages(userCtx, { archived: false })
   ]);
   const schedules = rawSchedules.map(normalizeScheduleRow);
   const emails = rawEmails.map((e) => (e.proposalStatus ? e : mapEmailMessage(e)));
@@ -824,48 +821,60 @@ export async function generateDailyBriefing({ store, userCtx }) {
     .filter((t) => t.type === 'expense' && Date.parse(t.transactionTime || t.createdAt) >= weekAgoMs)
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
   const financeSummary = calculateFinanceSummary(transactions);
+  const flaggedTransactions = transactions.filter((t) => Number(t.isFlagged ?? t.is_flagged) === 1);
 
   const openNotes = notes.filter((n) => !n.isDone);
+  const deadlineCount = openNotes.filter((n) => n.category === 'deadline').length;
   const urgentEmails = emails.filter((e) => e.priority === 'high' || e.proposalStatus === 'pending');
 
   const firstName = String(user?.full_name || 'bạn').split('(')[0].trim().split(/\s+/).slice(-2).join(' ');
   const budgetPct = Math.round((weeklyExpenseVnd / WEEKLY_BUDGET_VND) * 100);
+  const isEmptyWorkspace = upcoming.length === 0 && openNotes.length === 0 && transactions.length === 0;
 
   const fallbackBriefing = {
     greeting: `Chào ${firstName}`,
-    headline:
-      todaySchedules.length > 0
-        ? `DanDan thấy hôm nay bạn có ${todaySchedules.length} lịch · ${tomorrowSchedules.length} lịch ngày mai · ${openNotes.filter((n) => n.category === 'deadline').length} hạn chót.`
-        : `Hôm nay trống lịch — DanDan đang giữ ${openNotes.length} ghi chú đang mở cho bạn.`,
+    headline: isEmptyWorkspace
+      ? 'Không gian mới sẵn sàng — hãy nhắn DanDan thêm lịch hẹn, ghi chú hoặc giao dịch đầu tiên.'
+      : todaySchedules.length > 0
+      ? `Hôm nay có ${todaySchedules.length} lịch (${tomorrowSchedules.length} lịch ngày mai) · ${deadlineCount} hạn chót · đã chi ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ trong tuần.`
+      : `Lịch hôm nay thông thoáng — DanDan đang giữ ${openNotes.length} ghi chú mở và theo dõi ngân sách tuần (${budgetPct}%).`,
     topPriorities: [
       ...todaySchedules.slice(0, 2).map((s) => `${formatVnTime(s.startTime)} · ${s.title}`),
       ...openNotes.filter((n) => n.isPinned).slice(0, 1).map((n) => `Hạn chót: ${n.title}`),
       ...(urgentEmails.length > 0 ? [`Email cần duyệt: ${urgentEmails[0].subject}`] : [])
     ].slice(0, 3),
-    budgetAlert: `Ngân sách tuần: ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ / ${WEEKLY_BUDGET_VND.toLocaleString('vi-VN')} ₫ (${budgetPct}%)`,
+    budgetAlert:
+      flaggedTransactions.length > 0
+        ? `Cảnh báo ${flaggedTransactions.length} giao dịch cần kiểm tra · Đã chi ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ / ${WEEKLY_BUDGET_VND.toLocaleString('vi-VN')} ₫ (${budgetPct}%)`
+        : `Ngân sách tuần: ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ / ${WEEKLY_BUDGET_VND.toLocaleString('vi-VN')} ₫ (${budgetPct}%)`,
     suggestedAction:
       conflictAlerts.length > 0
-        ? 'DanDan thấy có lịch bị trùng giờ — bạn xử lý sớm trước giờ hẹn nhé.'
+        ? 'DanDan phát hiện lịch bị trùng giờ — bạn xử lý sớm trước giờ hẹn nhé.'
+        : flaggedTransactions.length > 0
+        ? `Có ${flaggedTransactions.length} giao dịch bất thường cần bạn xác nhận trong mục Tài chính.`
         : todaySchedules.length > 0
-        ? `DanDan gợi ý ưu tiên tiếp theo: ${todaySchedules[0].title}`
-        : 'DanDan gợi ý bật phiên tập trung 25 phút cho việc quan trọng nhất.'
+        ? `Ưu tiên tiếp theo: ${todaySchedules[0].title}.`
+        : isEmptyWorkspace
+        ? 'Bấm nạp dữ liệu mẫu hoặc nhập một câu lệnh tự nhiên để DanDan sắp xếp giúp bạn.'
+        : 'DanDan gợi ý rà soát ghi chú ghim hoặc ghi nhanh khoản chi trong ngày.'
   };
 
   let aiBriefing = null;
   if (getGeminiClient() && Date.now() >= geminiCooldownUntil) {
     const prompt = [
-      'Bạn là DanDan — trợ lý điều hành cá nhân cho người dùng Việt Nam (đội NoPainNoGain phát triển).',
-      'Hãy viết bản tin điều hành đầu ngày ngắn gọn, điềm tĩnh, thân thiện, sát số liệu thật bằng tiếng Việt (JSON), xưng DanDan tự nhiên khi cần và không nhắc tên mô hình AI.',
+      'Bạn là DanDan — trợ lý điều hành công việc, thông tin cá nhân và an toàn tài chính (đội NoPainNoGain phát triển).',
+      'Hãy viết bản tin tóm tắt hôm nay thật ngắn gọn (tối đa 2 câu ở headline & suggestedAction), điềm tĩnh, sát số liệu thật bằng tiếng Việt (JSON). CHỈ tập trung vào: (1) lịch trình & cảnh báo trùng giờ, (2) hạn chót / ghi chú ghim, (3) ngân sách tuần & cảnh báo giao dịch lạ. Tuyệt đối KHÔNG nhắc tới thời tiết hay giấc ngủ.',
       `Dữ liệu thật: ${JSON.stringify({
         userName: firstName,
         todaySchedules: todaySchedules.slice(0, 5).map((s) => ({ title: s.title, time: formatVnTime(s.startTime) })),
         tomorrowCount: tomorrowSchedules.length,
+        conflictCount: conflictAlerts.length,
         weeklyExpenseVnd,
         weeklyBudgetVnd: WEEKLY_BUDGET_VND,
+        flaggedTransactionCount: flaggedTransactions.length,
         pinnedNotes: openNotes.filter((n) => n.isPinned).slice(0, 3).map((n) => n.title),
-        urgentEmailSubjects: urgentEmails.slice(0, 2).map((e) => e.subject),
-        weather: weather ? `${Math.round(weather.current.tempC)}°C - ${weather.current.description}` : 'Ổn định',
-        sleepHours: healthLog?.sleepHours ?? 7
+        deadlineCount,
+        urgentEmailSubjects: urgentEmails.slice(0, 2).map((e) => e.subject)
       })}`,
       'JSON schema: {"greeting":"...","headline":"...","topPriorities":["..."],"budgetAlert":"...","suggestedAction":"..."}'
     ].join('\n');
@@ -884,16 +893,14 @@ export async function generateDailyBriefing({ store, userCtx }) {
     metrics: {
       todayScheduleCount: todaySchedules.length,
       upcomingScheduleCount: upcoming.length,
+      conflictCount: conflictAlerts.length,
       weeklyExpenseVnd,
       weeklyBudgetVnd: WEEKLY_BUDGET_VND,
       totalIncomeVnd: financeSummary.totalIncome,
       totalExpenseVnd: financeSummary.totalExpense,
+      flaggedTransactionCount: flaggedTransactions.length,
       openNotesCount: openNotes.length,
-      pendingEmailCount: emails.filter((e) => e.proposalStatus === 'pending').length,
-      weatherTempC: weather?.current?.tempC ?? null,
-      weatherDescription: weather?.current?.description || '',
-      sleepHours: healthLog?.sleepHours ?? 7,
-      energyScore: healthLog?.energyScore ?? 84
+      pendingEmailCount: emails.filter((e) => e.proposalStatus === 'pending').length
     },
     generatedAt: new Date().toISOString()
   };

@@ -52,13 +52,11 @@ function AppShell() {
   const [activeTab, setActiveTab] = useState('today');
   const [theme, setTheme] = useState(() => localStorage.getItem('life_os_theme_v3') || 'ceramic');
 
-  const [weather, setWeather] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
   const [notes, setNotes] = useState([]);
   const [financeSummary, setFinanceSummary] = useState(null);
   const [transactions, setTransactions] = useState([]);
-  const [healthDaily, setHealthDaily] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const [orbOpen, setOrbOpen] = useState(false);
@@ -112,24 +110,20 @@ function AppShell() {
       const meRes = await api.getMe();
       setUser(meRes.user || null);
 
-      const [weatherRes, schedulesRes, timersRes, notesRes, financeRes, txRes, healthRes] =
+      const [schedulesRes, timersRes, notesRes, financeRes, txRes] =
         await Promise.all([
-          api.getWeather(meRes.user?.city).catch(() => null),
           api.getSchedules().catch(() => ({ schedules: [] })),
           api.getTimers().catch(() => ({ timers: [] })),
           api.listNotes().catch(() => ({ notes: [] })),
           api.getFinanceSummary().catch(() => ({ summary: null })),
-          api.getFinanceTransactions({ limit: 30 }).catch(() => ({ items: [] })),
-          api.getHealthDaily().catch(() => ({ log: null }))
+          api.getFinanceTransactions({ limit: 30 }).catch(() => ({ items: [] }))
         ]);
 
-      setWeather(weatherRes?.weather || null);
       setSchedules(schedulesRes?.schedules || []);
       setTimers(timersRes?.timers || []);
       setNotes(notesRes?.notes || []);
       setFinanceSummary(financeRes?.summary || null);
       setTransactions(txRes?.items || []);
-      setHealthDaily(healthRes?.log || null);
     } catch (err) {
       if (String(err.message || '').includes('401') || String(err.message || '').toLowerCase().includes('phiên')) {
         setToken(null);
@@ -373,8 +367,10 @@ function AppShell() {
                   · Chào {displayName}
                 </span>
               </div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="muted">
-                <span className="status-dot" /> Đã đồng bộ
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="muted">
+                <span className="status-dot" />
+                <span className="mobile-only">Trợ lý cá nhân & Tài chính</span>
+                <span className="desktop-only">Đã đồng bộ</span>
               </div>
             </div>
           </div>
@@ -382,7 +378,7 @@ function AppShell() {
           <div className="header-actions">
             <motion.button
               type="button"
-              className="orb-quick-pill"
+              className="orb-quick-pill desktop-only"
               data-testid="open-orb-overlay-btn"
               data-sound="none"
               onClick={() => setOrbOpen(true)}
@@ -391,21 +387,9 @@ function AppShell() {
               transition={SPRINGS.snappy}
             >
               <span className="orb-mini-dot" aria-hidden="true" />
-              <span className="desktop-only">Hỏi DanDan</span>
-              <span className="mobile-only">DanDan</span>
-              <span className="kbd-chip desktop-only">Ctrl K</span>
+              <span>Hỏi DanDan</span>
+              <span className="kbd-chip">Ctrl K</span>
             </motion.button>
-
-            <button
-              type="button"
-              className="circle-icon-btn mobile-only"
-              data-testid="mobile-open-chat-btn"
-              data-sound="none"
-              onClick={() => navigateTab('assistant')}
-              aria-label="Mở chat DanDan"
-            >
-              <MessageSquare size={17} />
-            </button>
 
             <button
               type="button"
@@ -465,11 +449,10 @@ function AppShell() {
             {activeTab === 'today' && (
               <PageTransition key="today">
                 <TodayHub
-                  weather={weather}
                   schedules={schedules}
                   notes={notes}
                   financeSummary={financeSummary}
-                  healthDaily={healthDaily}
+                  transactions={transactions}
                   onNavigate={navigateTab}
                   onOpenOrb={() => setOrbOpen(true)}
                   onReloadWorkspace={loadWorkspace}
