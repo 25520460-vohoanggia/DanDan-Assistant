@@ -132,68 +132,6 @@
   --shadow-lg: 0 24px 56px rgba(136, 65, 86, 0.14);
 }
 
-[data-theme='obsidian'] {
-  color-scheme: dark;
-  --bg-canvas: #090B12;
-  --bg-surface: rgba(20, 22, 32, 0.72);
-  --bg-elevated: rgba(255, 255, 255, 0.055);
-  --bg-hover: rgba(255, 255, 255, 0.09);
-  --surface-2: rgba(255, 255, 255, 0.06);
-  --surface-elevated: #181B28;
-
-  --pearl-shell: rgba(17, 20, 31, 0.76);
-  --dock-surface: rgba(15, 18, 29, 0.90);
-  --pearl-backdrop:
-    radial-gradient(circle at 14% 12%, rgba(79, 70, 229, 0.15), transparent 44%),
-    radial-gradient(circle at 86% 10%, rgba(190, 24, 93, 0.11), transparent 40%),
-    radial-gradient(circle at 50% 92%, rgba(13, 148, 136, 0.09), transparent 48%);
-  --canvas-inner-glow:
-    radial-gradient(circle at 90% 10%, rgba(99, 102, 241, 0.12), transparent 46%),
-    radial-gradient(circle at 12% 88%, rgba(236, 72, 153, 0.09), transparent 48%);
-
-  --text: #F4F5F8;
-  --muted: #9CA3B8;
-  --text-subtle: #838BA3;
-
-  --primary: #6366F1;
-  --primary-hover: #818CF8;
-  --primary-ink: #A5B4FC;
-  --primary-on-fill: #FFFFFF;
-  --primary-soft: rgba(99, 102, 241, 0.16);
-  --primary-border: rgba(129, 140, 248, 0.30);
-
-  --obsidian-pill: #6366F1;
-  --obsidian-text: #FFFFFF;
-  --user-bubble: #1E2235;
-  --user-bubble-text: #F8FAFC;
-  --ai-bubble: rgba(255, 255, 255, 0.05);
-
-  --success: #34D399;
-  --success-fill: #10B981;
-  --meter-fill: #10B981;
-  --success-soft: rgba(16, 185, 129, 0.14);
-  --success-border: rgba(52, 211, 153, 0.28);
-
-  --warning: #FBBF24;
-  --warning-strong: #F59E0B;
-  --warning-soft: rgba(245, 158, 11, 0.14);
-  --warning-border: rgba(251, 191, 36, 0.28);
-
-  --danger: #FB7185;
-  --danger-strong: #F43F5E;
-  --danger-soft: rgba(244, 63, 94, 0.14);
-  --danger-border: rgba(251, 113, 133, 0.28);
-
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --divider: rgba(255, 255, 255, 0.07);
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-
-  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.36);
-  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.46);
-  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.65);
-}
-
 *,
 *::before,
 *::after {
@@ -462,7 +400,7 @@ p {
 
 .theme-pill-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 3px;
   border-radius: 10px;
@@ -923,11 +861,6 @@ p {
 
 .spotlight-card:hover::after {
   opacity: 1;
-}
-
-[data-theme='obsidian'] .card {
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .card-elevated {

@@ -37,9 +37,13 @@ const NAV_ITEMS = [
 
 const THEMES = [
   { id: 'ceramic', label: 'Sứ', name: 'Sứ Tối Giản', color: '#F5F6F5' },
-  { id: 'blush', label: 'Phấn', name: 'Phấn Biên Tập', color: '#FCF7F8' },
-  { id: 'obsidian', label: 'Đêm', name: 'Đêm Kính Mờ', color: '#090B12' }
+  { id: 'blush', label: 'Phấn', name: 'Phấn Biên Tập', color: '#FCF7F8' }
 ];
+
+function sanitizeTheme(raw) {
+  const normalized = String(raw || '').trim().toLowerCase();
+  return normalized === 'blush' ? 'blush' : 'ceramic';
+}
 
 function AppShell() {
   const { showSuccess } = useToast();
@@ -63,7 +67,7 @@ function AppShell() {
   } = useWorkspace();
 
   const [activeTab, setActiveTab] = useState('today');
-  const [theme, setTheme] = useState(() => localStorage.getItem('life_os_theme_v3') || 'ceramic');
+  const [theme, setTheme] = useState(() => sanitizeTheme(localStorage.getItem('life_os_theme_v3')));
 
   const [orbOpen, setOrbOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -72,11 +76,14 @@ function AppShell() {
   const profileRef = useRef(null);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('life_os_theme_v3', theme);
+    const safeTheme = sanitizeTheme(theme);
+    document.documentElement.setAttribute('data-theme', safeTheme);
+    document.documentElement.classList.remove('dark', 'theme-dark');
+    document.body?.classList.remove('dark', 'theme-dark');
+    localStorage.setItem('life_os_theme_v3', safeTheme);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      const target = THEMES.find((t) => t.id === theme)?.color || '#F5F6F5';
+      const target = THEMES.find((t) => t.id === safeTheme)?.color || '#F5F6F5';
       metaTheme.setAttribute('content', target);
     }
   }, [theme]);
@@ -122,15 +129,15 @@ function AppShell() {
   }
 
   function selectTheme(nextThemeId) {
-    if (nextThemeId !== theme) {
+    const safeTheme = sanitizeTheme(nextThemeId);
+    if (safeTheme !== theme) {
       playSound('toggleOn');
     }
-    setTheme(nextThemeId);
+    setTheme(safeTheme);
   }
 
   function cycleTheme() {
-    const idx = THEMES.findIndex((t) => t.id === theme);
-    const next = THEMES[(idx + 1) % THEMES.length];
+    const next = theme === 'ceramic' ? THEMES[1] : THEMES[0];
     selectTheme(next.id);
     showSuccess(`Giao diện: ${next.name}`);
   }
@@ -391,8 +398,8 @@ function AppShell() {
               data-testid="quick-theme-cycle"
               data-sound="none"
               onClick={cycleTheme}
-              title="Đổi chủ đề giao diện"
-              aria-label="Đổi chủ đề giao diện"
+              title="Chuyển giao diện Sứ / Phấn"
+              aria-label="Chuyển giao diện Sứ / Phấn"
             >
               <Palette size={17} />
             </button>

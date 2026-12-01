@@ -242,7 +242,7 @@
 }
 
 /* ══════════════════════════════════════════════════════
-   Ant Wardrobe Modal Popup (Light & Dark Mode)
+   Ant Wardrobe Modal Popup (Light Mode)
    ══════════════════════════════════════════════════════ */
 .ant-wardrobe-backdrop {
   position: fixed;
@@ -271,12 +271,6 @@
   flex-direction: column;
   overflow: hidden;
   color: var(--text);
-}
-
-body.dark .ant-wardrobe-dialog {
-  background: rgba(15, 23, 42, 0.98);
-  border-color: rgba(167, 139, 250, 0.35);
-  color: #f8fafc;
 }
 
 .ant-wardrobe-header {
