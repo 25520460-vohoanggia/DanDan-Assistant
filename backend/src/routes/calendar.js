@@ -35,25 +35,27 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
     if (!isGoogleOAuthConfigured()) {
       return res.status(400).json({
         error:
-          'Chưa cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET trong backend/.env. Bạn có thể dùng đồng bộ file .ics ngay bên dưới.'
+          'Chưa cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET. Bạn vẫn có thể nhập hoặc xuất tệp .ics ngay bên dưới.'
       });
     }
+    const origin = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
     const state = jwt.sign({ sub: req.user.id, purpose: 'gcal' }, jwtSecret, { expiresIn: '15m' });
-    return res.json({ authUrl: buildGoogleAuthUrl(state) });
+    return res.json({ authUrl: buildGoogleAuthUrl(state, origin) });
   });
 
   router.get(
     '/google/callback',
     asyncHandler(async (req, res) => {
       const { code, state } = req.query;
-      const frontendUrl = process.env.FRONTEND_URL || `${req.protocol}://${req.get('host')}`;
+      const origin = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
+      const frontendUrl = process.env.FRONTEND_URL || origin;
       if (!code || !state) {
         return res.redirect(`${frontendUrl}/?gcal=error`);
       }
 
       try {
         const decoded = jwt.verify(String(state), jwtSecret);
-        const tokens = await exchangeCodeForTokens(String(code));
+        const tokens = await exchangeCodeForTokens(String(code), origin);
         const expiryMs = Date.now() + Number(tokens.expires_in || 3600) * 1000;
 
         await store.saveGoogleTokens(decoded.sub, {

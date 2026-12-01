@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=20.0.0"
   },
   "description": "Personal Virtual Assistant (Stage 2 Unified Web + API + Android APK)",
   "scripts": {
@@ -17,18 +17,21 @@
     "test:backend": "npm test"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@supabase/supabase-js": "^2.119.2",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "framer-motion": "^11.18.2",
     "imapflow": "^2.12.2",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.469.0",
     "mailparser": "^3.15.0",
     "pg": "^8.13.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

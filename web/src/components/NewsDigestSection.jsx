@@ -203,7 +203,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
     setMessage('');
     try {
       const res = await refreshNews(getToken());
-      setMessage(res.message || `Đã cập nhật ${res.addedCount ?? 0} tin mới vào bản tin AI.`);
+      setMessage(res.message || `DanDan đã cập nhật ${res.addedCount ?? 0} tin mới vào bản tin.`);
       await loadNews();
     } catch (err) {
       setError(err.message || 'Không thể cập nhật tin tức.');
@@ -272,7 +272,7 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
       <div className="card-title">
         <span style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
           <Newspaper size={18} color="var(--accent)" />
-          Tin tức AI tổng hợp (4 giờ / lần)
+          Tin tức DanDan tổng hợp (4 giờ / lần)
         </span>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
@@ -485,10 +485,10 @@ export default function NewsDigestSection({ compact = false, refreshTrigger = 0,
       {message && <div className="success-box">{message}</div>}
 
       {loading ? (
-        <div className="muted" style={{ padding: '12px 0' }}>Đang tải bản tin AI...</div>
+        <div className="muted" style={{ padding: '12px 0' }}>DanDan đang tải bản tin...</div>
       ) : shownItems.length === 0 ? (
         <div className="muted" style={{ padding: '14px 0' }}>
-          Chưa có tin tức phù hợp bộ lọc. Bấm &ldquo;Cập nhật tin ngay&rdquo; để AI tổng hợp bản tin mới nhất!
+          Chưa có tin tức phù hợp bộ lọc. Bấm &ldquo;Cập nhật tin ngay&rdquo; để DanDan tổng hợp bản tin mới nhất!
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

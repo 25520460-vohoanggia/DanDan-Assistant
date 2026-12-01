@@ -1,0 +1,598 @@
+import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useMotionValue, useSpring, useReducedMotion } from 'framer-motion';
+import {
+  StickyNote,
+  Mail,
+  Pin,
+  CheckCircle2,
+  Circle,
+  Trash2,
+  Plus,
+  Search,
+  ArrowRight,
+  Layers,
+  LayoutGrid,
+  X,
+  Loader2
+} from 'lucide-react';
+import { api } from '../api';
+import { getNoteCategoryLabel } from '../utils/labels';
+import { useToast } from './ToastProvider';
+import EmailTriageSection from './EmailTriageSection';
+import { DanDanMark, EmptyStateCard, SlidingPill, SpotlightCard, SpringButton, SPRINGS } from './MotionPrimitives';
+
+const NOTE_FILTER_CATEGORIES = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'work', label: 'Công việc' },
+  { id: 'deadline', label: 'Hạn chót' },
+  { id: 'personal', label: 'Cá nhân' },
+  { id: 'finance', label: 'Tài chính' },
+  { id: 'meeting', label: 'Cuộc họp' },
+  { id: 'todo', label: 'Việc cần làm' },
+  { id: 'reference', label: 'Lưu trữ' }
+];
+
+export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSchedules }) {
+  const { showSuccess, showError } = useToast();
+  const reduced = useReducedMotion();
+  const [subTab, setSubTab] = useState('notes');
+  const [viewMode, setViewMode] = useState('deck'); // 'deck' | 'grid'
+  const [deckIndex, setDeckIndex] = useState(0);
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [searchText, setSearchText] = useState('');
+
+  const rawRotX = useMotionValue(0);
+  const rawRotY = useMotionValue(0);
+  const tiltX = useSpring(rawRotX, { stiffness: 260, damping: 24 });
+  const tiltY = useSpring(rawRotY, { stiffness: 260, damping: 24 });
+
+  function handleDeckPointerMove(e) {
+    if (reduced) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = ((e.clientX - rect.left) / rect.width) - 0.5;
+    const py = ((e.clientY - rect.top) / rect.height) - 0.5;
+    rawRotX.set(-py * 5.5);
+    rawRotY.set(px * 6.5);
+  }
+
+  function handleDeckPointerLeave() {
+    rawRotX.set(0);
+    rawRotY.set(0);
+  }
+
+  const [newModalOpen, setNewModalOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newContent, setNewContent] = useState('');
+  const [newCategory, setNewCategory] = useState('work');
+  const [newPinned, setNewPinned] = useState(true);
+  const [savingNote, setSavingNote] = useState(false);
+
+  const [askQuestion, setAskQuestion] = useState('');
+  const [askingAi, setAskingAi] = useState(false);
+  const [askAnswer, setAskAnswer] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+
+  const filteredNotes = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return notes.filter((n) => {
+      if (categoryFilter !== 'all' && n.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        String(n.title || '').toLowerCase().includes(q) ||
+        String(n.content || '').toLowerCase().includes(q)
+      );
+    });
+  }, [notes, categoryFilter, searchText]);
+
+  const frontNote =
+    filteredNotes.length > 0 ? filteredNotes[deckIndex % filteredNotes.length] : null;
+
+  async function handleCreateNote(e) {
+    e.preventDefault();
+    if (savingNote || !newTitle.trim()) return;
+    setSavingNote(true);
+    try {
+      await api.createNote({
+        title: newTitle.trim(),
+        content: newContent.trim(),
+        category: newCategory,
+        isPinned: newPinned
+      });
+      setNewTitle('');
+      setNewContent('');
+      setNewModalOpen(false);
+      showSuccess('Đã lưu ghi chú.');
+      if (onReloadNotes) await onReloadNotes();
+    } catch (err) {
+      showError(err.message || 'Không thể lưu.');
+    } finally {
+      setSavingNote(false);
+    }
+  }
+
+  async function handleTogglePin(note) {
+    if (busyId) return;
+    setBusyId(note.id);
+    try {
+      await api.updateNote(note.id, { isPinned: !note.isPinned });
+      if (onReloadNotes) await onReloadNotes();
+    } catch (err) {
+      showError(err.message || 'Không thể ghim.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleToggleDone(note) {
+    if (busyId) return;
+    setBusyId(note.id);
+    try {
+      await api.updateNote(note.id, { isDone: !note.isDone });
+      if (onReloadNotes) await onReloadNotes();
+    } catch (err) {
+      showError(err.message || 'Không thể cập nhật.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleDeleteNote(noteId) {
+    if (busyId) return;
+    setBusyId(noteId);
+    try {
+      await api.deleteNote(noteId);
+      showSuccess('Đã xóa ghi chú.');
+      if (onReloadNotes) await onReloadNotes();
+    } catch (err) {
+      showError(err.message || 'Không thể xóa.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleAskNotes(e) {
+    e.preventDefault();
+    if (askingAi || !askQuestion.trim()) return;
+    setAskingAi(true);
+    try {
+      const res = await api.askNotes(askQuestion.trim());
+      setAskAnswer(res);
+    } catch (err) {
+      showError(err.message || 'Không thể hỏi từ ghi chú.');
+    } finally {
+      setAskingAi(false);
+    }
+  }
+
+  const matchedIds = new Set(askAnswer?.matchedNoteIds || []);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <header className="page-header">
+        <h1 className="editorial-heading" style={{ fontSize: 'clamp(24px, 2.5vw, 30px)' }}>
+          Ghi chú đã lưu
+        </h1>
+
+        <div className="segmented" role="tablist" aria-label="Ghi chú và hộp thư">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'notes'}
+            className={`segmented-btn ${subTab === 'notes' ? 'active' : ''}`}
+            onClick={() => setSubTab('notes')}
+          >
+            {subTab === 'notes' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
+            <StickyNote size={15} />
+            <span>Ghi chú ({notes.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'email'}
+            className={`segmented-btn ${subTab === 'email' ? 'active' : ''}`}
+            onClick={() => setSubTab('email')}
+          >
+            {subTab === 'email' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
+            <Mail size={15} />
+            <span>Hộp thư</span>
+          </button>
+        </div>
+      </header>
+
+      <AnimatePresence mode="wait" initial={false}>
+      {subTab === 'notes' ? (
+        <motion.div
+          key="inbox-notes-pane"
+          initial={reduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+          transition={{ duration: reduced ? 0.01 : 0.18 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
+          <form onSubmit={handleAskNotes} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 13.5 }} data-testid="notes-ask-heading">
+              <DanDanMark size={14} />
+              <span>Hỏi DanDan từ ghi chú của bạn</span>
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                className="input"
+                data-testid="notes-ask-input"
+                value={askQuestion}
+                onChange={(e) => setAskQuestion(e.target.value)}
+                placeholder="VD: Hạn đóng tiền điện hoặc Wi-Fi phòng trọ..."
+                style={{ flex: 1, minWidth: 210 }}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary"
+                data-testid="notes-ask-submit"
+                disabled={askingAi || !askQuestion.trim()}
+              >
+                {askingAi ? <Loader2 size={15} className="spin" /> : <DanDanMark size={15} />}
+                Hỏi DanDan
+              </button>
+            </div>
+
+            {askAnswer && (
+              <div
+                className={`alert ${askAnswer.blocked ? 'alert-danger' : 'alert-success'}`}
+                data-testid="notes-ask-answer"
+                role="status"
+              >
+                <span>{askAnswer.answer}</span>
+              </div>
+            )}
+          </form>
+
+          {/* Controls + Filter Pills */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {NOTE_FILTER_CATEGORIES.map((c) => {
+                const isCatActive = categoryFilter === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`btn btn-sm ${isCatActive ? 'btn-primary' : 'btn-ghost'}`}
+                    style={{ position: 'relative', overflow: 'hidden', background: isCatActive ? 'transparent' : undefined }}
+                    onClick={() => {
+                      setCategoryFilter(c.id);
+                      setDeckIndex(0);
+                    }}
+                  >
+                    {isCatActive && (
+                      <SlidingPill
+                        layoutId="notes-cat-pill"
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          borderRadius: 'var(--radius-pill)',
+                          background: 'var(--obsidian-pill)',
+                          zIndex: 0
+                        }}
+                      />
+                    )}
+                    <span style={{ position: 'relative', zIndex: 1 }}>{c.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ position: 'relative', minWidth: 165 }}>
+                <Search size={14} style={{ position: 'absolute', left: 12, top: 14, color: 'var(--muted)' }} />
+                <input
+                  type="search"
+                  className="input"
+                  value={searchText}
+                  onChange={(e) => {
+                    setSearchText(e.target.value);
+                    setDeckIndex(0);
+                  }}
+                  placeholder="Lọc..."
+                  style={{ paddingLeft: 34 }}
+                />
+              </div>
+
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`segmented-btn ${viewMode === 'deck' ? 'active' : ''}`}
+                  onClick={() => setViewMode('deck')}
+                  aria-label="Xem dạng xếp chồng"
+                >
+                  {viewMode === 'deck' && <SlidingPill layoutId="notes-view-pill" className="segmented-active-pill" />}
+                  <Layers size={14} /> <span>Xếp chồng</span>
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                  onClick={() => setViewMode('grid')}
+                  aria-label="Xem dạng lưới"
+                >
+                  {viewMode === 'grid' && <SlidingPill layoutId="notes-view-pill" className="segmented-active-pill" />}
+                  <LayoutGrid size={14} /> <span>Lưới</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Layered Stacked Cards Deck (Pillar 4) */}
+          {viewMode === 'deck' && frontNote && (
+            <section
+              className="notes-deck-stage"
+              data-testid="notes-stacked-deck"
+              style={{ perspective: 900 }}
+              onPointerMove={handleDeckPointerMove}
+              onPointerLeave={handleDeckPointerLeave}
+            >
+              {filteredNotes.length > 2 && <div className="deck-card deck-card-back-2" aria-hidden="true" />}
+              {filteredNotes.length > 1 && <div className="deck-card deck-card-back-1" aria-hidden="true" />}
+              <AnimatePresence mode="popLayout">
+                <motion.article
+                  key={frontNote.id}
+                  className="deck-card deck-card-front"
+                  initial={reduced ? false : { opacity: 0, y: 16, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduced ? { opacity: 0 } : { opacity: 0, x: -24, scale: 0.94 }}
+                  transition={SPRINGS.fluid}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    rotateX: reduced ? 0 : tiltX,
+                    rotateY: reduced ? 0 : tiltY,
+                    transformStyle: 'preserve-3d'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span className="pill pill-info">{getNoteCategoryLabel(frontNote.category)}</span>
+                    <span className="mono muted" style={{ fontSize: 12 }}>
+                      {(deckIndex % filteredNotes.length) + 1}/{filteredNotes.length}
+                    </span>
+                  </div>
+
+                  <h2 className="editorial-heading" style={{ fontSize: 21 }}>{frontNote.title}</h2>
+                  <p className="muted" style={{ fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                    {frontNote.content}
+                  </p>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <SpringButton
+                        className={`btn btn-sm ${frontNote.isPinned ? 'btn-primary' : 'btn-ghost'}`}
+                        onClick={() => handleTogglePin(frontNote)}
+                        disabled={busyId === frontNote.id}
+                        aria-label={`Ghim ${frontNote.title}`}
+                      >
+                        <Pin size={14} />
+                      </SpringButton>
+                      <SpringButton
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => handleToggleDone(frontNote)}
+                        disabled={busyId === frontNote.id}
+                      >
+                        {frontNote.isDone ? <CheckCircle2 size={14} style={{ color: 'var(--success)' }} /> : <Circle size={14} />}
+                        {frontNote.isDone ? 'Đã xong' : 'Xong'}
+                      </SpringButton>
+                    </div>
+
+                    {filteredNotes.length > 1 && (
+                      <SpringButton
+                        className="btn btn-primary btn-sm"
+                        data-testid="cycle-note-deck-btn"
+                        onClick={() => setDeckIndex((prev) => (prev + 1) % filteredNotes.length)}
+                      >
+                        Tiếp theo <ArrowRight size={14} />
+                      </SpringButton>
+                    )}
+                  </div>
+                </motion.article>
+              </AnimatePresence>
+            </section>
+          )}
+
+          {/* Clean 2-Column Note List (shown in grid mode or when deck is empty) */}
+          {(viewMode === 'grid' || filteredNotes.length === 0) && (filteredNotes.length === 0 ? (
+            <div className="card">
+              <EmptyStateCard
+                icon={StickyNote}
+                title="Chưa có ghi chú phù hợp."
+                actionLabel="+ Ghi chú mới"
+                onAction={() => setNewModalOpen(true)}
+              />
+            </div>
+          ) : (
+            <section className="grid-2">
+              {filteredNotes.map((note, idx) => {
+                const isMatched = matchedIds.has(note.id);
+                return (
+                  <SpotlightCard
+                    key={note.id}
+                    initial={reduced ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ ...SPRINGS.snappy, delay: Math.min(idx, 10) * 0.035 }}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      borderColor: isMatched ? 'var(--success-fill)' : undefined
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, minWidth: 0 }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => handleToggleDone(note)}
+                          disabled={busyId === note.id}
+                          aria-label={`Hoàn thành ${note.title}`}
+                          style={{ minWidth: 38, padding: 0, borderColor: 'transparent', background: 'transparent' }}
+                        >
+                          {note.isDone ? <CheckCircle2 size={18} style={{ color: 'var(--success-fill)' }} /> : <Circle size={18} />}
+                        </button>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: 15, textDecoration: note.isDone ? 'line-through' : 'none', opacity: note.isDone ? 0.6 : 1 }}>
+                            {note.title}
+                          </div>
+                          <div className="muted" style={{ fontSize: 13, marginTop: 3, whiteSpace: 'pre-wrap' }}>
+                            {note.content}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className={`btn btn-sm ${note.isPinned ? 'btn-primary' : 'btn-ghost'}`}
+                          onClick={() => handleTogglePin(note)}
+                          disabled={busyId === note.id}
+                          aria-label={`Ghim ${note.title}`}
+                          style={{ minWidth: 38, padding: 0 }}
+                        >
+                          <Pin size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => handleDeleteNote(note.id)}
+                          disabled={busyId === note.id}
+                          aria-label={`Xóa ${note.title}`}
+                          style={{ minWidth: 38, padding: 0 }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="pill pill-neutral">{getNoteCategoryLabel(note.category)}</span>
+                      {isMatched && <span className="pill pill-personal">Khớp câu hỏi</span>}
+                    </div>
+                  </SpotlightCard>
+                );
+              })}
+            </section>
+          ))}
+
+          {/* Floating Solid Obsidian Pill CTA */}
+          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 6 }}>
+            <SpringButton
+              className="btn btn-primary"
+              data-testid="open-new-note-modal"
+              onClick={() => setNewModalOpen(true)}
+              style={{ minHeight: 48, padding: '0 24px', fontSize: 14.5 }}
+            >
+              <Plus size={16} /> Ghi chú mới <ArrowRight size={15} />
+            </SpringButton>
+          </div>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="inbox-email-pane"
+          initial={reduced ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+          transition={{ duration: reduced ? 0.01 : 0.18 }}
+        >
+          <EmailTriageSection onScheduleCreated={onReloadSchedules} />
+        </motion.div>
+      )}
+      </AnimatePresence>
+
+      {/* Clean New Note Modal */}
+      <AnimatePresence>
+      {newModalOpen && (
+        <motion.div
+          key="new-note-modal-backdrop"
+          className="modal-center-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ghi chú mới"
+          onClick={() => setNewModalOpen(false)}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: reduced ? 0.01 : 0.18 }}
+        >
+          <motion.form
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleCreateNote}
+            initial={reduced ? false : { opacity: 0, scale: 0.94, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 10 }}
+            transition={SPRINGS.fluid}
+            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 className="editorial-heading" style={{ fontSize: 20 }}>Ghi chú mới</h2>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setNewModalOpen(false)}
+                aria-label="Đóng"
+                style={{ minWidth: 40, padding: 0 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <label className="field">
+              <span className="field-label">Tiêu đề</span>
+              <input
+                type="text"
+                className="input"
+                required
+                autoFocus
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Tiêu đề ngắn..."
+              />
+            </label>
+
+            <label className="field">
+              <span className="field-label">Nội dung</span>
+              <textarea
+                className="textarea"
+                value={newContent}
+                onChange={(e) => setNewContent(e.target.value)}
+                placeholder="Chi tiết cần ghi nhớ..."
+              />
+            </label>
+
+            <div className="grid-2" style={{ gap: 10, alignItems: 'center' }}>
+              <label className="field">
+                <span className="field-label">Phân loại</span>
+                <select className="select" value={newCategory} onChange={(e) => setNewCategory(e.target.value)}>
+                  {NOTE_FILTER_CATEGORIES.filter((c) => c.id !== 'all').map((c) => (
+                    <option key={c.id} value={c.id}>{c.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', paddingTop: 20 }}>
+                <input
+                  type="checkbox"
+                  checked={newPinned}
+                  onChange={(e) => setNewPinned(e.target.checked)}
+                  style={{ width: 17, height: 17 }}
+                />
+                <span style={{ fontSize: 13.5, fontWeight: 600 }}>Ghim</span>
+              </label>
+            </div>
+
+            <SpringButton type="submit" className="btn btn-primary" disabled={savingNote || !newTitle.trim()}>
+              {savingNote ? <Loader2 size={15} className="spin" /> : <Plus size={15} />}
+              Lưu ghi chú
+            </SpringButton>
+          </motion.form>
+        </motion.div>
+      )}
+      </AnimatePresence>
+    </div>
+  );
+}

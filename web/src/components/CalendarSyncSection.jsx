@@ -101,7 +101,7 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
         </div>
 
         <p className="muted" style={{ marginTop: 0 }}>
-          Kết nối trực tiếp với Google Calendar để đọc sự kiện và đẩy lịch hẹn mới từ Life OS sang Google Calendar tự động.
+          Kết nối trực tiếp với Google Calendar để đọc sự kiện và đẩy lịch hẹn mới từ DanDan sang Google Calendar tự động.
         </p>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

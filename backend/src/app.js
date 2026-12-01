@@ -11,41 +11,67 @@ import { createNewsRouter } from './routes/news.js';
 import { createEmailsRouter } from './routes/emails.js';
 import { createFinanceRouter } from './routes/finance.js';
 import { createHealthRouter } from './routes/health.js';
+import { createNotesRouter } from './routes/notes.js';
+import { createAiRouter } from './routes/ai.js';
+import { createDemoRouter } from './routes/demo.js';
 import { createStage2Scheduler } from './services/schedulerService.js';
 import {
   createSqlStore,
-  createSupabaseApiStore,
-  DEFAULT_SUPABASE_PUBLISHABLE_KEY,
-  DEFAULT_SUPABASE_URL
+  createSupabaseApiStore
 } from './store.js';
 
 export async function createApp({
   databaseUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.SUPABASE_DATABASE_URL || '',
-  supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || DEFAULT_SUPABASE_URL,
-  supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_PUBLISHABLE_KEY,
+  supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+  supabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
+  supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   useLocalSqlite = process.env.USE_LOCAL_SQLITE === 'true',
-  dbPath = process.env.DB_PATH || (process.env.VERCEL ? '/tmp/life_os.db' : './data/life_os.db'),
+  dbPath = process.env.DB_PATH || './data/life_os.db',
   jwtSecret = process.env.JWT_SECRET || 'dev-secret-change-me',
   mountFrontend = null
 } = {}) {
+  const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+  const allowLocalSqlite = Boolean(useLocalSqlite) && !isVercel;
+
+  if (!process.env.JWT_SECRET && jwtSecret === 'dev-secret-change-me') {
+    if (isVercel && (Boolean(databaseUrl.trim()) || !supabaseUrl.trim())) {
+      throw new Error('JWT_SECRET phải được cấu hình trong môi trường Vercel Production.');
+    }
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[Security] JWT_SECRET chưa được cấu hình — đang dùng khóa tạm cho môi trường local dev.');
+    }
+  }
+
   let store;
-  if (databaseUrl.trim()) {
+  if (!allowLocalSqlite && databaseUrl.trim()) {
     try {
       const db = await initDatabase({ databaseUrl, dbPath });
       store = createSqlStore(db);
     } catch (err) {
       console.warn('[Database Fallback] Failed connecting PostgreSQL DATABASE_URL:', err.message);
-      if (!useLocalSqlite && supabaseUrl.trim() && supabaseKey.trim()) {
+      if (supabaseUrl.trim() && supabaseKey.trim()) {
         console.info('[Database Fallback] Gracefully falling back to Supabase API Store.');
-        store = createSupabaseApiStore({ supabaseUrl: supabaseUrl.trim(), supabaseKey: supabaseKey.trim() });
-      } else {
-        console.info('[Database Fallback] Gracefully falling back to SQLite Store.');
+        store = createSupabaseApiStore({
+          supabaseUrl: supabaseUrl.trim(),
+          supabaseKey: supabaseKey.trim(),
+          serviceRoleKey: String(supabaseServiceRoleKey || '').trim()
+        });
+      } else if (!isVercel) {
+        console.info('[Database Fallback] Falling back to local SQLite Store.');
         const db = await initDatabase({ databaseUrl: '', dbPath });
         store = createSqlStore(db);
+      } else {
+        throw new Error('Không thể kết nối cơ sở dữ liệu Cloud (Supabase/PostgreSQL) trên Vercel: ' + err.message);
       }
     }
-  } else if (!useLocalSqlite && supabaseUrl.trim() && supabaseKey.trim()) {
-    store = createSupabaseApiStore({ supabaseUrl: supabaseUrl.trim(), supabaseKey: supabaseKey.trim() });
+  } else if (!allowLocalSqlite && supabaseUrl.trim() && supabaseKey.trim()) {
+    store = createSupabaseApiStore({
+      supabaseUrl: supabaseUrl.trim(),
+      supabaseKey: supabaseKey.trim(),
+      serviceRoleKey: String(supabaseServiceRoleKey || '').trim()
+    });
+  } else if (isVercel) {
+    throw new Error('Thiếu cấu hình DATABASE_URL hoặc SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY (hoặc SUPABASE_ANON_KEY) trên Vercel.');
   } else {
     const db = await initDatabase({ databaseUrl: '', dbPath });
     store = createSqlStore(db);
@@ -56,15 +82,16 @@ export async function createApp({
 
   const app = express();
   app.use(cors());
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      stage: 3,
+      stage: 4,
       service: 'life-os-backend',
       database: store.mode,
-      scheduler: scheduler.getStatus(),
+      aiConfigured: Boolean(String(process.env.GEMINI_API_KEY || '').trim()),
+      scheduler: isVercel ? { ...scheduler.getStatus(), running: false, mode: 'on-demand-serverless' } : scheduler.getStatus(),
       timestamp: new Date().toISOString()
     });
   });
@@ -78,6 +105,9 @@ export async function createApp({
   app.use('/api/emails', createEmailsRouter(store, requireAuth));
   app.use('/api/finance', createFinanceRouter(store, requireAuth));
   app.use('/api/health-lifestyle', createHealthRouter(store, requireAuth));
+  app.use('/api/notes', createNotesRouter(store, requireAuth));
+  app.use('/api/ai', createAiRouter(store, requireAuth));
+  app.use('/api/demo', createDemoRouter(store, requireAuth));
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint không tồn tại.' });
@@ -88,8 +118,11 @@ export async function createApp({
   }
 
   app.use((err, _req, res, _next) => {
-    console.error('Unhandled error:', err);
-    res.status(500).json({ error: err.message || 'Lỗi hệ thống nội bộ.' });
+    const statusCode = Number(err?.status || err?.statusCode) || 500;
+    if (statusCode >= 500) {
+      console.error('Unhandled error:', err);
+    }
+    res.status(statusCode).json({ error: err.message || 'Lỗi hệ thống nội bộ.' });
   });
 
   return { app, db: store, scheduler };

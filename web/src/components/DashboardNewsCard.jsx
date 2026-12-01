@@ -9,7 +9,7 @@ export default function DashboardNewsCard({ newsItems = [], onOpenNews }) {
       <div className="card-title" style={{ marginBottom: 12 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <Newspaper size={18} color="var(--accent)" />
-          Tin tức AI tổng hợp mới nhất
+          Tin tức DanDan tổng hợp mới nhất
           {items.length > 0 && (
             <span
               style={{
@@ -113,7 +113,7 @@ export default function DashboardNewsCard({ newsItems = [], onOpenNews }) {
 
         {items.length === 0 && (
           <div className="muted" style={{ fontSize: 12.5, textAlign: 'center', padding: '14px 8px' }}>
-            Hệ thống đang tự động cập nhật bản tin AI chu kỳ 4 giờ/lần. Bấm "Bản tin đầy đủ" để quét tin ngay.
+            DanDan tự động cập nhật bản tin chu kỳ 4 giờ/lần. Bấm "Bản tin đầy đủ" để quét tin ngay.
           </div>
         )}
       </div>

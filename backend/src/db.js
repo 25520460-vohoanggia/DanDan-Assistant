@@ -171,6 +171,8 @@ const SQLITE_SCHEMA = `
     transaction_time TEXT NOT NULL,
     source TEXT NOT NULL DEFAULT 'manual',
     raw_notification TEXT DEFAULT '',
+    is_flagged INTEGER NOT NULL DEFAULT 0,
+    note TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
@@ -200,6 +202,25 @@ const SQLITE_SCHEMA = `
 
   CREATE INDEX IF NOT EXISTS idx_health_user_date
     ON health_logs(user_id, log_date DESC);
+
+  CREATE TABLE IF NOT EXISTS personal_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'personal',
+    due_at TEXT,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    is_done INTEGER NOT NULL DEFAULT 0,
+    tags TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_notes_user_pinned_updated
+    ON personal_notes(user_id, is_pinned DESC, updated_at DESC);
 `;
 
 const POSTGRES_SCHEMA = `
@@ -219,9 +240,6 @@ const POSTGRES_SCHEMA = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
-
-  ALTER TABLE public.schedules
-    ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'other';
 
   CREATE TABLE IF NOT EXISTS public.schedules (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -367,8 +385,15 @@ const POSTGRES_SCHEMA = `
     transaction_time TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     source TEXT NOT NULL DEFAULT 'manual',
     raw_notification TEXT DEFAULT '',
+    is_flagged INTEGER NOT NULL DEFAULT 0,
+    note TEXT DEFAULT '',
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+
+  ALTER TABLE public.finance_transactions
+    ADD COLUMN IF NOT EXISTS is_flagged INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE public.finance_transactions
+    ADD COLUMN IF NOT EXISTS note TEXT DEFAULT '';
 
   CREATE INDEX IF NOT EXISTS idx_finance_user_time
     ON public.finance_transactions(user_id, transaction_time DESC);
@@ -395,6 +420,24 @@ const POSTGRES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_health_user_date
     ON public.health_logs(user_id, log_date DESC);
 
+  CREATE TABLE IF NOT EXISTS public.personal_notes (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'personal',
+    due_at TIMESTAMPTZ,
+    is_pinned INTEGER NOT NULL DEFAULT 0,
+    is_done INTEGER NOT NULL DEFAULT 0,
+    tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_notes_user_pinned_updated
+    ON public.personal_notes(user_id, is_pinned DESC, updated_at DESC);
+
   ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.timers ENABLE ROW LEVEL SECURITY;
@@ -404,6 +447,7 @@ const POSTGRES_SCHEMA = `
   ALTER TABLE public.user_preferences ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.finance_transactions ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.health_logs ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.personal_notes ENABLE ROW LEVEL SECURITY;
 `;
 
 /**
@@ -470,6 +514,11 @@ export function parsePostgresConfig(rawUrl) {
  */
 export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' } = {}) {
   const connStr = String(databaseUrl || '').trim();
+  const isVercel = process.env.VERCEL === '1' || process.env.VERCEL === 'true';
+
+  if (isVercel && !connStr) {
+    throw new Error('Không cho phép fallback về SQLite trên Vercel khi thiếu DATABASE_URL.');
+  }
 
   if (connStr) {
     const pgConfig = parsePostgresConfig(connStr);
@@ -537,6 +586,14 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   const scheduleColumns = sqlite.prepare('PRAGMA table_info(schedules)').all();
   if (!scheduleColumns.some((col) => col.name === 'priority')) {
     sqlite.exec("ALTER TABLE schedules ADD COLUMN priority TEXT NOT NULL DEFAULT 'other';");
+  }
+
+  const financeColumns = sqlite.prepare('PRAGMA table_info(finance_transactions)').all();
+  if (!financeColumns.some((col) => col.name === 'is_flagged')) {
+    sqlite.exec('ALTER TABLE finance_transactions ADD COLUMN is_flagged INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!financeColumns.some((col) => col.name === 'note')) {
+    sqlite.exec("ALTER TABLE finance_transactions ADD COLUMN note TEXT DEFAULT '';");
   }
 
   return {

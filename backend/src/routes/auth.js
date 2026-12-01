@@ -2,11 +2,67 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { VIETNAM_CITIES } from '../services/weatherService.js';
+import { seedDemoWorkspace } from '../services/demoSeedService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { sanitizeUser } from '../store.js';
 
 export function createAuthRouter(store, jwtSecret, requireAuth) {
   const router = express.Router();
+  let activeGuestPromise = null;
+
+  router.post(
+    '/guest',
+    asyncHandler(async (_req, res) => {
+      if (activeGuestPromise) {
+        const result = await activeGuestPromise;
+        return res.json(result);
+      }
+
+      activeGuestPromise = (async () => {
+        const guestEmail = (process.env.GUEST_DEMO_EMAIL || 'guest.demo@lifeos.local').trim().toLowerCase();
+        const guestPassword = process.env.GUEST_DEMO_PASSWORD || 'LifeOSDemo#2026';
+        const guestName = 'Minh Anh';
+        const guestCity = 'Ho Chi Minh City';
+
+        if (store.mode === 'supabase-api') {
+          const authData = await store.loginOrCreateGuestSupabase({
+            email: guestEmail,
+            password: guestPassword,
+            fullName: guestName,
+            city: guestCity
+          });
+          await seedDemoWorkspace(store, authData.userCtx, { resetFirst: false });
+          return { token: authData.token, user: authData.user, isGuest: true };
+        }
+
+        let user = await store.findUserByEmail(guestEmail);
+        if (!user) {
+          const cityObj = VIETNAM_CITIES[0];
+          const passwordHash = await bcrypt.hash(guestPassword, 8);
+          try {
+            user = await store.createLocalUser({
+              email: guestEmail,
+              passwordHash,
+              fullName: guestName,
+              cityObj
+            });
+          } catch {
+            user = await store.findUserByEmail(guestEmail);
+          }
+        }
+
+        const userCtx = { id: user.id, email: user.email };
+        await seedDemoWorkspace(store, userCtx, { resetFirst: false });
+        const token = jwt.sign({ sub: user.id, email: user.email, isGuest: true }, jwtSecret, { expiresIn: '7d' });
+        return { token, user: sanitizeUser(user), isGuest: true };
+      })().finally(() => {
+        activeGuestPromise = null;
+      });
+
+      const payload = await activeGuestPromise;
+      return res.json(payload);
+    })
+  );
 
   router.post(
     '/register',

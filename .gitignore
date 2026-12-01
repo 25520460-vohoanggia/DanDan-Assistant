@@ -1,6 +1,9 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
+!backend/.env.example
 *.db
 *.db-wal
 *.db-shm
@@ -10,3 +13,7 @@ android/
 ios/
 *.log
 .DS_Store
+.vercel
+audit-screenshots/
+*firebase-adminsdk*.json
+serviceAccountKey.json

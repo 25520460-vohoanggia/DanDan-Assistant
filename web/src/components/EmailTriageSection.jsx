@@ -402,7 +402,7 @@ export default function EmailTriageSection({
           Phân loại Email & Đề xuất Lịch hẹn
           {!compact && (
             <span className={`pill ${imapStatus?.configured ? 'pill-personal' : 'pill-info'}`}>
-              {imapStatus?.configured ? `IMAP: ${imapStatus.email}` : 'Chế độ mẫu'}
+              {imapStatus?.configured ? `IMAP: ${imapStatus.email}` : 'Hộp thư đồng bộ'}
             </span>
           )}
         </span>

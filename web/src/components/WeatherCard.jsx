@@ -74,24 +74,23 @@ export default function WeatherCard({ weather }) {
           style={{
             marginTop: 14,
             padding: '10px 12px',
-            borderRadius: 14,
-            background: 'rgba(124, 58, 237, 0.08)',
-            border: '1px solid rgba(124, 58, 237, 0.18)'
+            borderRadius: 12,
+            background: 'var(--primary-soft)',
+            border: '1px solid var(--primary-border)'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13, marginBottom: 3, color: 'var(--text)' }}>
-            <Compass size={14} color="#7c3aed" /> {advice.headline}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 13, marginBottom: 3, color: 'var(--text)' }}>
+            <Compass size={14} style={{ color: 'var(--primary-ink)' }} /> {advice.headline}
           </div>
           <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>{advice.detail}</div>
         </div>
       )}
 
-      {/* DỰ BÁO THEO GIỜ - TRƯỢT SANG TRÁI ĐỂ XEM TIẾP */}
       {upcomingHours.length > 0 && (
         <div style={{ marginTop: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Dự báo theo giờ (Trượt để xem)
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)' }}>
+              Theo giờ
             </span>
             <div style={{ display: 'flex', gap: 4 }}>
               <button
@@ -156,8 +155,8 @@ export default function WeatherCard({ weather }) {
                     minWidth: 70,
                     padding: '8px 10px',
                     borderRadius: 14,
-                    background: isFirst ? 'rgba(124, 58, 237, 0.15)' : 'var(--surface-2)',
-                    border: isFirst ? '1.5px solid var(--primary)' : '1px solid var(--border)',
+                    background: isFirst ? 'var(--primary-soft)' : 'var(--bg-elevated)',
+                    border: isFirst ? '1px solid var(--primary-border)' : '1px solid var(--border)',
                     textAlign: 'center',
                     display: 'flex',
                     flexDirection: 'column',
