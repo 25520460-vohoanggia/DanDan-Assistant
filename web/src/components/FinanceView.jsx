@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Wallet,
   TrendingUp,
@@ -10,7 +10,7 @@ import {
   Loader2,
   Bot
 } from 'lucide-react';
-import { api } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { WEEKLY_BUDGET_VND, formatVnd } from '../utils/labels';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
@@ -56,50 +56,27 @@ const SAMPLE_NOTIFS = [
   { label: 'MB Bank: Cơm trưa -65k', text: 'Bien dong so du TK 098... -65,000VND. ND: Com van phong' }
 ];
 
-export default function FinanceView({ onFinanceChanged }) {
+export default function FinanceView() {
+  const workspace = useWorkspace();
+  const summary = workspace?.financeSummary;
+  const transactions = workspace?.transactions ?? [];
   const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
-  const [summary, setSummary] = useState(null);
-  const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
 
   const [amount, setAmount] = useState('');
   const [type, setType] = useState('expense');
   const [category, setCategory] = useState('Ăn uống');
   const [platform, setPlatform] = useState('momo');
   const [title, setTitle] = useState('');
-  const [savingTx, setSavingTx] = useState(false);
 
   const [notifText, setNotifText] = useState('');
   const [parsingNotif, setParsingNotif] = useState(false);
 
   const [searchText, setSearchText] = useState('');
   const [platformFilter, setPlatformFilter] = useState('all');
-  const [deletingId, setDeletingId] = useState(null);
 
-  async function loadFinance() {
-    setLoading(true);
-    try {
-      const [sumRes, txRes] = await Promise.all([
-        api.getFinanceSummary(),
-        api.getFinanceTransactions({ limit: 50 })
-      ]);
-      setSummary(sumRes.summary || null);
-      setTransactions(txRes.items || []);
-    } catch (err) {
-      showError(err.message || 'Không thể tải tài chính.');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadFinance();
-  }, []);
-
-  async function handleAddManual(e) {
+  function handleAddManual(e) {
     e.preventDefault();
-    if (savingTx) return;
     const numeric = Number(amount);
     if (!Number.isFinite(numeric) || numeric <= 0) {
       playSound('warning');
@@ -107,27 +84,18 @@ export default function FinanceView({ onFinanceChanged }) {
       return;
     }
 
-    setSavingTx(true);
-    try {
-      const created = await api.createFinanceTransaction({
-        amount: numeric,
-        type,
-        category,
-        platform,
-        description: title.trim() || `${category} (${PLATFORM_LABELS[platform] || platform})`
-      });
-      setAmount('');
-      setTitle('');
-      playSound(created?.transaction?.isFlagged ? 'warning' : 'success');
-      showSuccess('Đã ghi giao dịch.');
-      await loadFinance();
-      if (onFinanceChanged) await onFinanceChanged();
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể lưu giao dịch.');
-    } finally {
-      setSavingTx(false);
-    }
+    const description = title.trim() || `${category} (${PLATFORM_LABELS[platform] || platform})`;
+    setAmount('');
+    setTitle('');
+    playSound('success');
+    showSuccess('Đã ghi giao dịch.');
+    workspace?.createTransaction({
+      amount: numeric,
+      type,
+      category,
+      platform,
+      description
+    });
   }
 
   async function handleParseNotif(e) {
@@ -135,15 +103,13 @@ export default function FinanceView({ onFinanceChanged }) {
     if (parsingNotif || !notifText.trim()) return;
     setParsingNotif(true);
     try {
-      const res = await api.parseFinanceNotification({
+      const res = await workspace.parseAndSaveFinanceNotification({
         text: notifText.trim(),
         autoSave: true
       });
       setNotifText('');
-      playSound(res?.transaction?.isFlagged ? 'warning' : 'success');
+      playSound(res?.savedItem?.isFlagged ? 'warning' : 'success');
       showSuccess(`Đã lưu: ${res.parsed?.description || res.parsed?.title || 'Giao dịch'} (${formatVnd(res.parsed?.amount)})`);
-      await loadFinance();
-      if (onFinanceChanged) await onFinanceChanged();
     } catch (err) {
       playSound('warning');
       showError(err.message || 'Không thể phân tích thông báo.');
@@ -152,21 +118,10 @@ export default function FinanceView({ onFinanceChanged }) {
     }
   }
 
-  async function handleDelete(id) {
-    if (deletingId) return;
-    setDeletingId(id);
-    try {
-      await api.deleteFinanceTransaction(id);
-      playSound('delete');
-      showSuccess('Đã xóa giao dịch.');
-      await loadFinance();
-      if (onFinanceChanged) await onFinanceChanged();
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể xóa.');
-    } finally {
-      setDeletingId(null);
-    }
+  function handleDelete(tx) {
+    playSound('delete');
+    showSuccess('Đã xóa giao dịch.');
+    workspace?.deleteTransaction(tx);
   }
 
   const filteredTx = useMemo(() => {
@@ -373,7 +328,7 @@ export default function FinanceView({ onFinanceChanged }) {
               placeholder="Cơm trưa"
             />
           </label>
-          <button type="submit" className="btn btn-ghost" disabled={savingTx}>
+          <button type="submit" className="btn btn-ghost">
             <Plus size={15} /> Lưu giao dịch
           </button>
         </form>
@@ -409,9 +364,7 @@ export default function FinanceView({ onFinanceChanged }) {
           </div>
         </div>
 
-        {loading ? (
-          <div className="muted" style={{ padding: '14px 0' }}>Đang tải...</div>
-        ) : filteredTx.length === 0 ? (
+        {filteredTx.length === 0 ? (
           <EmptyStateCard
             icon={Wallet}
             title="Không có giao dịch khớp bộ lọc."
@@ -438,12 +391,12 @@ export default function FinanceView({ onFinanceChanged }) {
                 </tr>
               </thead>
               <tbody>
-                {filteredTx.map((tx, idx) => (
+                {filteredTx.map((tx) => (
                   <motion.tr
-                    key={tx.id}
-                    initial={{ opacity: 0, y: 6 }}
+                    key={tx._clientKey || tx.id}
+                    initial={{ opacity: 0.94, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ ...SPRINGS.snappy, delay: Math.min(idx, 12) * 0.025 }}
+                    transition={{ ...SPRINGS.snappy }}
                   >
                     <td>
                       <div style={{ fontWeight: 600 }}>{tx.description || tx.title || tx.category}</div>
@@ -472,8 +425,7 @@ export default function FinanceView({ onFinanceChanged }) {
                       <SpringButton
                         className="btn btn-danger btn-sm"
                         data-sound="none"
-                        onClick={() => handleDelete(tx.id)}
-                        disabled={deletingId === tx.id}
+                        onClick={() => handleDelete(tx)}
                         aria-label={`Xóa ${tx.description || tx.title || tx.category}`}
                         style={{ minWidth: 44, padding: 0 }}
                       >

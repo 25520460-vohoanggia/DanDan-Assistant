@@ -969,6 +969,34 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
   });
 
   it('generates daily AI briefing and resets demo workspace cleanly', async () => {
+    const bootRes = await fetch(`${baseUrl}/api/workspace/bootstrap`, {
+      headers: { Authorization: `Bearer ${guestToken}` }
+    });
+    assert.equal(bootRes.status, 200);
+    assert.match(bootRes.headers.get('cache-control') || '', /no-store/i);
+    assert.equal(bootRes.headers.get('pragma'), 'no-cache');
+    const bootData = await bootRes.json();
+    assert.equal(bootData.ok, true);
+    assert.ok(bootData.user?.id);
+    assert.ok(Array.isArray(bootData.schedules) && bootData.schedules.length >= 4);
+    assert.ok(Array.isArray(bootData.notes) && bootData.notes.length >= 4);
+    assert.ok(Array.isArray(bootData.transactions) && bootData.transactions.length >= 4);
+    assert.equal(
+      bootData.financeSummary?.netBalance,
+      (bootData.financeSummary?.totalIncome || 0) - (bootData.financeSummary?.totalExpense || 0)
+    );
+    assert.ok(Array.isArray(bootData.emails));
+
+    // Partial single-query PATCH /api/schedules/:id toggle preserves title & flips isCompleted
+    const firstSched = bootData.schedules[0];
+    const toggledRes = await req(`/api/schedules/${firstSched.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isCompleted: !firstSched.isCompleted })
+    });
+    assert.equal(toggledRes.status, 200);
+    assert.equal(toggledRes.data.schedule.isCompleted, !firstSched.isCompleted);
+    assert.equal(toggledRes.data.schedule.title, firstSched.title);
+
     const briefRes = await req('/api/ai/briefing');
     assert.equal(briefRes.status, 200);
     assert.ok(briefRes.data.briefing?.headline);

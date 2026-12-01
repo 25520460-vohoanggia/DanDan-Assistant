@@ -14,6 +14,7 @@ import { createHealthRouter } from './routes/health.js';
 import { createNotesRouter } from './routes/notes.js';
 import { createAiRouter } from './routes/ai.js';
 import { createDemoRouter } from './routes/demo.js';
+import { createWorkspaceRouter } from './routes/workspace.js';
 import { createStage2Scheduler } from './services/schedulerService.js';
 import {
   createSqlStore,
@@ -84,6 +85,16 @@ export async function createApp({
   app.use(cors());
   app.use(express.json({ limit: '6mb' }));
 
+  app.use('/api', (_req, res, next) => {
+    res.set({
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+      Pragma: 'no-cache',
+      Expires: '0',
+      'Surrogate-Control': 'no-store'
+    });
+    next();
+  });
+
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
@@ -96,6 +107,7 @@ export async function createApp({
     });
   });
 
+  app.use('/api/workspace', createWorkspaceRouter(store, requireAuth));
   app.use('/api/auth', createAuthRouter(store, jwtSecret, requireAuth));
   app.use('/api/schedules', createSchedulesRouter(store, requireAuth));
   app.use('/api/timers', createTimersRouter(store, requireAuth));

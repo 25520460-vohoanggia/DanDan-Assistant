@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   LayoutDashboard,
@@ -9,13 +9,12 @@ import {
   Plus,
   PlayCircle,
   Palette,
-  RefreshCw,
   LogOut,
   Volume2,
   VolumeX
 } from 'lucide-react';
-import { api, getToken, setToken } from './api';
 import { cleanDisplayName } from './utils/labels';
+import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
 import { SoundProvider, useSound } from './components/SoundProvider';
 import { ToastProvider, useToast } from './components/ToastProvider';
 import { DanDanMark, PageTransition, SlidingPill, SPRINGS } from './components/MotionPrimitives';
@@ -43,21 +42,28 @@ const THEMES = [
 ];
 
 function AppShell() {
-  const { showSuccess, showError } = useToast();
+  const { showSuccess } = useToast();
   const { enabled: soundEnabled, toggleSound, play: playSound } = useSound();
-  const [token, setAuthToken] = useState(() => getToken());
-  const [user, setUser] = useState(null);
-  const [booting, setBooting] = useState(Boolean(getToken()));
+  const {
+    token,
+    user,
+    booting,
+    schedules,
+    timers,
+    notes,
+    transactions,
+    financeSummary,
+    syncStatus,
+    syncAfterCalendarImport,
+    applyAiExecution,
+    resetDemoWorkspace,
+    handleAuthSuccess,
+    logout,
+    retrySync
+  } = useWorkspace();
 
   const [activeTab, setActiveTab] = useState('today');
   const [theme, setTheme] = useState(() => localStorage.getItem('life_os_theme_v3') || 'ceramic');
-
-  const [schedules, setSchedules] = useState([]);
-  const [timers, setTimers] = useState([]);
-  const [notes, setNotes] = useState([]);
-  const [financeSummary, setFinanceSummary] = useState(null);
-  const [transactions, setTransactions] = useState([]);
-  const [refreshing, setRefreshing] = useState(false);
 
   const [orbOpen, setOrbOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -100,67 +106,9 @@ function AppShell() {
     return () => window.removeEventListener('mousedown', handleOutside);
   }, [profileOpen]);
 
-  const loadWorkspace = useCallback(async () => {
-    if (!getToken()) {
-      setBooting(false);
-      return;
-    }
-    setRefreshing(true);
-    try {
-      const meRes = await api.getMe();
-      setUser(meRes.user || null);
-
-      const [schedulesRes, timersRes, notesRes, financeRes, txRes] =
-        await Promise.all([
-          api.getSchedules().catch(() => ({ schedules: [] })),
-          api.getTimers().catch(() => ({ timers: [] })),
-          api.listNotes().catch(() => ({ notes: [] })),
-          api.getFinanceSummary().catch(() => ({ summary: null })),
-          api.getFinanceTransactions({ limit: 30 }).catch(() => ({ items: [] }))
-        ]);
-
-      setSchedules(schedulesRes?.schedules || []);
-      setTimers(timersRes?.timers || []);
-      setNotes(notesRes?.notes || []);
-      setFinanceSummary(financeRes?.summary || null);
-      setTransactions(txRes?.items || []);
-    } catch (err) {
-      if (String(err.message || '').includes('401') || String(err.message || '').toLowerCase().includes('phiên')) {
-        setToken(null);
-        setAuthToken(null);
-        setUser(null);
-      } else {
-        showError(err.message || 'Không thể đồng bộ dữ liệu.');
-      }
-    } finally {
-      setBooting(false);
-      setRefreshing(false);
-    }
-  }, [showError]);
-
-  useEffect(() => {
-    if (token) {
-      loadWorkspace();
-    } else {
-      setBooting(false);
-    }
-  }, [token, loadWorkspace]);
-
-  function handleAuthSuccess(res) {
-    setAuthToken(res.token);
-    setUser(res.user || null);
-    setBooting(true);
-    loadWorkspace();
-  }
-
   function handleLogout() {
     playSound('toggleOff');
-    setToken(null);
-    setAuthToken(null);
-    setUser(null);
-    setSchedules([]);
-    setNotes([]);
-    setTimers([]);
+    logout();
     setProfileOpen(false);
     setActiveTab('today');
     showSuccess('Đã đăng xuất.');
@@ -367,10 +315,28 @@ function AppShell() {
                   · Chào {displayName}
                 </span>
               </div>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} className="muted">
-                <span className="status-dot" />
-                <span className="mobile-only">Trợ lý cá nhân & Tài chính</span>
-                <span className="desktop-only">Đã đồng bộ</span>
+              <div
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                className="muted"
+                data-testid="workspace-sync-status"
+              >
+                {syncStatus === 'error' ? (
+                  <button type="button" className="sync-retry-btn" onClick={retrySync}>
+                    <span className="status-dot is-error" />
+                    <span>Lỗi lưu · Thử lại</span>
+                  </button>
+                ) : syncStatus === 'syncing' ? (
+                  <>
+                    <span className="status-dot is-syncing" />
+                    <span>Đang lưu...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="status-dot" />
+                    <span className="mobile-only">Trợ lý cá nhân & Tài chính</span>
+                    <span className="desktop-only">Đã đồng bộ</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -430,17 +396,6 @@ function AppShell() {
             >
               <Palette size={17} />
             </button>
-
-            <button
-              type="button"
-              className="circle-icon-btn desktop-only"
-              onClick={loadWorkspace}
-              disabled={refreshing}
-              title="Làm mới"
-              aria-label="Làm mới"
-            >
-              <RefreshCw size={16} className={refreshing ? 'spin' : ''} />
-            </button>
           </div>
         </header>
 
@@ -455,7 +410,6 @@ function AppShell() {
                   transactions={transactions}
                   onNavigate={navigateTab}
                   onOpenOrb={() => setOrbOpen(true)}
-                  onReloadWorkspace={loadWorkspace}
                 />
               </PageTransition>
             )}
@@ -469,7 +423,7 @@ function AppShell() {
                   financeSummary={financeSummary}
                   externalPromptRequest={externalPromptRequest}
                   onClearExternalPrompt={() => setExternalPromptRequest(null)}
-                  onExecuted={loadWorkspace}
+                  onExecuted={applyAiExecution}
                   onNavigate={navigateTab}
                   onOpenDemoDrawer={() => {
                     playSound('nav');
@@ -484,24 +438,20 @@ function AppShell() {
                 <ScheduleFocusView
                   schedules={schedules}
                   timers={timers}
-                  onReload={loadWorkspace}
+                  onReload={syncAfterCalendarImport}
                 />
               </PageTransition>
             )}
 
             {activeTab === 'finance' && (
               <PageTransition key="finance">
-                <FinanceView onFinanceChanged={loadWorkspace} />
+                <FinanceView />
               </PageTransition>
             )}
 
             {activeTab === 'inbox' && (
               <PageTransition key="inbox">
-                <InboxNotesView
-                  notes={notes}
-                  onReloadNotes={loadWorkspace}
-                  onReloadSchedules={loadWorkspace}
-                />
+                <InboxNotesView notes={notes} />
               </PageTransition>
             )}
           </AnimatePresence>
@@ -580,7 +530,7 @@ function AppShell() {
         user={user}
         financeSummary={financeSummary}
         transactions={transactions}
-        onExecuted={loadWorkspace}
+        onExecuted={applyAiExecution}
         onOpenFullChat={(prompt) => triggerAssistantPrompt(prompt, false)}
       />
 
@@ -589,7 +539,7 @@ function AppShell() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onSelectScenario={(prompt, autoRun) => triggerAssistantPrompt(prompt, autoRun)}
-        onWorkspaceReset={loadWorkspace}
+        onWorkspaceReset={resetDemoWorkspace}
       />
     </div>
   );
@@ -600,7 +550,9 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <SoundProvider>
         <ToastProvider>
-          <AppShell />
+          <WorkspaceProvider>
+            <AppShell />
+          </WorkspaceProvider>
         </ToastProvider>
       </SoundProvider>
     </MotionConfig>

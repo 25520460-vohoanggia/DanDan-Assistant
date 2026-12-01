@@ -193,7 +193,7 @@ export default function AiCommandOverlay({
       suppressCloseSoundRef.current = true;
       playSound('success');
       showSuccess(`Đã lưu ${res.executedCount || plan.proposals.length} tác vụ.`);
-      if (onExecuted) await onExecuted();
+      if (onExecuted) await onExecuted(res);
       onClose();
     } catch (err) {
       playSound('warning');
