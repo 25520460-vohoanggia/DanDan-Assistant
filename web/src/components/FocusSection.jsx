@@ -18,6 +18,7 @@ import {
   Flame
 } from 'lucide-react';
 import { api } from '../api';
+import { useSound } from './SoundProvider';
 import AntNestScene from './AntNestScene';
 import FocusStandbyModal from './FocusStandbyModal';
 import VocabularyManagerModal from './VocabularyManagerModal';
@@ -85,6 +86,7 @@ function isTodayDate(dateString) {
 }
 
 export default function FocusSection({ timers = [], onReload }) {
+  const { play: playSound } = useSound();
   // Trạng thái đếm giờ (Giờ : Phút : Giây)
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(25);
@@ -193,8 +195,10 @@ export default function FocusSection({ timers = [], onReload }) {
         label: sessionLabel.trim() || 'Tập trung',
         durationSeconds: totalSeconds
       });
+      playSound('toggleOn');
       await onReload();
     } catch (e) {
+      playSound('warning');
       console.error(e);
     } finally {
       setCreating(false);
@@ -207,6 +211,7 @@ export default function FocusSection({ timers = [], onReload }) {
     try {
       await api.deleteTimer(topTimer.id);
       completedTimersRef.current.clear();
+      playSound('toggleOff');
       await onReload();
     } catch (e) {
       console.error(e);
@@ -237,6 +242,7 @@ export default function FocusSection({ timers = [], onReload }) {
   useEffect(() => {
     if (topTimer && topRemaining <= 0 && !completedTimersRef.current.has(topTimer.id)) {
       completedTimersRef.current.add(topTimer.id);
+      playSound('focusComplete');
       const sessionMins = Math.round(topDuration / 60);
       const foodEarned = getFoodByMinutes(sessionMins);
       const newInv = addFoodEarnings(foodEarned.avgMg);
@@ -482,6 +488,7 @@ export default function FocusSection({ timers = [], onReload }) {
           <button
             type="button"
             className="btn btn-primary"
+            data-sound="none"
             onClick={createTimer}
             disabled={creating || totalSeconds < 10}
             style={{ flex: 1, minWidth: 160 }}
@@ -628,6 +635,7 @@ export default function FocusSection({ timers = [], onReload }) {
             {topTimer && !isTopCompleted && (
               <button
                 type="button"
+                data-sound="none"
                 onClick={cancelCurrentSession}
                 className="btn btn-secondary"
                 style={{

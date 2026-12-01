@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, Plus, Trash2, CheckCircle2, Circle, Clock } from 'lucide-react';
 import { api } from '../api';
+import { useSound } from './SoundProvider';
 import { EmptyStateCard, SPRINGS } from './MotionPrimitives';
 
 const CATEGORY_LABELS = {
@@ -32,6 +33,7 @@ function defaultDateParts() {
 }
 
 export default function ScheduleSection({ schedules, onReload, compact = false }) {
+  const { play: playSound } = useSound();
   const init = useMemo(() => defaultDateParts(), []);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -62,8 +64,10 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
       });
       setTitle('');
       setDescription('');
+      playSound('success');
       await onReload();
     } catch (err) {
+      playSound('warning');
       setError(err.message);
     } finally {
       setSaving(false);
@@ -71,11 +75,13 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
   }
 
   async function handleToggle(item) {
+    playSound(item.isCompleted ? 'toggleOff' : 'toggleOn');
     await api.updateSchedule(item.id, { isCompleted: !item.isCompleted });
     await onReload();
   }
 
   async function handleDelete(id) {
+    playSound('delete');
     await api.deleteSchedule(id);
     await onReload();
   }
@@ -219,6 +225,7 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
                   <motion.button
                     type="button"
                     className="btn btn-ghost btn-sm"
+                    data-sound="none"
                     onClick={() => handleToggle(item)}
                     aria-label={`Đánh dấu ${item.title}`}
                     whileTap={{ scale: 0.88 }}
@@ -246,6 +253,7 @@ export default function ScheduleSection({ schedules, onReload, compact = false }
                 <motion.button
                   type="button"
                   className="btn btn-danger btn-sm"
+                  data-sound="none"
                   style={{ minWidth: 44, padding: 0, flexShrink: 0 }}
                   onClick={() => handleDelete(item.id)}
                   aria-label={`Xóa lịch ${item.title}`}

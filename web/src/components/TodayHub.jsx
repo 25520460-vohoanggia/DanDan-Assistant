@@ -12,6 +12,7 @@ import {
 import { api } from '../api';
 import { WEEKLY_BUDGET_VND, formatVnd, getNoteCategoryLabel } from '../utils/labels';
 import { useToast } from './ToastProvider';
+import { useSound } from './SoundProvider';
 import SegmentBarMeter from './SegmentBarMeter';
 import DiagnosticFlowCard from './DiagnosticFlowCard';
 import WeatherCard from './WeatherCard';
@@ -71,6 +72,7 @@ export default function TodayHub({
   onReloadWorkspace
 }) {
   const { showSuccess, showError } = useToast();
+  const { play: playSound } = useSound();
   const [savingSleep, setSavingSleep] = useState(false);
   const [sleepHours, setSleepHours] = useState(healthDaily?.sleepHours ?? 7);
   const [sleepQuality, setSleepQuality] = useState(healthDaily?.sleepQuality || 'good');
@@ -126,9 +128,11 @@ export default function TodayHub({
     setBusyScheduleId(item.id);
     try {
       await api.updateSchedule(item.id, { isCompleted: !item.isCompleted });
+      playSound(item.isCompleted ? 'toggleOff' : 'toggleOn');
       showSuccess(item.isCompleted ? 'Đã mở lại lịch.' : `Xong "${item.title}".`);
       if (onReloadWorkspace) await onReloadWorkspace();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể cập nhật.');
     } finally {
       setBusyScheduleId(null);
@@ -146,9 +150,11 @@ export default function TodayHub({
         waterGlasses: healthDaily?.waterGlasses ?? 6,
         exerciseMinutes: healthDaily?.exerciseMinutes ?? 20
       });
+      playSound('success');
       showSuccess('Đã lưu thể trạng.');
       if (onReloadWorkspace) await onReloadWorkspace();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể lưu.');
     } finally {
       setSavingSleep(false);
@@ -189,7 +195,7 @@ export default function TodayHub({
             </div>
           </div>
         </div>
-        <SpringButton className="btn btn-primary btn-sm" onClick={onOpenOrb} style={{ flexShrink: 0 }}>
+        <SpringButton className="btn btn-primary btn-sm" data-sound="none" onClick={onOpenOrb} style={{ flexShrink: 0 }}>
           <MessageSquare size={14} /> Hỏi DanDan
         </SpringButton>
       </SpotlightCard>
@@ -218,7 +224,7 @@ export default function TodayHub({
               <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Wallet size={15} /> Số dư ròng
               </span>
-              <SpringButton className="btn btn-ghost btn-sm" onClick={() => onNavigate('finance')} style={{ minHeight: 30, padding: '0 10px' }}>
+              <SpringButton className="btn btn-ghost btn-sm" data-sound="none" onClick={() => onNavigate('finance')} style={{ minHeight: 30, padding: '0 10px' }}>
                 Chi tiết
               </SpringButton>
             </div>
@@ -257,7 +263,7 @@ export default function TodayHub({
               <span className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Calendar size={15} /> Lịch hôm nay
               </span>
-              <SpringButton className="btn btn-ghost btn-sm" onClick={onOpenOrb} style={{ minHeight: 30, padding: '0 10px' }}>
+              <SpringButton className="btn btn-ghost btn-sm" data-sound="none" onClick={onOpenOrb} style={{ minHeight: 30, padding: '0 10px' }}>
                 <MessageSquare size={13} /> Hỏi DanDan
               </SpringButton>
             </div>
@@ -305,7 +311,7 @@ export default function TodayHub({
                 <option value="fair">Bình thường</option>
                 <option value="poor">Mệt</option>
               </select>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={savingSleep}>
+              <button type="submit" className="btn btn-primary btn-sm" data-sound="none" disabled={savingSleep}>
                 {savingSleep ? <Loader2 size={14} className="spin" /> : 'Lưu'}
               </button>
             </div>
@@ -316,7 +322,7 @@ export default function TodayHub({
           <div className="card">
             <div className="card-title">
               <span>Lịch sắp tới</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate('schedule')}>
+              <button type="button" className="btn btn-ghost btn-sm" data-sound="none" onClick={() => onNavigate('schedule')}>
                 Tất cả
               </button>
             </div>
@@ -341,6 +347,7 @@ export default function TodayHub({
                     <motion.button
                       type="button"
                       className="btn btn-ghost btn-sm"
+                      data-sound="none"
                       onClick={() => toggleScheduleDone(item)}
                       disabled={busyScheduleId === item.id}
                       aria-label={`Hoàn thành ${item.title}`}

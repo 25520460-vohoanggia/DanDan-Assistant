@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useToast } from './ToastProvider';
+import { useSound } from './SoundProvider';
 import { SPRINGS } from './MotionPrimitives';
 
 export const DEMO_SCENARIOS = [
@@ -56,29 +57,40 @@ export const DEMO_SCENARIOS = [
 
 export default function DemoScenarioDrawer({ open, onClose, onSelectScenario, onWorkspaceReset }) {
   const { showSuccess, showError } = useToast();
+  const { play: playSound } = useSound();
   const reduced = useReducedMotion();
   const [resetting, setResetting] = useState(false);
+
+  function closeWithSound() {
+    playSound('toggleOff');
+    onClose();
+  }
 
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e) {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        playSound('toggleOff');
+        onClose();
+      }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, playSound]);
 
   async function handleReset() {
     if (resetting) return;
     setResetting(true);
     try {
       await api.resetDemoWorkspace();
+      playSound('success');
       showSuccess('Đã khôi phục dữ liệu mẫu.');
       if (onWorkspaceReset) {
         await onWorkspaceReset();
       }
       onClose();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể khôi phục dữ liệu.');
     } finally {
       setResetting(false);
@@ -94,7 +106,7 @@ export default function DemoScenarioDrawer({ open, onClose, onSelectScenario, on
           role="dialog"
           aria-modal="true"
           aria-label="Kịch bản mẫu"
-          onClick={onClose}
+          onClick={closeWithSound}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -113,7 +125,8 @@ export default function DemoScenarioDrawer({ open, onClose, onSelectScenario, on
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={onClose}
+                data-sound="none"
+                onClick={closeWithSound}
                 aria-label="Đóng"
                 style={{ minWidth: 44, minHeight: 44, padding: 0 }}
               >
@@ -147,6 +160,7 @@ export default function DemoScenarioDrawer({ open, onClose, onSelectScenario, on
                       type="button"
                       className="btn btn-primary btn-sm"
                       data-testid={`demo-scenario-${item.id}`}
+                      data-sound="none"
                       whileTap={reduced ? undefined : { scale: 0.96 }}
                       onClick={() => {
                         onSelectScenario(item.prompt, true);
@@ -165,6 +179,7 @@ export default function DemoScenarioDrawer({ open, onClose, onSelectScenario, on
                 type="button"
                 className="btn btn-ghost"
                 data-testid="reset-demo-btn"
+                data-sound="none"
                 onClick={handleReset}
                 disabled={resetting}
                 whileTap={reduced ? undefined : { scale: 0.97 }}

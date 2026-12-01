@@ -10,10 +10,13 @@ import {
   PlayCircle,
   Palette,
   RefreshCw,
-  LogOut
+  LogOut,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import { cleanDisplayName } from './utils/labels';
+import { SoundProvider, useSound } from './components/SoundProvider';
 import { ToastProvider, useToast } from './components/ToastProvider';
 import { DanDanMark, PageTransition, SlidingPill, SPRINGS } from './components/MotionPrimitives';
 import AuthView from './components/AuthView';
@@ -41,6 +44,7 @@ const THEMES = [
 
 function AppShell() {
   const { showSuccess, showError } = useToast();
+  const { enabled: soundEnabled, toggleSound, play: playSound } = useSound();
   const [token, setAuthToken] = useState(() => getToken());
   const [user, setUser] = useState(null);
   const [booting, setBooting] = useState(Boolean(getToken()));
@@ -156,6 +160,7 @@ function AppShell() {
   }
 
   function handleLogout() {
+    playSound('toggleOff');
     setToken(null);
     setAuthToken(null);
     setUser(null);
@@ -167,15 +172,29 @@ function AppShell() {
     showSuccess('Đã đăng xuất.');
   }
 
+  function navigateTab(nextTab) {
+    if (nextTab !== activeTab) {
+      playSound('nav');
+    }
+    setActiveTab(nextTab);
+  }
+
+  function selectTheme(nextThemeId) {
+    if (nextThemeId !== theme) {
+      playSound('toggleOn');
+    }
+    setTheme(nextThemeId);
+  }
+
   function cycleTheme() {
     const idx = THEMES.findIndex((t) => t.id === theme);
     const next = THEMES[(idx + 1) % THEMES.length];
-    setTheme(next.id);
+    selectTheme(next.id);
     showSuccess(`Giao diện: ${next.name}`);
   }
 
   function triggerAssistantPrompt(prompt, autoRun = true) {
-    setActiveTab('assistant');
+    navigateTab('assistant');
     if (prompt) {
       setExternalPromptRequest({ prompt, autoRun, ts: Date.now() });
     }
@@ -216,6 +235,7 @@ function AppShell() {
             type="button"
             className="rail-plus-btn"
             data-testid="rail-open-orb"
+            data-sound="none"
             onClick={() => setOrbOpen(true)}
             title="Hỏi DanDan (Ctrl+K)"
             aria-label="Mở DanDan nổi"
@@ -238,8 +258,9 @@ function AppShell() {
                   key={item.id}
                   type="button"
                   data-testid={`nav-${item.id}`}
+                  data-sound="none"
                   className={`rail-btn ${isActive ? 'active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => navigateTab(item.id)}
                   title={item.label}
                   aria-label={item.label}
                   whileTap={{ scale: 0.94 }}
@@ -283,8 +304,9 @@ function AppShell() {
                       key={t.id}
                       type="button"
                       data-testid={`theme-choice-${t.id}`}
+                      data-sound="none"
                       className={`theme-chip ${theme === t.id ? 'active' : ''}`}
-                      onClick={() => setTheme(t.id)}
+                      onClick={() => selectTheme(t.id)}
                     >
                       {theme === t.id && <SlidingPill layoutId="theme-active-pill" className="theme-active-pill" />}
                       <span>{t.label}</span>
@@ -294,7 +316,25 @@ function AppShell() {
 
                 <button
                   type="button"
+                  className="sound-popover-row"
+                  data-testid="profile-sound-toggle"
+                  data-sound="none"
+                  onClick={toggleSound}
+                  aria-pressed={soundEnabled}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                    <span>Âm thanh</span>
+                  </span>
+                  <span className={`sound-status-badge ${soundEnabled ? 'on' : 'off'}`}>
+                    {soundEnabled ? 'Bật' : 'Tắt'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   className="btn btn-danger btn-sm"
+                  data-sound="none"
                   onClick={handleLogout}
                   style={{ width: '100%', justifyContent: 'flex-start' }}
                 >
@@ -344,6 +384,7 @@ function AppShell() {
               type="button"
               className="orb-quick-pill"
               data-testid="open-orb-overlay-btn"
+              data-sound="none"
               onClick={() => setOrbOpen(true)}
               whileHover={{ y: -1, scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
@@ -359,7 +400,8 @@ function AppShell() {
               type="button"
               className="circle-icon-btn mobile-only"
               data-testid="mobile-open-chat-btn"
-              onClick={() => setActiveTab('assistant')}
+              data-sound="none"
+              onClick={() => navigateTab('assistant')}
               aria-label="Mở chat DanDan"
             >
               <MessageSquare size={17} />
@@ -369,7 +411,11 @@ function AppShell() {
               type="button"
               className="circle-icon-btn"
               data-testid="open-demo-drawer-btn"
-              onClick={() => setDrawerOpen(true)}
+              data-sound="none"
+              onClick={() => {
+                playSound('nav');
+                setDrawerOpen(true);
+              }}
               title="Kịch bản mẫu"
               aria-label="Kịch bản mẫu"
             >
@@ -378,8 +424,22 @@ function AppShell() {
 
             <button
               type="button"
+              className={`circle-icon-btn sound-toggle-btn ${soundEnabled ? '' : 'is-muted'}`}
+              data-testid="sound-toggle-btn"
+              data-sound="none"
+              onClick={toggleSound}
+              aria-pressed={soundEnabled}
+              title={soundEnabled ? 'Tắt âm thanh giao diện' : 'Bật âm thanh giao diện'}
+              aria-label={soundEnabled ? 'Tắt âm thanh giao diện' : 'Bật âm thanh giao diện'}
+            >
+              {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            </button>
+
+            <button
+              type="button"
               className="circle-icon-btn"
               data-testid="quick-theme-cycle"
+              data-sound="none"
               onClick={cycleTheme}
               title="Đổi chủ đề giao diện"
               aria-label="Đổi chủ đề giao diện"
@@ -410,7 +470,7 @@ function AppShell() {
                   notes={notes}
                   financeSummary={financeSummary}
                   healthDaily={healthDaily}
-                  onNavigate={setActiveTab}
+                  onNavigate={navigateTab}
                   onOpenOrb={() => setOrbOpen(true)}
                   onReloadWorkspace={loadWorkspace}
                 />
@@ -427,8 +487,11 @@ function AppShell() {
                   externalPromptRequest={externalPromptRequest}
                   onClearExternalPrompt={() => setExternalPromptRequest(null)}
                   onExecuted={loadWorkspace}
-                  onNavigate={setActiveTab}
-                  onOpenDemoDrawer={() => setDrawerOpen(true)}
+                  onNavigate={navigateTab}
+                  onOpenDemoDrawer={() => {
+                    playSound('nav');
+                    setDrawerOpen(true);
+                  }}
                 />
               </PageTransition>
             )}
@@ -467,8 +530,9 @@ function AppShell() {
         <button
           type="button"
           data-testid="mobile-nav-today"
+          data-sound="none"
           className={`dock-btn ${activeTab === 'today' ? 'active' : ''}`}
-          onClick={() => setActiveTab('today')}
+          onClick={() => navigateTab('today')}
         >
           {activeTab === 'today' && <SlidingPill layoutId="mobile-dock-active-pill" className="dock-active-pill" />}
           <LayoutDashboard size={17} />
@@ -478,8 +542,9 @@ function AppShell() {
         <button
           type="button"
           data-testid="mobile-nav-schedule"
+          data-sound="none"
           className={`dock-btn ${activeTab === 'schedule' ? 'active' : ''}`}
-          onClick={() => setActiveTab('schedule')}
+          onClick={() => navigateTab('schedule')}
         >
           {activeTab === 'schedule' && <SlidingPill layoutId="mobile-dock-active-pill" className="dock-active-pill" />}
           <CalendarClock size={17} />
@@ -489,6 +554,7 @@ function AppShell() {
         <motion.button
           type="button"
           data-testid="mobile-orb-trigger"
+          data-sound="none"
           className="dock-btn dock-btn-center"
           onClick={() => setOrbOpen(true)}
           aria-label="Mở DanDan"
@@ -502,8 +568,9 @@ function AppShell() {
         <button
           type="button"
           data-testid="mobile-nav-finance"
+          data-sound="none"
           className={`dock-btn ${activeTab === 'finance' ? 'active' : ''}`}
-          onClick={() => setActiveTab('finance')}
+          onClick={() => navigateTab('finance')}
         >
           {activeTab === 'finance' && <SlidingPill layoutId="mobile-dock-active-pill" className="dock-active-pill" />}
           <Wallet size={17} />
@@ -513,8 +580,9 @@ function AppShell() {
         <button
           type="button"
           data-testid="mobile-nav-inbox"
+          data-sound="none"
           className={`dock-btn ${activeTab === 'inbox' ? 'active' : ''}`}
-          onClick={() => setActiveTab('inbox')}
+          onClick={() => navigateTab('inbox')}
         >
           {activeTab === 'inbox' && <SlidingPill layoutId="mobile-dock-active-pill" className="dock-active-pill" />}
           <StickyNote size={17} />
@@ -547,9 +615,11 @@ function AppShell() {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <ToastProvider>
-        <AppShell />
-      </ToastProvider>
+      <SoundProvider>
+        <ToastProvider>
+          <AppShell />
+        </ToastProvider>
+      </SoundProvider>
     </MotionConfig>
   );
 }

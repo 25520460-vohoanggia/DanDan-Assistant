@@ -18,6 +18,7 @@ import {
 import { api } from '../api';
 import { getNoteCategoryLabel } from '../utils/labels';
 import { useToast } from './ToastProvider';
+import { useSound } from './SoundProvider';
 import EmailTriageSection from './EmailTriageSection';
 import { DanDanMark, EmptyStateCard, SlidingPill, SpotlightCard, SpringButton, SPRINGS } from './MotionPrimitives';
 
@@ -34,6 +35,7 @@ const NOTE_FILTER_CATEGORIES = [
 
 export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSchedules }) {
   const { showSuccess, showError } = useToast();
+  const { play: playSound } = useSound();
   const reduced = useReducedMotion();
   const [subTab, setSubTab] = useState('notes');
   const [viewMode, setViewMode] = useState('deck'); // 'deck' | 'grid'
@@ -102,9 +104,11 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
       setNewTitle('');
       setNewContent('');
       setNewModalOpen(false);
+      playSound('success');
       showSuccess('Đã lưu ghi chú.');
       if (onReloadNotes) await onReloadNotes();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể lưu.');
     } finally {
       setSavingNote(false);
@@ -116,8 +120,10 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
     setBusyId(note.id);
     try {
       await api.updateNote(note.id, { isPinned: !note.isPinned });
+      playSound(note.isPinned ? 'toggleOff' : 'toggleOn');
       if (onReloadNotes) await onReloadNotes();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể ghim.');
     } finally {
       setBusyId(null);
@@ -129,8 +135,10 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
     setBusyId(note.id);
     try {
       await api.updateNote(note.id, { isDone: !note.isDone });
+      playSound(note.isDone ? 'toggleOff' : 'toggleOn');
       if (onReloadNotes) await onReloadNotes();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể cập nhật.');
     } finally {
       setBusyId(null);
@@ -142,9 +150,11 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
     setBusyId(noteId);
     try {
       await api.deleteNote(noteId);
+      playSound('delete');
       showSuccess('Đã xóa ghi chú.');
       if (onReloadNotes) await onReloadNotes();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể xóa.');
     } finally {
       setBusyId(null);
@@ -155,10 +165,13 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
     e.preventDefault();
     if (askingAi || !askQuestion.trim()) return;
     setAskingAi(true);
+    playSound('send');
     try {
       const res = await api.askNotes(askQuestion.trim());
       setAskAnswer(res);
+      playSound(res?.blocked ? 'warning' : 'nav');
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể hỏi từ ghi chú.');
     } finally {
       setAskingAi(false);
@@ -179,8 +192,12 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
             type="button"
             role="tab"
             aria-selected={subTab === 'notes'}
+            data-sound="none"
             className={`segmented-btn ${subTab === 'notes' ? 'active' : ''}`}
-            onClick={() => setSubTab('notes')}
+            onClick={() => {
+              if (subTab !== 'notes') playSound('nav');
+              setSubTab('notes');
+            }}
           >
             {subTab === 'notes' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
             <StickyNote size={15} />
@@ -190,8 +207,12 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
             type="button"
             role="tab"
             aria-selected={subTab === 'email'}
+            data-sound="none"
             className={`segmented-btn ${subTab === 'email' ? 'active' : ''}`}
-            onClick={() => setSubTab('email')}
+            onClick={() => {
+              if (subTab !== 'email') playSound('nav');
+              setSubTab('email');
+            }}
           >
             {subTab === 'email' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
             <Mail size={15} />
@@ -229,6 +250,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                 type="submit"
                 className="btn btn-primary"
                 data-testid="notes-ask-submit"
+                data-sound="none"
                 disabled={askingAi || !askQuestion.trim()}
               >
                 {askingAi ? <Loader2 size={15} className="spin" /> : <DanDanMark size={15} />}
@@ -300,8 +322,12 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
               <div className="segmented">
                 <button
                   type="button"
+                  data-sound="none"
                   className={`segmented-btn ${viewMode === 'deck' ? 'active' : ''}`}
-                  onClick={() => setViewMode('deck')}
+                  onClick={() => {
+                    if (viewMode !== 'deck') playSound('nav');
+                    setViewMode('deck');
+                  }}
                   aria-label="Xem dạng xếp chồng"
                 >
                   {viewMode === 'deck' && <SlidingPill layoutId="notes-view-pill" className="segmented-active-pill" />}
@@ -309,8 +335,12 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                 </button>
                 <button
                   type="button"
+                  data-sound="none"
                   className={`segmented-btn ${viewMode === 'grid' ? 'active' : ''}`}
-                  onClick={() => setViewMode('grid')}
+                  onClick={() => {
+                    if (viewMode !== 'grid') playSound('nav');
+                    setViewMode('grid');
+                  }}
                   aria-label="Xem dạng lưới"
                 >
                   {viewMode === 'grid' && <SlidingPill layoutId="notes-view-pill" className="segmented-active-pill" />}
@@ -364,6 +394,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                     <div style={{ display: 'flex', gap: 6 }}>
                       <SpringButton
                         className={`btn btn-sm ${frontNote.isPinned ? 'btn-primary' : 'btn-ghost'}`}
+                        data-sound="none"
                         onClick={() => handleTogglePin(frontNote)}
                         disabled={busyId === frontNote.id}
                         aria-label={`Ghim ${frontNote.title}`}
@@ -372,6 +403,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                       </SpringButton>
                       <SpringButton
                         className="btn btn-ghost btn-sm"
+                        data-sound="none"
                         onClick={() => handleToggleDone(frontNote)}
                         disabled={busyId === frontNote.id}
                       >
@@ -428,6 +460,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
+                          data-sound="none"
                           onClick={() => handleToggleDone(note)}
                           disabled={busyId === note.id}
                           aria-label={`Hoàn thành ${note.title}`}
@@ -449,6 +482,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                         <button
                           type="button"
                           className={`btn btn-sm ${note.isPinned ? 'btn-primary' : 'btn-ghost'}`}
+                          data-sound="none"
                           onClick={() => handleTogglePin(note)}
                           disabled={busyId === note.id}
                           aria-label={`Ghim ${note.title}`}
@@ -459,6 +493,7 @@ export default function InboxNotesView({ notes = [], onReloadNotes, onReloadSche
                         <button
                           type="button"
                           className="btn btn-danger btn-sm"
+                          data-sound="none"
                           onClick={() => handleDeleteNote(note.id)}
                           disabled={busyId === note.id}
                           aria-label={`Xóa ${note.title}`}

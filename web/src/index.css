@@ -621,6 +621,45 @@ p {
   transform: scale(1.04);
 }
 
+.sound-toggle-btn.is-muted {
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+.sound-popover-row {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.sound-popover-row:hover {
+  background: var(--bg-hover);
+}
+
+.sound-status-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--muted);
+}
+
+.sound-status-badge.on {
+  color: var(--success);
+}
+
 .orb-quick-pill {
   position: relative;
   min-height: 44px;
@@ -1953,6 +1992,31 @@ p {
 }
 
 @media (max-width: 480px) {
+  .precision-header {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .header-identity {
+    gap: 7px;
+  }
+
+  .header-actions {
+    gap: 4px;
+  }
+
+  .circle-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .orb-quick-pill {
+    min-height: 34px;
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 12px;
+  }
+
   .card {
     padding: 16px;
   }

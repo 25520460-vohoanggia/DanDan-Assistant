@@ -24,6 +24,7 @@ import { api } from '../api';
 import { formatVnd } from '../utils/labels';
 import { resizeImageFileToBase64 } from '../utils/imageResize';
 import { useToast } from './ToastProvider';
+import { useSound } from './SoundProvider';
 import { DanDanMark, SpringButton, SPRINGS } from './MotionPrimitives';
 
 function toLocalDateTimeInput(iso) {
@@ -72,6 +73,7 @@ export default function AssistantStudio({
   onOpenDemoDrawer
 }) {
   const { showSuccess, showError, showInfo } = useToast();
+  const { play: playSound } = useSound();
   const fileInputRef = useRef(null);
 
   const [inputText, setInputText] = useState('');
@@ -112,6 +114,7 @@ export default function AssistantStudio({
     setMessages((prev) => [...prev, userMsg]);
     setRunningCommand(true);
     setExecutionReceipt(null);
+    playSound('send');
     const t0 = performance.now();
 
     try {
@@ -124,6 +127,10 @@ export default function AssistantStudio({
       const nextProps = Array.isArray(res.proposals) ? res.proposals : [];
       const traceList = Array.isArray(res.toolTrace) ? res.toolTrace : [];
       setActiveProposals(nextProps);
+      const hasAlert =
+        Boolean(res.blocked) ||
+        nextProps.some((p) => p?.conflict?.hasConflict || p?.isAnomaly);
+      playSound(hasAlert ? 'warning' : 'nav');
       const initSelected = {};
       nextProps.forEach((p, idx) => {
         initSelected[p.id || `prop_${idx}`] = true;
@@ -150,6 +157,7 @@ export default function AssistantStudio({
         setImagePayload(null);
       }
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể phân tích yêu cầu.');
     } finally {
       setRunningCommand(false);
@@ -251,10 +259,12 @@ export default function AssistantStudio({
   }
 
   function removeProposal(index) {
+    playSound('delete');
     setActiveProposals((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   function applySuggestedSlot(index, slot) {
+    playSound('toggleOn');
     updateProposal(index, (item) => ({
       ...item,
       startTime: slot.startTime,
@@ -280,6 +290,7 @@ export default function AssistantStudio({
     try {
       const res = await api.aiExecute(approved);
       setExecutionReceipt(res);
+      playSound('success');
       showSuccess(`Đã lưu ${res.executedCount || approved.length} tác vụ.`);
       setActiveProposals([]);
       setInputText('');
@@ -288,6 +299,7 @@ export default function AssistantStudio({
         await onExecuted();
       }
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể lưu.');
     } finally {
       setExecutingProposals(false);
@@ -476,6 +488,7 @@ export default function AssistantStudio({
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
+                        data-sound="none"
                         onClick={() => removeProposal(idx)}
                         aria-label="Xóa thẻ"
                         style={{ minWidth: 38, padding: 0 }}
@@ -500,6 +513,7 @@ export default function AssistantStudio({
                                     type="button"
                                     className="btn btn-primary btn-sm"
                                     data-testid={`suggested-slot-${sIdx}`}
+                                    data-sound="none"
                                     onClick={() => applySuggestedSlot(idx, slot)}
                                   >
                                     Đổi sang {slot.label}
@@ -613,6 +627,7 @@ export default function AssistantStudio({
                   <SpringButton
                     className="btn btn-primary"
                     data-testid="ai-approve-execute"
+                    data-sound="none"
                     onClick={handleExecuteApproved}
                     disabled={executingProposals}
                   >
@@ -746,6 +761,7 @@ export default function AssistantStudio({
               type="submit"
               className="btn btn-primary btn-sm"
               data-testid="ai-command-submit"
+              data-sound="none"
               aria-label="Gửi"
               disabled={runningCommand || (!inputText.trim() && !imagePayload)}
               style={{ minWidth: 40, width: 40, height: 40, padding: 0 }}

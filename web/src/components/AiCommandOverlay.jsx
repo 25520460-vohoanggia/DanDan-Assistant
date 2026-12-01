@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowUp,
@@ -17,6 +17,7 @@ import {
 import { api } from '../api';
 import { cleanDisplayName, formatVnd } from '../utils/labels';
 import { useToast } from './ToastProvider';
+import { useSound } from './SoundProvider';
 import AiOrb from './AiOrb';
 import { AnimatedNumber, SPRINGS } from './MotionPrimitives';
 
@@ -59,6 +60,7 @@ export default function AiCommandOverlay({
   onOpenFullChat
 }) {
   const { showSuccess, showError } = useToast();
+  const { play: playSound } = useSound();
   const reduced = useReducedMotion();
   const [inputText, setInputText] = useState('');
   const [phase, setPhase] = useState('idle'); // 'idle' | 'active'
@@ -69,6 +71,20 @@ export default function AiCommandOverlay({
   const [showChart, setShowChart] = useState(false);
   const [activeBarIdx, setActiveBarIdx] = useState(0);
   const [spawning, setSpawning] = useState(false);
+  const prevOpenRef = useRef(false);
+  const suppressCloseSoundRef = useRef(false);
+
+  useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      playSound('orbOpen');
+    } else if (!open && prevOpenRef.current) {
+      if (!suppressCloseSoundRef.current) {
+        playSound('orbClose');
+      }
+      suppressCloseSoundRef.current = false;
+    }
+    prevOpenRef.current = open;
+  }, [open, playSound]);
 
   useEffect(() => {
     if (!open) {
@@ -129,6 +145,7 @@ export default function AiCommandOverlay({
     setPhase('active');
     setLoading(true);
     setInputText('');
+    playSound('send');
     const wantsFinanceChart =
       forceChart || /chi tiêu|ngân sách|tài chính|tuần này tiêu/i.test(clean);
     setShowChart(wantsFinanceChart);
@@ -137,7 +154,13 @@ export default function AiCommandOverlay({
     try {
       const res = await api.aiCommand({ text: clean });
       setPlan(res);
+      const hasAlert =
+        Boolean(res?.blocked) ||
+        (Array.isArray(res?.proposals) &&
+          res.proposals.some((p) => p?.conflict?.hasConflict || p?.isAnomaly));
+      playSound(hasAlert ? 'warning' : 'nav');
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể phân tích yêu cầu.');
     } finally {
       setLoading(false);
@@ -145,6 +168,7 @@ export default function AiCommandOverlay({
   }
 
   function applyFreeSlot(propIndex, slot) {
+    playSound('toggleOn');
     setPlan((prev) => {
       if (!prev) return prev;
       const nextProps = prev.proposals.map((p, idx) =>
@@ -166,10 +190,13 @@ export default function AiCommandOverlay({
     setExecuting(true);
     try {
       const res = await api.aiExecute(plan.proposals);
+      suppressCloseSoundRef.current = true;
+      playSound('success');
       showSuccess(`Đã lưu ${res.executedCount || plan.proposals.length} tác vụ.`);
       if (onExecuted) await onExecuted();
       onClose();
     } catch (err) {
+      playSound('warning');
       showError(err.message || 'Không thể lưu đề xuất.');
     } finally {
       setExecuting(false);
@@ -263,8 +290,10 @@ export default function AiCommandOverlay({
                     type="button"
                     className="btn btn-sm"
                     data-testid="orb-open-full-chat"
+                    data-sound="none"
                     whileTap={reduced ? undefined : { scale: 0.96 }}
                     onClick={() => {
+                      suppressCloseSoundRef.current = true;
                       onClose();
                       if (onOpenFullChat) onOpenFullChat(userPrompt);
                     }}
@@ -280,6 +309,7 @@ export default function AiCommandOverlay({
                 <motion.button
                   type="button"
                   className="btn btn-sm"
+                  data-sound="none"
                   onClick={onClose}
                   aria-label="Đóng"
                   whileTap={reduced ? undefined : { scale: 0.92 }}
@@ -347,6 +377,7 @@ export default function AiCommandOverlay({
                             type="button"
                             className="orb-suggestion-tile"
                             data-testid={`orb-tile-${tile.id}`}
+                            data-sound="none"
                             initial={reduced ? false : { opacity: 0, y: 12 }}
                             animate={{ opacity: 1, y: 0 }}
                             whileHover={reduced ? undefined : { y: -2 }}
@@ -518,6 +549,7 @@ export default function AiCommandOverlay({
                                           key={sIdx}
                                           type="button"
                                           className="btn btn-sm"
+                                          data-sound="none"
                                           onClick={() => applyFreeSlot(idx, slot)}
                                           style={{ background: '#4F46E5', color: '#FFFFFF', border: 'none', minHeight: 34 }}
                                         >
@@ -533,6 +565,7 @@ export default function AiCommandOverlay({
                             <motion.button
                               type="button"
                               className="btn btn-success btn-sm"
+                              data-sound="none"
                               onClick={handleExecute}
                               disabled={executing}
                               whileTap={reduced ? undefined : { scale: 0.96 }}
@@ -578,6 +611,7 @@ export default function AiCommandOverlay({
                   type="submit"
                   className="orb-send-btn"
                   data-testid="orb-send-btn"
+                  data-sound="none"
                   aria-label="Gửi"
                   disabled={!inputText.trim() || loading}
                   animate={{
