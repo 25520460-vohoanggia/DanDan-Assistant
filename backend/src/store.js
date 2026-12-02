@@ -188,10 +188,14 @@ export function mapEmailMessage(row) {
 
 export function mapUserPreferences(row) {
   const topics = parseJsonArray(row?.news_topics).filter(Boolean);
-  const customFeeds = parseJsonArray(row?.custom_rss_feeds).filter((f) => f && f.url);
+  const rawCustom = parseJsonArray(row?.custom_rss_feeds);
+  const customFeeds = rawCustom.filter((f) => f && f.url && f.kind !== 'morning_watchlist');
+  const watchlistEntry = rawCustom.find((f) => f && f.kind === 'morning_watchlist');
+  const morningWatchlist = Array.isArray(watchlistEntry?.topics) ? watchlistEntry.topics : null;
   return {
     newsTopics: topics.length > 0 ? topics : [...DEFAULT_NEWS_TOPICS],
     customRssFeeds: customFeeds,
+    morningWatchlist,
     imapProvider: row?.imap_provider || 'gmail',
     imapHost: row?.imap_host || '',
     imapPort: Number(row?.imap_port || 993),
@@ -208,7 +212,15 @@ export function mergeUserPreferencesData(currentRow, patch = {}) {
   const current = mapUserPreferences(currentRow);
   const newsTopics =
     Array.isArray(patch.newsTopics) && patch.newsTopics.length > 0 ? patch.newsTopics : current.newsTopics;
-  const customRssFeeds = Array.isArray(patch.customRssFeeds) ? patch.customRssFeeds : current.customRssFeeds;
+  const customFeeds = Array.isArray(patch.customRssFeeds) ? patch.customRssFeeds : current.customRssFeeds;
+  const morningWatchlist =
+    Array.isArray(patch.morningWatchlist) && patch.morningWatchlist.length > 0
+      ? patch.morningWatchlist
+      : current.morningWatchlist;
+  const customRssFeeds = [
+    ...customFeeds,
+    ...(morningWatchlist ? [{ kind: 'morning_watchlist', topics: morningWatchlist }] : [])
+  ];
 
   return {
     news_topics: newsTopics,

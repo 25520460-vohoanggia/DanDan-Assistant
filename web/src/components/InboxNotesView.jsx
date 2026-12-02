@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useSpring, useReducedMotion } from 'framer-motion';
 import {
   StickyNote,
@@ -13,11 +13,13 @@ import {
   Layers,
   LayoutGrid,
   X,
-  Loader2
+  Loader2,
+  Cpu
 } from 'lucide-react';
 import { api } from '../api';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { getNoteCategoryLabel } from '../utils/labels';
+import { edgeAiEngine } from '../services/edgeAiEngine';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import EmailTriageSection from './EmailTriageSection';
@@ -34,13 +36,19 @@ const NOTE_FILTER_CATEGORIES = [
   { id: 'reference', label: 'Lưu trữ' }
 ];
 
-export default function InboxNotesView({ notes: propNotes }) {
+export default function InboxNotesView({ notes: propNotes, initialSubTab = 'notes' }) {
   const workspace = useWorkspace();
   const notes = workspace?.notes ?? propNotes ?? [];
   const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
   const reduced = useReducedMotion();
-  const [subTab, setSubTab] = useState('notes');
+  const [subTab, setSubTab] = useState(initialSubTab === 'email' ? 'email' : 'notes');
+
+  useEffect(() => {
+    if (initialSubTab === 'email' || initialSubTab === 'notes') {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
   const [viewMode, setViewMode] = useState('deck'); // 'deck' | 'grid'
   const [deckIndex, setDeckIndex] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState('all');
@@ -75,6 +83,7 @@ export default function InboxNotesView({ notes: propNotes }) {
   const [askQuestion, setAskQuestion] = useState('');
   const [askingAi, setAskingAi] = useState(false);
   const [askAnswer, setAskAnswer] = useState(null);
+  const [edgeRagResult, setEdgeRagResult] = useState(null);
 
   const filteredNotes = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -126,34 +135,71 @@ export default function InboxNotesView({ notes: propNotes }) {
 
   async function handleAskNotes(e) {
     e.preventDefault();
-    if (askingAi || !askQuestion.trim()) return;
+    const cleanQ = askQuestion.trim();
+    if (askingAi || !cleanQ) return;
     setAskingAi(true);
     playSound('send');
+
+    // Run Local Vector RAG immediately (<15ms on-device) before Cloud request
+    let localRag = null;
     try {
-      const res = await api.askNotes(askQuestion.trim());
+      const items = notes.map((n) => ({
+        id: n.id,
+        text: `${n.title || ''}. ${n.content || ''}`,
+        meta: { title: n.title, content: n.content, category: n.category }
+      }));
+      if (items.length > 0) {
+        await edgeAiEngine.indexCollection('notes', items);
+      }
+      localRag = await edgeAiEngine.semanticSearch(cleanQ, 'notes', 3);
+      if (localRag?.matches?.length > 0) {
+        setEdgeRagResult(localRag);
+      } else {
+        setEdgeRagResult(null);
+      }
+    } catch {
+      setEdgeRagResult(null);
+    }
+
+    try {
+      const res = await api.askNotes(cleanQ);
       setAskAnswer(res);
       playSound(res?.blocked ? 'warning' : 'nav');
     } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể hỏi từ ghi chú.');
+      if (localRag?.matches?.length > 0 && localRag.matches[0].score > 0.15) {
+        const top = localRag.matches[0];
+        setAskAnswer({
+          answer: `Tìm thấy tại máy từ ghi chú "${top.meta?.title}": ${top.meta?.content || ''}`,
+          matchedNoteIds: localRag.matches.filter((m) => m.score >= 0.25).map((m) => m.id),
+          blocked: false
+        });
+        playSound('nav');
+      } else {
+        playSound('warning');
+        showError(err.message || 'Không thể hỏi từ ghi chú.');
+      }
     } finally {
       setAskingAi(false);
     }
   }
 
-  const matchedIds = new Set(askAnswer?.matchedNoteIds || []);
+  const matchedIds = new Set([
+    ...(askAnswer?.matchedNoteIds || []),
+    ...((edgeRagResult?.matches || []).filter((m) => m.score >= 0.32).map((m) => m.id))
+  ]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <header className="page-header">
         <h1 className="editorial-heading" style={{ fontSize: 'clamp(24px, 2.5vw, 30px)' }}>
-          Ghi chú đã lưu
+          Hộp thư &amp; Ghi chú AI
         </h1>
 
         <div className="segmented" role="tablist" aria-label="Ghi chú và hộp thư">
           <button
             type="button"
             role="tab"
+            data-testid="inbox-tab-notes"
             aria-selected={subTab === 'notes'}
             data-sound="none"
             className={`segmented-btn ${subTab === 'notes' ? 'active' : ''}`}
@@ -164,11 +210,12 @@ export default function InboxNotesView({ notes: propNotes }) {
           >
             {subTab === 'notes' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
             <StickyNote size={15} />
-            <span>Ghi chú ({notes.length})</span>
+            <span>Ghi chú Vector AI ({notes.length})</span>
           </button>
           <button
             type="button"
             role="tab"
+            data-testid="inbox-tab-email"
             aria-selected={subTab === 'email'}
             data-sound="none"
             className={`segmented-btn ${subTab === 'email' ? 'active' : ''}`}
@@ -179,7 +226,7 @@ export default function InboxNotesView({ notes: propNotes }) {
           >
             {subTab === 'email' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
             <Mail size={15} />
-            <span>Hộp thư</span>
+            <span>Email Autopilot</span>
           </button>
         </div>
       </header>
@@ -220,6 +267,27 @@ export default function InboxNotesView({ notes: propNotes }) {
                 Hỏi DanDan
               </button>
             </div>
+
+            {edgeRagResult?.matches?.length > 0 && (
+              <div className="edge-rag-results" data-testid="notes-edge-rag-results">
+                <div className="edge-rag-header">
+                  <Cpu size={13} />
+                  <span>
+                    Local Vector RAG ({edgeRagResult.engine === 'edge-onnx' ? 'ONNX MiniLM' : 'Edge Vector'}) · {edgeRagResult.elapsedMs}ms tại máy
+                  </span>
+                </div>
+                <div className="edge-rag-list">
+                  {edgeRagResult.matches.map((m) => (
+                    <div key={m.id} className="edge-rag-item">
+                      <span style={{ fontWeight: 600 }}>{m.meta?.title || `Ghi chú #${m.id}`}</span>
+                      <span className="pill pill-info mono" style={{ fontSize: 11 }}>
+                        Edge Vector · {Math.round(m.score * 100)}% khớp ngữ nghĩa
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {askAnswer && (
               <div

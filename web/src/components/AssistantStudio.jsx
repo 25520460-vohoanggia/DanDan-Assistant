@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   ShieldAlert,
+  ShieldCheck,
   Ban,
   CalendarClock,
   StickyNote,
@@ -23,6 +24,7 @@ import {
 import { api } from '../api';
 import { formatVnd } from '../utils/labels';
 import { resizeImageFileToBase64 } from '../utils/imageResize';
+import { edgeAiEngine } from '../services/edgeAiEngine';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import { DanDanMark, SpringButton, SPRINGS } from './MotionPrimitives';
@@ -99,11 +101,14 @@ export default function AssistantStudio({
       return;
     }
 
-    const promptText = rawText.trim() || 'Phân tích ảnh đính kèm';
+    const rawTrimmed = rawText.trim();
+    const piiResult = edgeAiEngine.redactPii(rawTrimmed);
+    const promptText = rawTrimmed || 'Phân tích ảnh đính kèm';
     const userMsg = {
       id: `u_${Date.now()}`,
       role: 'user',
       text: promptText,
+      piiRedactedCount: piiResult.count,
       isVoice: Boolean(opts.isVoice),
       durationLabel: opts.isVoice ? '0:06' : '',
       imageUrl: imagePayload?.dataUrl || null,
@@ -119,7 +124,7 @@ export default function AssistantStudio({
 
     try {
       const res = await api.aiCommand({
-        text: rawText.trim(),
+        text: piiResult.redactedText || rawTrimmed,
         imageBase64: imagePayload?.base64 || undefined,
         imageMimeType: imagePayload?.mimeType || undefined
       });
@@ -387,6 +392,12 @@ export default function AssistantStudio({
                     )}
                     <div>{msg.text}</div>
                   </div>
+                  {msg.piiRedactedCount > 0 && (
+                    <div className="pii-shield-pill" data-testid="studio-pii-shield-badge">
+                      <ShieldCheck size={12} />
+                      <span>Khiên Edge: Đã ẩn danh {msg.piiRedactedCount} thông tin nhạy cảm trước khi gửi Cloud</span>
+                    </div>
+                  )}
                   <span className="muted mono" style={{ fontSize: 11 }}>{msg.time}</span>
                 </motion.div>
               ) : (

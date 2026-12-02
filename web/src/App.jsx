@@ -2,10 +2,11 @@
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   LayoutDashboard,
+  Newspaper,
   MessageSquare,
   CalendarClock,
   Wallet,
-  StickyNote,
+  Mail,
   Plus,
   PlayCircle,
   Palette,
@@ -20,19 +21,22 @@ import { ToastProvider, useToast } from './components/ToastProvider';
 import { DanDanMark, PageTransition, SlidingPill, SPRINGS } from './components/MotionPrimitives';
 import AuthView from './components/AuthView';
 import TodayHub from './components/TodayHub';
+import MorningBriefView from './components/MorningBriefView';
 import AssistantStudio from './components/AssistantStudio';
 import ScheduleFocusView from './components/ScheduleFocusView';
 import FinanceView from './components/FinanceView';
 import InboxNotesView from './components/InboxNotesView';
 import DemoScenarioDrawer from './components/DemoScenarioDrawer';
 import AiCommandOverlay from './components/AiCommandOverlay';
+import EdgeAiStatusPill from './components/EdgeAiStatusPill';
 
 const NAV_ITEMS = [
   { id: 'today', label: 'Hôm nay', mobileLabel: 'Hôm nay', icon: LayoutDashboard },
+  { id: 'brief', label: 'Bản tin sáng', mobileLabel: 'Bản tin', icon: Newspaper },
   { id: 'assistant', label: 'DanDan', mobileLabel: 'DanDan', icon: MessageSquare },
   { id: 'schedule', label: 'Lịch & Tập trung', mobileLabel: 'Lịch', icon: CalendarClock },
-  { id: 'finance', label: 'Tài chính', mobileLabel: 'Tài chính', icon: Wallet },
-  { id: 'inbox', label: 'Ghi chú & Thư', mobileLabel: 'Ghi chú', icon: StickyNote }
+  { id: 'finance', label: 'Tài chính & Khiên AI', mobileLabel: 'Tài chính', icon: Wallet },
+  { id: 'inbox', label: 'Hộp thư & Ghi chú', mobileLabel: 'Hộp thư', icon: Mail }
 ];
 
 const THEMES = [
@@ -67,6 +71,9 @@ function AppShell() {
   } = useWorkspace();
 
   const [activeTab, setActiveTab] = useState('today');
+  const [financeSubTab, setFinanceSubTab] = useState('cashflow');
+  const [inboxSubTab, setInboxSubTab] = useState('notes');
+  const [shieldSeedText, setShieldSeedText] = useState('');
   const [theme, setTheme] = useState(() => sanitizeTheme(localStorage.getItem('life_os_theme_v3')));
 
   const [orbOpen, setOrbOpen] = useState(false);
@@ -125,11 +132,23 @@ function AppShell() {
     showSuccess('Đã đăng xuất.');
   }
 
-  function navigateTab(nextTab) {
+  function navigateTab(nextTab, opts = {}) {
     if (nextTab !== activeTab) {
       playSound('nav');
     }
+    if (opts.financeSubTab) setFinanceSubTab(opts.financeSubTab);
+    if (opts.inboxSubTab) setInboxSubTab(opts.inboxSubTab);
+    if (typeof opts.shieldSeedText === 'string') setShieldSeedText(opts.shieldSeedText);
     setActiveTab(nextTab);
+  }
+
+  function handleSpecialScenario(item) {
+    playSound('nav');
+    if (item?.action === 'open-email-autopilot') {
+      navigateTab('inbox', { inboxSubTab: 'email' });
+    } else if (item?.action === 'open-scam-shield') {
+      navigateTab('finance', { financeSubTab: 'shield', shieldSeedText: item.prompt || '' });
+    }
   }
 
   function selectTheme(nextThemeId) {
@@ -370,6 +389,8 @@ function AppShell() {
           </div>
 
           <div className="header-actions">
+            <EdgeAiStatusPill />
+
             <motion.button
               type="button"
               className="orb-quick-pill desktop-only"
@@ -442,6 +463,12 @@ function AppShell() {
               </PageTransition>
             )}
 
+            {activeTab === 'brief' && (
+              <PageTransition key="brief">
+                <MorningBriefView />
+              </PageTransition>
+            )}
+
             {activeTab === 'assistant' && (
               <PageTransition key="assistant">
                 <AssistantStudio
@@ -473,20 +500,20 @@ function AppShell() {
 
             {activeTab === 'finance' && (
               <PageTransition key="finance">
-                <FinanceView />
+                <FinanceView initialSubTab={financeSubTab} initialShieldText={shieldSeedText} />
               </PageTransition>
             )}
 
             {activeTab === 'inbox' && (
               <PageTransition key="inbox">
-                <InboxNotesView notes={notes} />
+                <InboxNotesView notes={notes} initialSubTab={inboxSubTab} />
               </PageTransition>
             )}
           </AnimatePresence>
         </main>
       </div>
 
-      {/* Mobile Floating Pill Dock (Pillar 4) */}
+      {/* Mobile Floating Pill Dock (5 Buttons strictly) */}
       <nav className="mobile-bottom-dock" aria-label="Điều hướng di động">
         <button
           type="button"
@@ -502,14 +529,14 @@ function AppShell() {
 
         <button
           type="button"
-          data-testid="mobile-nav-schedule"
+          data-testid="mobile-nav-brief"
           data-sound="none"
-          className={`dock-btn ${activeTab === 'schedule' ? 'active' : ''}`}
-          onClick={() => navigateTab('schedule')}
+          className={`dock-btn ${activeTab === 'brief' ? 'active' : ''}`}
+          onClick={() => navigateTab('brief')}
         >
-          {activeTab === 'schedule' && <SlidingPill layoutId="mobile-dock-active-pill" className="dock-active-pill" />}
-          <CalendarClock size={17} />
-          <span>Lịch</span>
+          {activeTab === 'brief' && <SlidingPill layoutId="mobile-dock-active-pill" className="dock-active-pill" />}
+          <Newspaper size={17} />
+          <span>Bản tin</span>
         </button>
 
         <motion.button
@@ -546,8 +573,8 @@ function AppShell() {
           onClick={() => navigateTab('inbox')}
         >
           {activeTab === 'inbox' && <SlidingPill layoutId="mobile-dock-active-pill" className="dock-active-pill" />}
-          <StickyNote size={17} />
-          <span>Ghi chú</span>
+          <Mail size={17} />
+          <span>Hộp thư</span>
         </button>
       </nav>
 
@@ -568,6 +595,7 @@ function AppShell() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onSelectScenario={(prompt, autoRun) => triggerAssistantPrompt(prompt, autoRun)}
+        onTriggerSpecialScenario={handleSpecialScenario}
         onWorkspaceReset={resetDemoWorkspace}
       />
     </div>

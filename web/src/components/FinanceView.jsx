@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Wallet,
   TrendingUp,
@@ -15,9 +15,11 @@ import { WEEKLY_BUDGET_VND, formatVnd } from '../utils/labels';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import SegmentBarMeter from './SegmentBarMeter';
+import ScamShieldPanel from './ScamShieldPanel';
 import {
   AnimatedNumber,
   EmptyStateCard,
+  SlidingPill,
   SpotlightCard,
   SpringButton,
   StaggerGrid,
@@ -56,12 +58,20 @@ const SAMPLE_NOTIFS = [
   { label: 'MB Bank: Cơm trưa -65k', text: 'Bien dong so du TK 098... -65,000VND. ND: Com van phong' }
 ];
 
-export default function FinanceView() {
+export default function FinanceView({ initialSubTab = 'cashflow', initialShieldText = '' }) {
   const workspace = useWorkspace();
   const summary = workspace?.financeSummary;
   const transactions = workspace?.transactions ?? [];
   const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
+
+  const [subTab, setSubTab] = useState(initialSubTab === 'shield' ? 'shield' : 'cashflow');
+
+  useEffect(() => {
+    if (initialSubTab === 'shield' || initialSubTab === 'cashflow') {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab]);
 
   const [amount, setAmount] = useState('');
   const [type, setType] = useState('expense');
@@ -163,8 +173,48 @@ export default function FinanceView() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <header className="page-header">
-        <h1 className="page-title">Tài chính</h1>
+        <h1 className="page-title">Tài chính &amp; Khiên AI</h1>
+
+        <div className="segmented" role="tablist" aria-label="Tài chính và bảo vệ ví">
+          <button
+            type="button"
+            role="tab"
+            data-testid="finance-tab-cashflow"
+            aria-selected={subTab === 'cashflow'}
+            data-sound="none"
+            className={`segmented-btn ${subTab === 'cashflow' ? 'active' : ''}`}
+            onClick={() => {
+              if (subTab !== 'cashflow') playSound('nav');
+              setSubTab('cashflow');
+            }}
+          >
+            {subTab === 'cashflow' && <SlidingPill layoutId="finance-tab-pill" className="segmented-active-pill" />}
+            <Wallet size={15} />
+            <span>Dòng tiền &amp; Ngân sách</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-testid="finance-tab-shield"
+            aria-selected={subTab === 'shield'}
+            data-sound="none"
+            className={`segmented-btn ${subTab === 'shield' ? 'active' : ''}`}
+            onClick={() => {
+              if (subTab !== 'shield') playSound('nav');
+              setSubTab('shield');
+            }}
+          >
+            {subTab === 'shield' && <SlidingPill layoutId="finance-tab-pill" className="segmented-active-pill" />}
+            <ShieldAlert size={15} />
+            <span>Khiên chống lừa đảo</span>
+          </button>
+        </div>
       </header>
+
+      {subTab === 'shield' ? (
+        <ScamShieldPanel initialText={initialShieldText} />
+      ) : (
+        <>
 
       <StaggerGrid as="section" className="grid-3">
         <StaggerItem>
@@ -439,6 +489,8 @@ export default function FinanceView() {
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }

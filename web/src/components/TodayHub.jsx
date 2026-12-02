@@ -402,6 +402,46 @@ export default function TodayHub({
       </section>
 
       {/* Row 2: Core Pillar 3 (Personal Info Vault) + Live 3-Pillar Diagnostic */}
+      <section className="today-quick-bar card-elevated" data-testid="today-hybrid-strip">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span className="pill pill-info" style={{ fontSize: 11.5 }}>
+            <Sparkles size={12} /> Bản tin sáng &amp; Khiên AI
+          </span>
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            Cập nhật Công nghệ · Chứng khoán, đồng bộ Email Autopilot và quét lừa đảo tại máy.
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="today-open-brief"
+            data-sound="none"
+            onClick={() => onNavigate('brief')}
+          >
+            Bản tin sáng
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="today-open-shield"
+            data-sound="none"
+            onClick={() => onNavigate('finance', { financeSubTab: 'shield' })}
+          >
+            Khiên chống lừa đảo
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            data-testid="today-open-schedule"
+            data-sound="none"
+            onClick={() => onNavigate('schedule')}
+          >
+            Lịch trình
+          </button>
+        </div>
+      </section>
+
       <section className="grid-2" style={{ alignItems: 'start' }}>
         <div className="card" data-testid="pinned-notes-card">
           <div className="card-title">

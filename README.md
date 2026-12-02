@@ -1,31 +1,31 @@
-# DanDan — Trợ lý cá nhân thông minh | Đội NoPainNoGain (MoMo Tech Contest 2026)
+# DanDan — Hybrid Edge + Cloud AI Personal Operating System | Đội NoPainNoGain (MoMo Tech Contest 2026)
 
-> **Track:** Personal AI Assistant (*Imagine the Future Workspace — Human Centered. AI Powered*)  
-> **Đội thi:** **NoPainNoGain** · **Web Workspace + Cloud Serverless API** · Triển khai online trên Vercel + Supabase PostgreSQL (`@supabase/supabase-js` & `pg`, kèm `node:sqlite` cho kiểm thử cục bộ).
+> **Track:** Personal AI Assistant (*Human Centered. AI Powered* — kết hợp **AI Assistant**, **Cybersecurity/Privacy** & **Anti-Scam**)  
+> **Đội thi:** **NoPainNoGain** · **Hybrid Browser Edge AI + Cloud Serverless API** · Triển khai online trên Vercel (`sin1`) + Supabase PostgreSQL (`@supabase/supabase-js` & `pg`, kèm `node:sqlite` cho kiểm thử cục bộ).
 
-**DanDan** là trợ lý điều hành cá nhân do đội **NoPainNoGain** phát triển, giúp sắp xếp **lịch hẹn, ghi chú cá nhân, email và kiểm soát dòng tiền** bằng tiếng Việt tự nhiên hoặc ảnh chụp biên lai. Điểm cốt lõi của DanDan là mô hình **Agentic AI có kiểm soát (Human-in-the-Loop)**: mọi câu lệnh đều được đối chiếu dữ liệu thật trên máy chủ để **phát hiện trùng lịch, gợi ý khung giờ trống, cảnh báo giao dịch bất thường và giữ ranh giới phạm vi an toàn (Domain Guardrail)** trước khi người dùng xác nhận lưu.
+**DanDan** là hệ điều hành trợ lý cá nhân lai (**Hybrid Edge + Cloud AI**) do đội **NoPainNoGain** phát triển, giúp quản lý **Công việc & Thời gian**, **Bản tin sáng Công nghệ & Chứng khoán**, **Email Autopilot**, **Kho ghi chú Vector**, và **An toàn tài chính / Chống lừa đảo**. Khác biệt cốt lõi của DanDan là **chạy mô hình nhúng đa ngữ ONNX trực tiếp trong trình duyệt (Web Worker WebGPU/WASM)** để thực hiện **Local Semantic RAG**, **Ẩn danh PII cục bộ trước khi gửi Cloud**, và **Quét lừa đảo 0-byte tại máy** trước khi phối hợp với **Gemini 2.5 Flash**.
 
 ---
 
-## Kiến trúc hệ thống & Điểm nhấn kỹ thuật
+## Kiến trúc Hybrid Edge + Cloud AI & Điểm nhấn Kỹ thuật
 
-- **Agentic Multi-Intent Engine & Nhân cách DanDan (`backend/src/services/aiAgentService.js`):**
-  - Nhận đầu vào văn bản đa nhiệm hoặc ảnh hóa đơn/lịch viết tay (`@google/genai` — `gemini-2.5-flash`), kèm bộ phân tích cấu trúc tiếng Việt dự phòng hoạt động tức thì khi thiếu hoặc chạm hạn mức API.
-  - Tách 1 câu lệnh thành nhiều thẻ đề xuất chỉnh sửa được trực tiếp (`create_schedule`, `create_note`, `log_finance`, `start_focus`).
-  - **Server-Side Safety Enrichment & Identity Guardrail:**
-    - `detectScheduleConflict`: đối chiếu lịch hiện có và tự động đề xuất 2 khung giờ trống trên cùng ngày nếu trùng lịch.
-    - `detectFinanceAnomaly`: gắn cờ giao dịch bất thường (trùng lặp trong 24h hoặc vượt ngưỡng ngân sách tuần).
-    - `checkDomainGuardrail`: cho phép câu hỏi giới thiệu bản thân & năng lực DanDan (`IDENTITY_HELP`: *"Bạn là ai?"*, *"DanDan làm được những gì?"*), đồng thời từ chối lịch sự yêu cầu lạc đề (viết code, giải toán, làm thơ) hoặc dấu hiệu prompt injection (`OUT_OF_SCOPE` / `PROMPT_INJECTION`).
-- **Kho Ghi chú Cá nhân & Hỏi đáp Ngữ cảnh (`/api/notes`, `/api/notes/ask`):**
-  - Lưu trữ hạn chót, thông tin Wi-Fi/phòng trọ, ghi chú cuộc họp và hỗ trợ **Hỏi DanDan từ ghi chú của bạn** có trích nguồn khớp.
-- **Không gian Làm việc 5 Phân khu + 3D Liquid Orb (`web/src/`):**
-  1. `Hôm nay`: **Bản tin từ DanDan** đầu ngày, rà soát xung đột, 4 KPI thời gian thực (`Ngân sách tuần`, `Số dư ròng = Thu - Chi`, `Năng lượng`, `Lịch hôm nay`) và thời tiết.
-  2. `DanDan`: Khung chat toàn màn hình + **3D WebGL Liquid Orb** (`Ctrl+K` / nút **Hỏi DanDan**) với trạng thái phản hồi theo thời gian thực, thẻ đề xuất chỉnh sửa trực tiếp, `toolTrace` và đổi giờ trùng 1 chạm.
-  3. `Lịch & Tập trung`: Ma trận Eisenhower, phát hiện trùng lịch trực quan, đồng bộ `.ics` / Google Calendar và Pomodoro.
-  4. `Tài chính`: Đa ví (MoMo, ZaloPay, VCB, MB, TCB...), thanh tiến độ ngân sách tuần, biểu đồ phân nhóm, quét SMS biến động số dư.
-  5. `Ghi chú & Thư`: Thẻ ghi chú xếp chồng 3D + Hỏi DanDan từ ghi chú + phân loại email trích xuất lịch hẹn.
-- **Trải nghiệm Giám khảo 0 rào cản (`/api/auth/guest` & `/api/demo/reset`):**
-  - Nút **Trải nghiệm ngay (Không cần đăng ký)** tự cấp JWT/session và nạp dữ liệu mẫu tổng hợp an toàn, kèm ngăn kéo **Kịch bản mẫu** và nút **Khôi phục dữ liệu mẫu**.
+- **In-Browser Edge AI Engine (`web/src/workers/edgeAi.worker.js`, `web/src/services/edgeAiEngine.js`, `web/src/services/edgeAiHeuristics.js`):**
+  - Vận hành mô hình **`Xenova/paraphrase-multilingual-MiniLM-L12-v2`** (`@huggingface/transformers` v3, lượng tử hóa `q8`, 384 chiều) lười nạp trong **Web Worker** (ưu tiên **WebGPU**, tự động lùi về **WASM** và **Edge Cục bộ** khi ngoại tuyến — không chặn lần tải trang đầu tiên `<1s`).
+  - **Local Semantic Vector Search (Local RAG):** Tự động đánh chỉ mục vector cho `personal_notes`, `emails`, `schedules`, và `briefArticles` ngay trên máy, tính **Cosine Similarity** `<15ms` cho **Hỏi DanDan từ ghi chú** và tái xếp hạng Watchlist.
+  - **On-Device PII Redaction Guard (`redactPiiLocally`):** Trước khi gửi văn bản từ `AiCommandOverlay` hoặc `AssistantStudio` lên `/api/ai/command`, tự động che giấu CCCD 12 số (`[REDACTED_CCCD_N]`), mã OTP (`[REDACTED_OTP_N]`), số thẻ/tài khoản ngân hàng (`[REDACTED_BANK_N]`) và mật khẩu ngay tại trình duyệt.
+  - **On-Device Vietnamese Scam & Phishing Radar (`analyzeScamOnDevice`):** Đối chiếu ngữ nghĩa với **12 nhóm kịch bản lừa đảo số tại Việt Nam** (giả MoMo/Ngân hàng khóa ví, giả VNeID cài `.apk`, tên miền `.xyz`/`.top`/homoglyph, ép đọc OTP) kết hợp kiểm tra URL trong `<30ms` và **0 bytes gửi lên Cloud**.
+  - **Hybrid AI Telemetry Popover (`EdgeAiStatusPill.jsx`):** Thanh giám sát trực tiếp trên header hiển thị Runtime (`WebGPU`/`WASM`/`Edge Cục bộ`), số Vector đã lập chỉ mục, số PII đã ẩn danh, số lừa đảo đã chặn và độ trễ xử lý tại máy.
+- **Agentic Multi-Intent Cloud Engine (`backend/src/services/aiAgentService.js`):**
+  - Xử lý câu lệnh đa ý định và ảnh biên lai (`@google/genai` — `gemini-2.5-flash`), kiểm tra trùng lịch, cảnh báo giao dịch bất thường và giữ ranh giới **Domain Guardrail**.
+- **6 Phân khu Làm việc + 3D Crystal-Liquid Orb (`web/src/`):**
+  1. `Hôm nay`: **Bản tin tóm tắt**, lối tắt `Bản tin sáng & Khiên AI`, rà soát xung đột, KPI tài chính (`Số dư ròng = Thu - Chi`, `Ngân sách tuần`).
+  2. `Bản tin sáng` (`MorningBriefView.jsx`, `/api/brief/*`): **Executive Morning Digest** 3 gạch đầu dòng, đọc giọng Việt (`window.speechSynthesis`), **Watchlist** (`VN-Index`, `FPT`, `VCB`, `AI & Bán dẫn`, `Fintech & MoMo`, `Vàng & Tỷ giá`) tái xếp hạng tức thì bằng Edge Vector, lưu ghi chú / đặt lịch 1 chạm.
+  3. `DanDan`: Khung chat toàn màn hình + **3D Crystal-Liquid WebGL Orb** (`Ctrl+K` / nút **Hỏi DanDan**) với PII Guard trước Cloud & Local RAG chip.
+  4. `Lịch & Tập trung`: Quản lý lịch trình `<16ms` Optimistic UI, Pomodoro đếm ngược và đồng bộ `.ics` / Google Calendar.
+  5. `Tài chính & Khiên AI` (`FinanceView.jsx`, `ScamShieldPanel.jsx`): Chuyển đổi mượt giữa **Dòng tiền & Ngân sách** (đa ví MoMo/VCB/MB, quét SMS biến động số dư) và **Khiên chống lừa đảo** (quét tại máy + tùy chọn hỏi sâu Cloud đã ẩn danh PII).
+  6. `Hộp thư & Ghi chú` (`InboxNotesView.jsx`, `EmailTriageSection.jsx`, `/api/emails/autopilot-sync`): **Ghi chú Vector AI** + **Email Autopilot** tự gom 5 email mẫu (Chung kết TechDay, Phỏng vấn AI, Cước Internet FPT 235k, cảnh báo lừa đảo `vcb-xacthuc-247.xyz`) theo 4 nhóm, đồng bộ 1 chạm và cách ly email lừa đảo.
+- **Trải nghiệm Giám khảo & Hiệu năng `<16ms`:**
+  - `GET /api/workspace/bootstrap` nạp dữ liệu 1 lần, 2 giao diện sáng tinh gọn (**Sứ Tối Giản** mặc định & **Phấn Biên Tập**), 12 hiệu ứng **Apple Sound Engine** (`soundEngine.js`), Docker/Mobile dock 5 nút gọn gàng (`0px` tràn ngang).
 
 ---
 
@@ -79,11 +79,12 @@ npm run dev     # Chạy hợp nhất Express API + Vite Web tại http://localh
 
 ## Khai báo Minh bạch (MoMo Tech Contest 2026 Declarations)
 
-- **Nguồn gốc mã nguồn:** Phát triển nâng cấp từ codebase nền ban đầu của nhóm **NoPainNoGain** (`troly_canhan_AI`) gồm khung backend Auth/Schedules/Timers/Weather/Finance/Emails/Android (`mobile/`). Toàn bộ kiến trúc nhân cách & Agentic Engine **DanDan** (`aiAgentService.js`, `/api/ai/*`), Kho ghi chú cá nhân (`/api/notes/*`), tích hợp bảng Supabase mới + RLS (`finance_transactions`, `health_logs`, `personal_notes`), cơ chế Guest Workspace + Reset Demo, bảo mật Serverless/Rate-Limit và giao diện Web 5 phân khu + 3D WebGL Liquid Orb (`Be Vietnam Pro` + `Lora` + `JetBrains Mono`) được xây dựng và tinh chỉnh mới cho cuộc thi.
+- **Nguồn gốc mã nguồn:** Phát triển nâng cấp từ codebase nền ban đầu của nhóm **NoPainNoGain** (`troly_canhan_AI`) gồm khung backend Auth/Schedules/Timers/Weather/Finance/Emails/Android (`mobile/`). Toàn bộ kiến trúc **Hybrid Edge + Cloud AI** (`edgeAi.worker.js`, `edgeAiEngine.js`, `edgeAiHeuristics.js`, `EdgeAiStatusPill.jsx`), **Bản tin sáng** (`/api/brief/*`, `MorningBriefView.jsx`), **Email Autopilot** (`/api/emails/autopilot-sync`), **Khiên chống lừa đảo** (`ScamShieldPanel.jsx`), Agentic Engine (`aiAgentService.js`, `/api/ai/*`), Kho ghi chú Vector (`/api/notes/*`), Supabase + RLS, Optimistic UI `<16ms` và 3D Crystal-Liquid WebGL Orb được xây dựng và tinh chỉnh mới cho cuộc thi.
 - **Thư viện mã nguồn mở chính:**
-  - Frontend: `react`, `react-dom`, `framer-motion`, `lucide-react`, `vite`
+  - Frontend & Edge AI: `react`, `react-dom`, `framer-motion`, `lucide-react`, `@huggingface/transformers`, `vite`
   - Backend: `express`, `cors`, `dotenv`, `bcryptjs`, `jsonwebtoken`, `@supabase/supabase-js`, `pg`, `node:sqlite`, `zod`, `imapflow`, `mailparser`
 - **Mô hình & Công cụ AI sử dụng:**
-  - Runtime AI Engine: Google Gemini API (`@google/genai`, model `gemini-2.5-flash`) cho đa ý định, thị giác máy tính (ảnh biên lai) và tổng hợp bản tin DanDan.
-  - Hỗ trợ phát triển: Công cụ trợ lý lập trình AI trong IDE kèm kiểm thử tự động `node:test` và Playwright.
+  - Edge AI On-Device Embedding: `Xenova/paraphrase-multilingual-MiniLM-L12-v2` (ONNX q8, WebGPU/WASM via `@huggingface/transformers` v3) chạy trên Web Worker trình duyệt cho Local Vector RAG, Ẩn danh PII & Radar chống lừa đảo.
+  - Cloud AI Reasoning Engine: Google Gemini API (`@google/genai`, model `gemini-2.5-flash`) cho đa ý định, thị giác máy tính (ảnh biên lai) và tổng hợp bản tin sáng.
+  - Hỗ trợ phát triển: Công cụ trợ lý lập trình AI trong IDE kèm kiểm thử tự động `node:test`, `impeccable` và Playwright E2E.
 - **Tuân thủ dữ liệu:** 100% dữ liệu demo mặc định đều là dữ liệu tổng hợp (synthetic), không chứa thông tin cá nhân thật (PII), không lộ API key hay secret trong repository.

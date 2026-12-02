@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, getToken, setToken } from '../api';
 import { computeFinanceSummary } from '../utils/finance';
+import { edgeAiEngine } from '../services/edgeAiEngine';
 import { useToast } from '../components/ToastProvider';
 import { useSound } from '../components/SoundProvider';
 
@@ -31,6 +32,7 @@ export function WorkspaceProvider({ children }) {
   const [transactions, setTransactions] = useState([]);
   const [emails, setEmails] = useState([]);
   const [briefing, setBriefing] = useState(null);
+  const [morningBrief, setMorningBrief] = useState(null);
 
   const [pendingCount, setPendingCount] = useState(0);
   const [syncError, setSyncError] = useState('');
@@ -67,6 +69,37 @@ export function WorkspaceProvider({ children }) {
   useEffect(() => {
     emailsRef.current = emails;
   }, [emails]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    const timer = setTimeout(() => {
+      edgeAiEngine.indexCollection(
+        'notes',
+        notes.map((n) => ({
+          id: n.id,
+          text: `${n.title || ''}. ${n.content || ''}`,
+          meta: { title: n.title, content: n.content, category: n.category }
+        }))
+      );
+      edgeAiEngine.indexCollection(
+        'schedules',
+        schedules.map((s) => ({
+          id: s.id,
+          text: `${s.title || ''}. ${s.description || ''}`,
+          meta: { title: s.title, startTime: s.startTime }
+        }))
+      );
+      edgeAiEngine.indexCollection(
+        'emails',
+        emails.map((e) => ({
+          id: e.id,
+          text: `${e.subject || ''} ${e.snippet || ''} ${e.sender || ''}`,
+          meta: { subject: e.subject, sender: e.sender, category: e.category }
+        }))
+      );
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [token, notes, schedules, emails]);
 
   const financeSummary = useMemo(() => computeFinanceSummary(transactions), [transactions]);
   const syncStatus = syncError ? 'error' : pendingCount > 0 ? 'syncing' : 'idle';
@@ -116,6 +149,7 @@ export function WorkspaceProvider({ children }) {
     setTransactions([]);
     setEmails([]);
     setBriefing(null);
+    setMorningBrief(null);
   }, []);
 
   const handleAuthFailure = useCallback(() => {
@@ -861,6 +895,82 @@ export function WorkspaceProvider({ children }) {
     setEmails((prev) => prev.filter((e) => e.id !== emailId));
   }, []);
 
+  const loadMorningBrief = useCallback(async ({ force = false, topics = [] } = {}) => {
+    if (!getToken()) return null;
+    const res = await api.getMorningBrief(topics);
+    if (res) {
+      setMorningBrief(res);
+    }
+    return res;
+  }, []);
+
+  const updateWatchlist = useCallback(async (nextWatchlist = []) => {
+    const prevBrief = morningBrief;
+    setMorningBrief((prev) => (prev ? { ...prev, watchlist: nextWatchlist } : prev));
+    try {
+      const res = await api.updateMorningWatchlist(nextWatchlist);
+      const synth = await api.synthesizeMorningBrief({ topics: res?.watchlist || nextWatchlist });
+      setMorningBrief((prev) =>
+        prev
+          ? {
+              ...prev,
+              watchlist: res?.watchlist || nextWatchlist,
+              digestBullets: synth?.digestBullets || prev.digestBullets,
+              updatedAt: synth?.synthesizedAt || new Date().toISOString()
+            }
+          : prev
+      );
+      return res;
+    } catch (err) {
+      if (prevBrief) setMorningBrief(prevBrief);
+      return null;
+    }
+  }, [morningBrief]);
+
+  const runEmailAutopilotBatch = useCallback(
+    async ({ emailIds = null, quarantinePhishing = true } = {}) => {
+      const prevEmails = emailsRef.current;
+      const prevSchedules = schedulesRef.current;
+      const prevNotes = notesRef.current;
+
+      beginMutation();
+      try {
+        const res = await api.emailAutopilotSync({
+          commit: true,
+          emailIds,
+          quarantinePhishing
+        });
+
+        if (Array.isArray(res?.createdSchedules) && res.createdSchedules.length > 0) {
+          setSchedules((prev) => [
+            ...res.createdSchedules,
+            ...prev.filter((s) => !res.createdSchedules.some((c) => c.id === s.id))
+          ]);
+        }
+        if (Array.isArray(res?.createdNotes) && res.createdNotes.length > 0) {
+          setNotes((prev) => [
+            ...res.createdNotes,
+            ...prev.filter((n) => !res.createdNotes.some((c) => c.id === n.id))
+          ]);
+        }
+        if (Array.isArray(res?.updatedEmails) && res.updatedEmails.length > 0) {
+          const mapUpdated = new Map(res.updatedEmails.map((u) => [u.id, u]));
+          setEmails((prev) => prev.map((e) => (mapUpdated.has(e.id) ? mapUpdated.get(e.id) : e)));
+        }
+        lastSyncedAtRef.current = Date.now();
+        endMutation();
+        return res;
+      } catch (err) {
+        setEmails(prevEmails);
+        setSchedules(prevSchedules);
+        setNotes(prevNotes);
+        endMutation(err?.message || 'Không thể chạy Email Autopilot.');
+        throw err;
+      }
+    },
+    [beginMutation, endMutation]
+  );
+
   const resetDemoWorkspace = useCallback(async () => {
     beginMutation();
     try {
@@ -898,6 +1008,7 @@ export function WorkspaceProvider({ children }) {
       transactions,
       emails,
       briefing,
+      morningBrief,
       financeSummary,
       syncStatus,
       syncError,
@@ -921,6 +1032,10 @@ export function WorkspaceProvider({ children }) {
       mergeEmails,
       updateEmailInStore,
       removeEmailInStore,
+      setMorningBriefDirect: setMorningBrief,
+      loadMorningBrief,
+      updateWatchlist,
+      runEmailAutopilotBatch,
       resetDemoWorkspace,
       refreshBriefing,
       syncAfterCalendarImport,
@@ -936,6 +1051,7 @@ export function WorkspaceProvider({ children }) {
       transactions,
       emails,
       briefing,
+      morningBrief,
       financeSummary,
       syncStatus,
       syncError,
@@ -958,6 +1074,9 @@ export function WorkspaceProvider({ children }) {
       mergeEmails,
       updateEmailInStore,
       removeEmailInStore,
+      loadMorningBrief,
+      updateWatchlist,
+      runEmailAutopilotBatch,
       resetDemoWorkspace,
       refreshBriefing,
       syncAfterCalendarImport,

@@ -18,9 +18,15 @@ import {
   Eye,
   EyeOff,
   PlugZap,
-  Unplug
+  Unplug,
+  ShieldAlert,
+  Sparkles,
+  Loader2
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useSound } from './SoundProvider';
+import { useToast } from './ToastProvider';
+import { analyzeScamHeuristic } from '../services/edgeAiHeuristics';
 import {
   getToken,
   syncEmails,
@@ -80,6 +86,8 @@ export default function EmailTriageSection({
   onOpenFull
 }) {
   const workspace = useWorkspace();
+  const { play: playSound } = useSound();
+  const { showSuccess, showError } = useToast();
   const allEmails = workspace?.emails ?? [];
   const [categoryFilter, setCategoryFilter] = useState('Tất cả');
   const [pendingOnly, setPendingOnly] = useState(false);
@@ -88,6 +96,7 @@ export default function EmailTriageSection({
   const [searchText, setSearchText] = useState('');
 
   const [syncing, setSyncing] = useState(false);
+  const [runningAutopilot, setRunningAutopilot] = useState(false);
   const [submittingIngest, setSubmittingIngest] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
@@ -391,6 +400,65 @@ export default function EmailTriageSection({
 
   const shownEmails = compact ? emails.slice(0, 3) : emails;
 
+  const autopilotStats = useMemo(() => {
+    const active = allEmails.filter((e) => !e.isArchived);
+    const phishingMap = new Map();
+    let scheduleCount = 0;
+    let billCount = 0;
+    let phishingCount = 0;
+    let newsletterCount = 0;
+
+    active.forEach((email) => {
+      const scan = analyzeScamHeuristic(`${email.sender || ''} ${email.subject || ''} ${email.snippet || ''} ${email.body || ''}`);
+      phishingMap.set(email.id, scan);
+      if (scan.verdict === 'nguy_co_lua_dao') {
+        phishingCount += 1;
+      } else if (email.category === 'Hóa đơn' || email.extractedEvent?.kind === 'bill') {
+        billCount += 1;
+      } else if (email.extractedEvent && email.proposalStatus === 'pending') {
+        scheduleCount += 1;
+      } else {
+        newsletterCount += 1;
+      }
+    });
+
+    return {
+      phishingMap,
+      scheduleCount,
+      billCount,
+      phishingCount,
+      newsletterCount,
+      actionableTotal: scheduleCount + billCount + phishingCount
+    };
+  }, [allEmails]);
+
+  async function handleRunAutopilot() {
+    if (runningAutopilot || !workspace?.runEmailAutopilotBatch) return;
+    setRunningAutopilot(true);
+    setError('');
+    setMessage('');
+    playSound('send');
+    try {
+      const res = await workspace.runEmailAutopilotBatch({ quarantinePhishing: true });
+      playSound('success');
+      const summaryMsg =
+        res?.summary ||
+        `Đã đồng bộ ${res?.createdSchedules?.length || 0} lịch hẹn, ${res?.createdNotes?.length || 0} hóa đơn và cách ly ${res?.quarantinedIds?.length || 0} email lừa đảo.`;
+      setMessage(summaryMsg);
+      showSuccess(summaryMsg);
+      if (onScheduleCreated && (res?.createdSchedules?.length || 0) > 0) {
+        onScheduleCreated(res.createdSchedules[0]);
+      }
+    } catch (err) {
+      playSound('warning');
+      const msg = err?.message || 'Không thể chạy Email Autopilot.';
+      setError(msg);
+      showError(msg);
+    } finally {
+      setRunningAutopilot(false);
+    }
+  }
+
   return (
     <div className="card">
       <div className="card-title">
@@ -660,6 +728,45 @@ export default function EmailTriageSection({
       )}
 
       {!compact && (
+        <div className="autopilot-banner" data-testid="email-autopilot-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: 14 }}>
+                <Sparkles size={15} style={{ color: 'var(--primary-ink)' }} />
+                <span>Email Autopilot (Tự gom · Đồng bộ · Cách ly Phishing)</span>
+              </div>
+              <div className="autopilot-buckets">
+                <span className="pill pill-work">Lịch hẹn ({autopilotStats.scheduleCount})</span>
+                <span className="pill pill-invoice">Hóa đơn ({autopilotStats.billCount})</span>
+                <span className="pill pill-important">
+                  Cảnh báo lừa đảo ({autopilotStats.phishingCount})
+                </span>
+                <span className="pill pill-info">Bản tin ({autopilotStats.newsletterCount})</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid="email-autopilot-sync-btn"
+              data-sound="none"
+              onClick={handleRunAutopilot}
+              disabled={runningAutopilot || autopilotStats.actionableTotal === 0}
+            >
+              {runningAutopilot ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+              <span>
+                {runningAutopilot
+                  ? 'Đang đồng bộ...'
+                  : autopilotStats.actionableTotal > 0
+                  ? `Đồng bộ Autopilot (${autopilotStats.actionableTotal})`
+                  : 'Đã đồng bộ sạch'}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!compact && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
           <div className="filter-pills">
             {CATEGORIES.map((cat) => {
@@ -722,6 +829,8 @@ export default function EmailTriageSection({
             const priorityMeta = PRIORITY_LABELS[email.priority] || PRIORITY_LABELS.normal;
             const catClass = CATEGORY_PILL_CLASS[email.category] || 'pill-info';
             const isPending = email.proposalStatus === 'pending' && email.extractedEvent;
+            const phishingScan = autopilotStats.phishingMap.get(email.id);
+            const isPhishing = phishingScan?.verdict === 'nguy_co_lua_dao';
 
             return (
               <div
@@ -731,13 +840,22 @@ export default function EmailTriageSection({
                   flexDirection: 'column',
                   alignItems: 'stretch',
                   gap: 9,
-                  borderColor: isPending ? 'rgba(245, 158, 11, 0.42)' : undefined
+                  borderColor: isPhishing
+                    ? 'rgba(225, 29, 72, 0.48)'
+                    : isPending
+                    ? 'rgba(245, 158, 11, 0.42)'
+                    : undefined
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 7 }}>
                       <span className={`pill ${catClass}`}>{email.category || 'Khác'}</span>
+                      {isPhishing && (
+                        <span className="pill pill-important" data-testid="email-phishing-badge">
+                          <ShieldAlert size={12} /> Nguy cơ lừa đảo {phishingScan.riskScore}% · Edge AI
+                        </span>
+                      )}
                       <span className="muted" style={{ fontSize: 12, color: priorityMeta.color, fontWeight: 500 }}>
                         • {priorityMeta.label}
                       </span>

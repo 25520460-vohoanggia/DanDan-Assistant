@@ -12,10 +12,12 @@ import {
   RotateCcw,
   Maximize2,
   X,
-  Loader2
+  Loader2,
+  ShieldCheck
 } from 'lucide-react';
 import { api } from '../api';
 import { cleanDisplayName, formatVnd } from '../utils/labels';
+import { edgeAiEngine } from '../services/edgeAiEngine';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import AiOrb from './AiOrb';
@@ -72,6 +74,8 @@ export default function AiCommandOverlay({
   const [showChart, setShowChart] = useState(false);
   const [activeBarIdx, setActiveBarIdx] = useState(0);
   const [spawning, setSpawning] = useState(false);
+  const [lastPiiRedaction, setLastPiiRedaction] = useState(null);
+  const [edgeRagMatches, setEdgeRagMatches] = useState([]);
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
   const prevOpenRef = useRef(false);
@@ -92,6 +96,8 @@ export default function AiCommandOverlay({
     setUserPrompt('');
     setShowChart(false);
     setInputText('');
+    setLastPiiRedaction(null);
+    setEdgeRagMatches([]);
   }
 
   useEffect(() => {
@@ -178,6 +184,10 @@ export default function AiCommandOverlay({
     const clean = String(rawText || '').trim();
     if (!clean || loading) return;
 
+    const piiResult = edgeAiEngine.redactPii(clean);
+    setLastPiiRedaction(piiResult.count > 0 ? piiResult : null);
+    setEdgeRagMatches([]);
+
     setUserPrompt(clean);
     setPhase('active');
     setLoading(true);
@@ -189,7 +199,14 @@ export default function AiCommandOverlay({
     setActiveBarIdx(0);
 
     try {
-      const res = await api.aiCommand({ text: clean });
+      const [ragRes, res] = await Promise.all([
+        edgeAiEngine.semanticSearch(clean, 'notes', 2).catch(() => ({ matches: [] })),
+        api.aiCommand({ text: piiResult.redactedText || clean })
+      ]);
+      const topMatches = (ragRes?.matches || [])
+        .filter((m) => m.score >= 0.34)
+        .map((m) => ({ ...m, elapsedMs: ragRes.elapsedMs || 2 }));
+      setEdgeRagMatches(topMatches);
       setPlan(res);
       const hasAlert =
         Boolean(res?.blocked) ||
@@ -510,6 +527,23 @@ export default function AiCommandOverlay({
                     >
                       {userPrompt}
                     </motion.div>
+
+                    {lastPiiRedaction?.count > 0 && (
+                      <div className="pii-shield-pill orb-dark-pill" data-testid="orb-pii-shield-badge">
+                        <ShieldCheck size={13} />
+                        <span>
+                          Khiên Edge: Đã ẩn danh {lastPiiRedaction.count} thông tin nhạy cảm trước khi gửi Cloud
+                        </span>
+                      </div>
+                    )}
+
+                    {edgeRagMatches.length > 0 && (
+                      <div className="edge-rag-mini" data-testid="orb-edge-rag-chip">
+                        <span>
+                          Edge Vector · {Math.round(edgeRagMatches[0].score * 100)}% khớp “{edgeRagMatches[0].meta?.title || 'Ghi chú'}” · {edgeRagMatches[0].elapsedMs}ms tại máy
+                        </span>
+                      </div>
+                    )}
 
                     {loading ? (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#94A3B8', fontSize: 13.5 }}>
