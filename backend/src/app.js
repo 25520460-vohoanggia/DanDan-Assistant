@@ -15,6 +15,7 @@ import { createNotesRouter } from './routes/notes.js';
 import { createAiRouter } from './routes/ai.js';
 import { createDemoRouter } from './routes/demo.js';
 import { createWorkspaceRouter } from './routes/workspace.js';
+import { createBriefRouter } from './routes/brief.js';
 import { createStage2Scheduler } from './services/schedulerService.js';
 import {
   createSqlStore,
@@ -108,6 +109,7 @@ export async function createApp({
   });
 
   app.use('/api/workspace', createWorkspaceRouter(store, requireAuth));
+  app.use('/api/brief', createBriefRouter(store, requireAuth));
   app.use('/api/auth', createAuthRouter(store, jwtSecret, requireAuth));
   app.use('/api/schedules', createSchedulesRouter(store, requireAuth));
   app.use('/api/timers', createTimersRouter(store, requireAuth));

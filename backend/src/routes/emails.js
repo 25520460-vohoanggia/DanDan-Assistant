@@ -1,7 +1,8 @@
 import express from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
-import { mapEmailMessage, mapSchedule } from '../store.js';
+import { mapEmailMessage, mapPersonalNote, mapSchedule } from '../store.js';
 import { decryptSecret, encryptSecret } from '../services/cryptoService.js';
+import { detectScheduleConflict } from '../services/aiAgentService.js';
 import {
   EMAIL_CATEGORIES,
   IMAP_PROVIDER_PRESETS,
@@ -491,6 +492,183 @@ export function createEmailsRouter(store, requireAuth) {
 
       const updatedEmail = await store.updateEmailProposalStatus(req.user, id, 'dismissed', null);
       return res.json({ email: toEmailDto(updatedEmail) });
+    })
+  );
+
+  function evaluateEmailAutopilotBucket(email, existingSchedules = []) {
+    const blob = `${email.sender || ''} ${email.subject || ''} ${email.snippet || ''} ${email.body || ''}`.toLowerCase();
+    const suspiciousDomain = /(\.xyz|\.top|\.click|\.vip|\.icu|\.apk\b|vcb-xacthuc|momo-xacthuc|m0m0)/i.test(blob);
+    const phishingIntent = /(khóa tài khoản|khóa ví|xác thực sinh trắc học|sau 2 giờ|\[khẩn\]|cưỡng chế)/.test(blob) && /(http|xyz|top|otp|cccd)/.test(blob);
+
+    if (suspiciousDomain || phishingIntent) {
+      return {
+        bucket: 'phishing',
+        phishingRiskScore: suspiciousDomain ? 94 : 82,
+        reasons: ['Tên miền đáng ngờ / Đe dọa khóa tài khoản yêu cầu xác thực'],
+        conflict: null
+      };
+    }
+
+    const isBill =
+      email.category === 'Hóa đơn' ||
+      email.extractedEvent?.kind === 'bill' ||
+      /(cước internet|hóa đơn|tiền điện|thanh toán.*\d+[\.,]?\d*\s*(đ|vnd|k))/i.test(blob);
+
+    if (isBill) {
+      return {
+        bucket: 'bills',
+        phishingRiskScore: 5,
+        reasons: [],
+        conflict: null
+      };
+    }
+
+    if (email.extractedEvent && email.extractedEvent.startTime) {
+      const conflict = detectScheduleConflict(
+        {
+          title: email.extractedEvent.title || email.subject,
+          startTime: email.extractedEvent.startTime,
+          endTime: email.extractedEvent.endTime || null
+        },
+        existingSchedules
+      );
+      return {
+        bucket: 'schedules',
+        phishingRiskScore: 5,
+        reasons: [],
+        conflict
+      };
+    }
+
+    return {
+      bucket: 'newsletters',
+      phishingRiskScore: 5,
+      reasons: [],
+      conflict: null
+    };
+  }
+
+  router.post(
+    '/autopilot-sync',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const commit = Boolean(req.body?.commit);
+      const quarantinePhishing = req.body?.quarantinePhishing !== false;
+      const requestedIds = Array.isArray(req.body?.emailIds)
+        ? new Set(req.body.emailIds.map((v) => Number(v)))
+        : null;
+
+      const [emailRows, scheduleRows] = await Promise.all([
+        store.listEmailMessages(req.user, { limit: 60, includeArchived: false }),
+        store.listSchedules(req.user)
+      ]);
+
+      const activeEmails = (emailRows || []).map(toEmailDto);
+      const existingSchedules = (scheduleRows || []).map(mapSchedule);
+
+      const buckets = {
+        schedules: [],
+        bills: [],
+        phishing: [],
+        newsletters: []
+      };
+
+      activeEmails.forEach((email) => {
+        const evalMeta = evaluateEmailAutopilotBucket(email, existingSchedules);
+        buckets[evalMeta.bucket].push({
+          ...email,
+          autopilot: evalMeta
+        });
+      });
+
+      const counts = {
+        schedules: buckets.schedules.length,
+        pendingSchedules: buckets.schedules.filter((e) => e.proposalStatus === 'pending').length,
+        bills: buckets.bills.length,
+        pendingBills: buckets.bills.filter((e) => e.proposalStatus !== 'confirmed').length,
+        phishing: buckets.phishing.length,
+        newsletters: buckets.newsletters.length
+      };
+
+      if (!commit) {
+        return res.json({
+          committed: false,
+          buckets,
+          counts
+        });
+      }
+
+      const shouldInclude = (email) => !requestedIds || requestedIds.has(Number(email.id));
+
+      const scheduleTargets = buckets.schedules.filter(
+        (e) => e.proposalStatus === 'pending' && e.extractedEvent?.startTime && shouldInclude(e)
+      );
+      const billTargets = buckets.bills.filter(
+        (e) => e.proposalStatus !== 'confirmed' && shouldInclude(e)
+      );
+      const phishingTargets = quarantinePhishing
+        ? buckets.phishing.filter((e) => !e.isArchived && shouldInclude(e))
+        : [];
+
+      const createdSchedules = [];
+      const createdNotes = [];
+      const updatedEmails = [];
+      const quarantinedIds = [];
+
+      await Promise.all([
+        ...scheduleTargets.map(async (email) => {
+          const ev = email.extractedEvent;
+          const rawCat = ev.category || 'work';
+          const category = VALID_EVENT_CATEGORIES.includes(rawCat) ? rawCat : 'work';
+          const createdSched = await store.createSchedule(req.user, {
+            title: String(ev.title || email.subject).trim().slice(0, 160),
+            description: `Email Autopilot từ ${email.sender}: ${email.subject}`,
+            startTime: new Date(ev.startTime).toISOString(),
+            endTime: ev.endTime ? new Date(ev.endTime).toISOString() : null,
+            category,
+            priority: VALID_PRIORITIES.includes(ev.priority) ? ev.priority : 'important_urgent',
+            reminderMinutes: 15
+          });
+          const mappedSched = mapSchedule(createdSched);
+          createdSchedules.push(mappedSched);
+
+          const updatedRow = await store.updateEmailProposalStatus(req.user, email.id, 'confirmed', createdSched.id);
+          if (updatedRow) updatedEmails.push(toEmailDto(updatedRow));
+        }),
+        ...billTargets.map(async (email) => {
+          const ev = email.extractedEvent || {};
+          const billTitle = String(ev.title || email.subject).trim().slice(0, 160);
+          const createdNoteRow = await store.createNote(req.user, {
+            title: billTitle,
+            content: `${email.snippet || email.body || ''}\nNguồn email: ${email.sender}`.trim(),
+            category: 'deadline',
+            dueAt: ev.startTime && !Number.isNaN(Date.parse(ev.startTime)) ? new Date(ev.startTime).toISOString() : null,
+            isPinned: true,
+            isDone: false,
+            tags: ['hóa đơn', 'email-autopilot']
+          });
+          createdNotes.push(mapPersonalNote(createdNoteRow));
+
+          const updatedRow = await store.updateEmailProposalStatus(req.user, email.id, 'confirmed', null);
+          if (updatedRow) updatedEmails.push(toEmailDto(updatedRow));
+        }),
+        ...phishingTargets.map(async (email) => {
+          await store.updateEmailProposalStatus(req.user, email.id, 'dismissed', null);
+          const archivedRow = await store.updateEmailArchive(req.user, email.id, true);
+          quarantinedIds.push(email.id);
+          if (archivedRow) updatedEmails.push(toEmailDto(archivedRow));
+        })
+      ]);
+
+      return res.json({
+        committed: true,
+        createdSchedules,
+        createdNotes,
+        updatedEmails,
+        quarantinedIds,
+        counts,
+        summary: `Đã thêm ${createdSchedules.length} lịch hẹn, ${createdNotes.length} hạn đóng cước và cách ly ${quarantinedIds.length} email lừa đảo.`
+      });
     })
   );
 

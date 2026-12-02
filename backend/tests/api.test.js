@@ -1009,6 +1009,60 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
     assert.equal(resetRes.data.ok, true);
   });
 
+  it('serves Morning Brief, persists watchlist, and executes Email Autopilot batch sync', async () => {
+    // 1. Morning Brief + Watchlist persistence
+    const briefRes = await req('/api/brief/morning');
+    assert.equal(briefRes.status, 200);
+    assert.ok(Array.isArray(briefRes.data.articles) && briefRes.data.articles.length >= 4);
+    assert.equal(briefRes.data.digestBullets?.length, 3);
+    assert.ok(Array.isArray(briefRes.data.watchlist) && briefRes.data.watchlist.length >= 1);
+
+    const watchPut = await req('/api/brief/watchlist', {
+      method: 'PUT',
+      body: JSON.stringify({ watchlist: ['vn-index', 'fpt'] })
+    });
+    assert.equal(watchPut.status, 200);
+    assert.deepEqual(watchPut.data.watchlist, ['vn-index', 'fpt']);
+
+    const briefAfter = await req('/api/brief/morning');
+    assert.equal(briefAfter.status, 200);
+    assert.deepEqual(briefAfter.data.watchlist, ['vn-index', 'fpt']);
+
+    // 2. Guest seed contains 5 realistic emails including phishing sample
+    const emailsBefore = await req('/api/emails');
+    assert.equal(emailsBefore.status, 200);
+    assert.equal(emailsBefore.data.emails.length, 5);
+    assert.ok(emailsBefore.data.emails.some((e) => String(e.sender).includes('vcb-xacthuc-247.xyz')));
+
+    // 3. Autopilot preview classifies into 4 buckets with conflict detection
+    const previewRes = await req('/api/emails/autopilot-sync', {
+      method: 'POST',
+      body: JSON.stringify({ commit: false })
+    });
+    assert.equal(previewRes.status, 200);
+    assert.equal(previewRes.data.committed, false);
+    assert.ok(previewRes.data.counts.phishing >= 1);
+    assert.ok(previewRes.data.counts.bills >= 1);
+    assert.ok(previewRes.data.counts.schedules >= 1);
+    const conflictItem = previewRes.data.buckets.schedules.find((s) => s.autopilot?.conflict?.hasConflict);
+    assert.ok(conflictItem, 'Expected TechDay 14:30 invite to detect conflict with advisor meeting');
+
+    // 4. Commit batch sync persists created schedules, bill notes, and quarantines phishing email
+    const commitRes = await req('/api/emails/autopilot-sync', {
+      method: 'POST',
+      body: JSON.stringify({ commit: true, quarantinePhishing: true })
+    });
+    assert.equal(commitRes.status, 200);
+    assert.equal(commitRes.data.committed, true);
+    assert.ok(commitRes.data.createdSchedules.length >= 2);
+    assert.ok(commitRes.data.createdNotes.length >= 1);
+    assert.ok(commitRes.data.quarantinedIds.length >= 1);
+
+    const activeAfter = await req('/api/emails');
+    assert.equal(activeAfter.status, 200);
+    assert.ok(!activeAfter.data.emails.some((e) => String(e.sender).includes('vcb-xacthuc-247.xyz')));
+  });
+
   it('rejects ephemeral SQLite fallback when VERCEL=1 lacks cloud DB config', async () => {
     const prevVercel = process.env.VERCEL;
     const prevSqlite = process.env.USE_LOCAL_SQLITE;

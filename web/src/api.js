@@ -349,5 +349,17 @@ export const api = {
   getHealthDaily: () => request('/api/health-lifestyle/daily'),
   logHealth: (payload) => request('/api/health-lifestyle/log', { method: 'POST', body: JSON.stringify(payload) }),
   getHealthRecent: (days = 7) => request(`/api/health-lifestyle/recent?days=${days}`),
-  getLifestyleAdvice: () => request('/api/health-lifestyle/lifestyle-advice')
+  getLifestyleAdvice: () => request('/api/health-lifestyle/lifestyle-advice'),
+
+  // --- Hybrid Edge + Cloud Morning Brief & Email Autopilot ---
+  getMorningBrief: (topics = []) => {
+    const qs = Array.isArray(topics) && topics.length > 0 ? `?topics=${encodeURIComponent(topics.join(','))}` : '';
+    return request(`/api/brief/morning${qs}`);
+  },
+  synthesizeMorningBrief: (payload) =>
+    request('/api/brief/synthesize', { method: 'POST', body: JSON.stringify(payload || {}) }),
+  updateMorningWatchlist: (watchlist) =>
+    request('/api/brief/watchlist', { method: 'PUT', body: JSON.stringify({ watchlist }) }),
+  emailAutopilotSync: (payload) =>
+    request('/api/emails/autopilot-sync', { method: 'POST', body: JSON.stringify(payload || {}) })
 };
