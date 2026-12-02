@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Cpu, ShieldCheck, Lock, Database, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { useEdgeAi } from '../services/edgeAiEngine';
 import { useSound } from './SoundProvider';
 import { SPRINGS } from './MotionPrimitives';
@@ -30,36 +30,34 @@ export default function EdgeAiStatusPill() {
     };
   }, [open]);
 
-  const statusText =
-    edge.status === 'loading'
-      ? `Đang tải ${edge.progress}%`
-      : edge.status === 'ready'
-      ? `Edge AI · ${edge.backend}`
-      : 'Edge AI · Sẵn sàng';
-
-  const statusDotClass =
-    edge.status === 'loading'
-      ? 'status-dot is-syncing'
-      : 'status-dot';
+  const isLoading = edge.status === 'loading';
+  const statusLabel = isLoading
+    ? `Đang nạp (${edge.progress}%)`
+    : `Sẵn sàng (${edge.backend})`;
+  const buttonTooltip = isLoading
+    ? `AI tại máy · Đang tải ${edge.progress}%`
+    : 'AI tại máy · Sẵn sàng';
 
   return (
     <div ref={wrapRef} className="edge-pill-wrap">
       <button
         type="button"
-        className="edge-status-pill"
+        className="circle-icon-btn edge-icon-btn"
         data-testid="edge-ai-status-pill"
         data-sound="none"
         aria-expanded={open}
-        aria-label="Kiểm tra hệ thống Edge AI"
-        title="Kiến trúc Hybrid Edge + Cloud AI"
+        aria-label={buttonTooltip}
+        title={buttonTooltip}
         onClick={() => {
           playSound(open ? 'toggleOff' : 'toggleOn');
           setOpen((prev) => !prev);
         }}
       >
-        <span className={statusDotClass} aria-hidden="true" />
-        <Cpu size={15} aria-hidden="true" />
-        <span className="edge-status-label desktop-only">{statusText}</span>
+        <ShieldCheck size={16} aria-hidden="true" />
+        <span
+          className={`edge-live-dot ${isLoading ? 'is-loading' : ''}`}
+          aria-hidden="true"
+        />
       </button>
 
       <AnimatePresence>
@@ -68,7 +66,7 @@ export default function EdgeAiStatusPill() {
             className="edge-inspector-popover"
             data-testid="edge-ai-inspector"
             role="dialog"
-            aria-label="Kiến trúc Hybrid AI"
+            aria-label="Bảo vệ tại máy (Edge AI)"
             initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
@@ -76,45 +74,32 @@ export default function EdgeAiStatusPill() {
           >
             <div className="edge-inspector-head">
               <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <ShieldCheck size={16} style={{ color: 'var(--success)' }} />
-                <strong style={{ fontSize: 13.5 }}>Kiến trúc Hybrid Edge + Cloud</strong>
+                <ShieldCheck size={16} style={{ color: 'var(--success-fill)' }} />
+                <strong style={{ fontSize: 13.5 }}>Bảo vệ tại máy (Edge AI)</strong>
               </div>
-              <span className="pill pill-info" style={{ fontSize: 11 }}>
-                {edge.status === 'ready' ? edge.backend : edge.status === 'loading' ? `${edge.progress}%` : 'Sẵn sàng tại máy'}
-              </span>
             </div>
 
-            <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
-              Mô hình nhúng đa ngữ chạy trực tiếp trên Web Worker trình duyệt, kết hợp Gemini 2.5 Flash khi cần tổng hợp sâu.
-            </div>
-
-            <div className="edge-metric-grid">
-              <div className="edge-metric-cell">
-                <span className="muted">Runtime</span>
-                <strong>{edge.backend}</strong>
+            <div className="edge-kv-list">
+              <div className="edge-kv-row">
+                <span className="muted">Trạng thái</span>
+                <strong>{statusLabel}</strong>
               </div>
-              <div className="edge-metric-cell">
-                <span className="muted">Độ trễ tại máy</span>
-                <strong className="mono">{edge.lastLatencyMs > 0 ? `${edge.lastLatencyMs}ms` : '< 12ms'}</strong>
+              <div className="edge-kv-row">
+                <span className="muted">Dữ liệu đã lập chỉ mục</span>
+                <strong className="mono" data-testid="edge-vectors-count">
+                  {edge.indexedVectorsCount} mục
+                </strong>
               </div>
-              <div className="edge-metric-cell">
-                <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Database size={11} /> Vector đã lập chỉ mục
-                </span>
-                <strong className="mono" data-testid="edge-vectors-count">{edge.indexedVectorsCount}</strong>
-              </div>
-              <div className="edge-metric-cell">
-                <span className="muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <Lock size={11} /> PII ẩn danh · Lừa đảo
-                </span>
+              <div className="edge-kv-row">
+                <span className="muted">Ẩn danh &amp; Chặn</span>
                 <strong className="mono" data-testid="edge-security-counts">
-                  {edge.piiRedactedCount} · {edge.scamsBlockedCount}
+                  {edge.piiRedactedCount} PII · {edge.scamsBlockedCount} cảnh báo
                 </strong>
               </div>
             </div>
 
-            <div className="edge-model-id mono">
-              {edge.modelId} · q8 (WebGPU/WASM)
+            <div className="edge-model-caption mono" title={edge.modelId}>
+              {edge.modelId}
             </div>
 
             <button
@@ -127,18 +112,18 @@ export default function EdgeAiStatusPill() {
                 playSound('nav');
                 edge.loadModel();
               }}
-              disabled={edge.status === 'loading'}
+              disabled={isLoading}
             >
               {edge.status === 'ready' ? (
                 <>
-                  <CheckCircle2 size={14} style={{ color: 'var(--success)' }} /> Mô hình Edge đã sẵn sàng
+                  <CheckCircle2 size={14} style={{ color: 'var(--success-fill)' }} /> Mô hình đã sẵn sàng
                 </>
               ) : (
                 <>
-                  <RefreshCw size={14} className={edge.status === 'loading' ? 'spin' : ''} />
-                  {edge.status === 'loading'
-                    ? `Đang nạp trọng số (${edge.progress}%)`
-                    : 'Tải / Kiểm tra mô hình Edge'}
+                  <RefreshCw size={14} className={isLoading ? 'spin' : ''} />
+                  {isLoading
+                    ? `Đang nạp (${edge.progress}%)`
+                    : 'Kiểm tra mô hình'}
                 </>
               )}
             </button>

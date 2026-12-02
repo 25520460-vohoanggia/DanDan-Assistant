@@ -1852,6 +1852,17 @@ p {
   pointer-events: none;
 }
 
+@media (max-width: 1023px) {
+  .toast-viewport {
+    top: 68px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
+
 .toast-item {
   width: 100%;
   pointer-events: auto;
@@ -2164,39 +2175,41 @@ p {
   }
 }
 
-/* ==================== Hybrid Edge AI, Morning Brief, Autopilot & Scam Shield ==================== */
+/* ==================== Hybrid Edge AI, Morning Brief, Email & Scam Shield ==================== */
 .edge-pill-wrap {
   position: relative;
 }
 
-.edge-status-pill {
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-surface);
-  color: var(--text);
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: var(--shadow-sm);
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+.edge-icon-btn {
+  position: relative;
 }
 
-.edge-status-pill:hover {
-  border-color: var(--primary);
-  background: var(--bg-elevated);
+.edge-live-dot {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--success-fill);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+.edge-live-dot.is-loading {
+  background: var(--warning);
+  animation: edgeDotPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes edgeDotPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.3); opacity: 0.45; }
 }
 
 .edge-inspector-popover {
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 320px;
+  width: min(332px, calc(100vw - 24px));
   padding: 14px;
   border-radius: 18px;
   background: var(--bg-surface);
@@ -2213,36 +2226,37 @@ p {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
-.edge-metric-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.edge-metric-cell {
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+.edge-kv-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 11.5px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  overflow: hidden;
 }
 
-.edge-metric-cell strong {
-  font-size: 13px;
+.edge-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.edge-kv-row + .edge-kv-row {
+  border-top: 1px solid var(--divider);
+}
+
+.edge-kv-row strong {
+  font-size: 12px;
   color: var(--text);
 }
 
-.edge-model-id {
-  padding: 6px 9px;
-  border-radius: 9px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+.edge-model-caption {
   font-size: 11px;
   color: var(--muted);
   overflow: hidden;
@@ -2285,10 +2299,10 @@ p {
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .edge-rag-header {
@@ -2296,14 +2310,14 @@ p {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--primary-ink);
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .edge-rag-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .edge-rag-item {
@@ -2311,7 +2325,6 @@ p {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
   font-size: 12.5px;
 }
 
@@ -2329,16 +2342,15 @@ p {
 .brief-hero-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   border: 1px solid var(--border-strong);
 }
 
-.brief-hero-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+.brief-digest-heading {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.01em;
 }
 
 .brief-digest-list {
@@ -2396,21 +2408,102 @@ p {
   to { transform: scaleY(1); }
 }
 
+.brief-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brief-cat-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.brief-cat-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.brief-cat-tab {
+  position: relative;
+  min-height: 34px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease;
+}
+
+.brief-cat-tab.active {
+  color: var(--obsidian-text);
+}
+
+.brief-cat-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-pill);
+  background: var(--obsidian-pill);
+  z-index: 0;
+}
+
+.brief-watchlist-wrap {
+  position: relative;
+}
+
+.brief-watchlist-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(340px, calc(100vw - 24px));
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brief-watchlist-popover-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
 .watchlist-strip {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .watchlist-chip {
-  min-height: 36px;
-  padding: 0 13px;
+  min-height: 34px;
+  padding: 0 11px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-strong);
   background: var(--bg-elevated);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   cursor: pointer;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
@@ -2443,8 +2536,45 @@ p {
 .brief-article-meta {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.brief-article-source-line {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.brief-meta-source {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.brief-meta-sentiment {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+
+.semantic-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted);
+  display: inline-block;
+}
+
+.semantic-dot.is-positive { background: var(--success-fill); }
+.semantic-dot.is-caution { background: var(--warning); }
+.semantic-dot.is-neutral { background: var(--primary); }
+
+.brief-relevance-text {
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .brief-article-title {
@@ -2453,24 +2583,20 @@ p {
   line-height: 1.38;
   margin: 0;
   color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.brief-ticker-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: auto;
-}
-
-.tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
+.brief-article-takeaway {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .brief-article-actions {
@@ -2478,23 +2604,407 @@ p {
   align-items: center;
   gap: 6px;
   padding-top: 8px;
+  margin-top: auto;
   border-top: 1px solid var(--divider);
   flex-wrap: wrap;
 }
 
-.autopilot-banner {
-  padding: 13px 15px;
-  border-radius: 16px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-strong);
-  margin-bottom: 14px;
+.brief-ext-link {
+  margin-left: auto;
 }
 
-.autopilot-buckets {
+/* Email Triage Decluttered */
+.email-summary-bar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.email-summary-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.email-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.email-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  justify-content: flex-end;
+}
+
+.email-search-wrap {
+  position: relative;
+  flex: 0 1 220px;
+  min-width: 150px;
+}
+
+.email-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.email-search-input {
+  padding-left: 32px;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+.email-options-wrap {
+  position: relative;
+}
+
+.email-options-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(240px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.email-option-item {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease;
+}
+
+.email-option-item:hover {
+  background: var(--bg-elevated);
+}
+
+.email-drawer-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.email-list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.email-row-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.email-row-card.is-phishing {
+  border-color: rgba(225, 29, 72, 0.35);
+}
+
+.email-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.email-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.email-sender {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.email-time {
+  font-size: 11.5px;
+}
+
+.email-single-tag {
+  font-size: 11px;
+  padding: 2px 8px;
+  min-height: auto;
+}
+
+.email-row-icon-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.icon-action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.icon-action-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+.icon-action-btn.is-danger:hover {
+  color: var(--danger);
+}
+
+.email-subject {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.email-preview {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.email-proposal-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.email-row-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--divider);
+  font-size: 12.5px;
+}
+
+.email-row-footer.is-phishing {
+  color: var(--danger);
+}
+
+.email-footer-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.email-proposal-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 460px;
+}
+
+.email-footer-actions {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 8px;
+}
+
+.email-edit-form {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.email-edit-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 120px 120px;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .email-edit-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .email-proposal-summary {
+    white-space: normal;
+  }
+  .icon-action-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Scam Shield Panel */
+.scam-sample-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.scam-sample-link {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: var(--primary-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scam-sample-link:hover {
+  text-decoration: underline;
+}
+
+.scam-verdict-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.scam-score-value {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.scam-findings-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.scam-finding-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+}
+
+.scam-finding-row + .scam-finding-row {
+  border-top: 1px solid var(--divider);
+}
+
+.scam-finding-title {
+  font-weight: 600;
+  color: var(--text);
+  flex: 1;
+}
+
+.scam-finding-meta {
+  font-size: 11px;
+}
+
+.scam-url-callout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(225, 29, 72, 0.08);
+  border: 1px solid rgba(225, 29, 72, 0.24);
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.scam-url-callout code {
+  word-break: break-all;
+}
+
+.scam-privacy-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #047857;
+}
+
+.scam-actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scam-action-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.scam-verdict-footer {
+  font-size: 11px;
+  padding-top: 6px;
+  margin-top: auto;
+  border-top: 1px solid var(--divider);
+}
+
+.scam-cloud-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,7 +7,6 @@ import {
   Wallet,
   ShieldCheck,
   AlertTriangle,
-  Sparkles,
   ArrowRight,
   Loader2,
   Plus
@@ -230,7 +229,7 @@ export default function TodayHub({
               onClick={handleSeedDemo}
               disabled={seedingDemo}
             >
-              {seedingDemo ? <Loader2 size={14} className="spin" /> : <Sparkles size={14} />}
+              {seedingDemo ? <Loader2 size={14} className="spin" /> : <Plus size={14} />}
               {seedingDemo ? 'Đang nạp dữ liệu mẫu...' : 'Nạp dữ liệu mẫu để trải nghiệm'}
             </button>
           </div>
@@ -403,12 +402,10 @@ export default function TodayHub({
 
       {/* Row 2: Core Pillar 3 (Personal Info Vault) + Live 3-Pillar Diagnostic */}
       <section className="today-quick-bar card-elevated" data-testid="today-hybrid-strip">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span className="pill pill-info" style={{ fontSize: 11.5 }}>
-            <Sparkles size={12} /> Bản tin sáng &amp; Khiên AI
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <strong style={{ fontSize: 13.5, color: 'var(--text)' }}>Truy cập nhanh</strong>
           <span className="muted" style={{ fontSize: 12.5 }}>
-            Cập nhật Công nghệ · Chứng khoán, đồng bộ Email Autopilot và quét lừa đảo tại máy.
+            Bản tin sáng và kiểm tra tin nhắn lừa đảo.
           </span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

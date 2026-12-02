@@ -13,8 +13,7 @@ import {
   Layers,
   LayoutGrid,
   X,
-  Loader2,
-  Cpu
+  Loader2
 } from 'lucide-react';
 import { api } from '../api';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -187,12 +186,16 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
     ...(askAnswer?.matchedNoteIds || []),
     ...((edgeRagResult?.matches || []).filter((m) => m.score >= 0.32).map((m) => m.id))
   ]);
+  const activeEmailCount = useMemo(
+    () => (workspace?.emails || []).filter((e) => !e.isArchived).length,
+    [workspace?.emails]
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <header className="page-header">
         <h1 className="editorial-heading" style={{ fontSize: 'clamp(24px, 2.5vw, 30px)' }}>
-          Hộp thư &amp; Ghi chú AI
+          Hộp thư &amp; Ghi chú
         </h1>
 
         <div className="segmented" role="tablist" aria-label="Ghi chú và hộp thư">
@@ -210,7 +213,7 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
           >
             {subTab === 'notes' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
             <StickyNote size={15} />
-            <span>Ghi chú Vector AI ({notes.length})</span>
+            <span>Ghi chú ({notes.length})</span>
           </button>
           <button
             type="button"
@@ -226,12 +229,11 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
           >
             {subTab === 'email' && <SlidingPill layoutId="inbox-tab-pill" className="segmented-active-pill" />}
             <Mail size={15} />
-            <span>Email Autopilot</span>
+            <span>{activeEmailCount > 0 ? `Hộp thư (${activeEmailCount})` : 'Hộp thư'}</span>
           </button>
         </div>
       </header>
 
-      <AnimatePresence mode="wait" initial={false}>
       {subTab === 'notes' ? (
         <motion.div
           key="inbox-notes-pane"
@@ -271,17 +273,17 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
             {edgeRagResult?.matches?.length > 0 && (
               <div className="edge-rag-results" data-testid="notes-edge-rag-results">
                 <div className="edge-rag-header">
-                  <Cpu size={13} />
+                  <Search size={13} />
                   <span>
-                    Local Vector RAG ({edgeRagResult.engine === 'edge-onnx' ? 'ONNX MiniLM' : 'Edge Vector'}) · {edgeRagResult.elapsedMs}ms tại máy
+                    Tìm thấy trong ghi chú · {edgeRagResult.elapsedMs}ms
                   </span>
                 </div>
                 <div className="edge-rag-list">
                   {edgeRagResult.matches.map((m) => (
                     <div key={m.id} className="edge-rag-item">
                       <span style={{ fontWeight: 600 }}>{m.meta?.title || `Ghi chú #${m.id}`}</span>
-                      <span className="pill pill-info mono" style={{ fontSize: 11 }}>
-                        Edge Vector · {Math.round(m.score * 100)}% khớp ngữ nghĩa
+                      <span className="muted mono" style={{ fontSize: 11.5 }}>
+                        {Math.round(m.score * 100)}%
                       </span>
                     </div>
                   ))}
@@ -557,13 +559,11 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
           key="inbox-email-pane"
           initial={reduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
           transition={{ duration: reduced ? 0.01 : 0.18 }}
         >
           <EmailTriageSection />
         </motion.div>
       )}
-      </AnimatePresence>
 
       {/* Clean New Note Modal */}
       <AnimatePresence>

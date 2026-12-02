@@ -173,7 +173,7 @@ export default function FinanceView({ initialSubTab = 'cashflow', initialShieldT
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       <header className="page-header">
-        <h1 className="page-title">Tài chính &amp; Khiên AI</h1>
+        <h1 className="page-title">Tài chính</h1>
 
         <div className="segmented" role="tablist" aria-label="Tài chính và bảo vệ ví">
           <button

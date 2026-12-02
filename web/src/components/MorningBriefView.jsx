@@ -1,33 +1,48 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Newspaper,
   Volume2,
   Square,
-  Sparkles,
   BookmarkPlus,
   CalendarPlus,
   ExternalLink,
   RefreshCw,
-  TrendingUp,
-  Cpu,
-  ShieldCheck,
-  Loader2
+  ChevronDown,
+  Loader2,
+  Check
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { api } from '../api';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { edgeAiEngine } from '../services/edgeAiEngine';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
-import { SpotlightCard, StaggerGrid, StaggerItem, SPRINGS } from './MotionPrimitives';
+import { SlidingPill, SpotlightCard, StaggerGrid, StaggerItem, SPRINGS } from './MotionPrimitives';
 
-const CATEGORY_FILTERS = ['Tất cả', 'Công nghệ & AI', 'Chứng khoán & Vĩ mô', 'Fintech & Thanh toán'];
+const CATEGORY_TABS = [
+  { id: 'Tất cả', label: 'Tất cả' },
+  { id: 'Công nghệ & AI', label: 'Công nghệ' },
+  { id: 'Chứng khoán & Vĩ mô', label: 'Chứng khoán' },
+  { id: 'Fintech & Thanh toán', label: 'Fintech' }
+];
 
-const SENTIMENT_CLASS = {
-  'Tích cực': 'pill-work',
-  'Thận trọng': 'pill-invoice',
-  'Trung lập': 'pill-info'
+const SENTIMENT_DOT_CLASS = {
+  'Tích cực': 'is-positive',
+  'Thận trọng': 'is-caution',
+  'Trung lập': 'is-neutral'
 };
+
+function formatVietnameseDateShort() {
+  try {
+    const raw = new Intl.DateTimeFormat('vi-VN', {
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit'
+    }).format(new Date());
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  } catch {
+    return 'Hôm nay';
+  }
+}
 
 export default function MorningBriefView() {
   const workspace = useWorkspace();
@@ -41,7 +56,28 @@ export default function MorningBriefView() {
   const [categoryFilter, setCategoryFilter] = useState('Tất cả');
   const [speaking, setSpeaking] = useState(false);
   const [edgeScores, setEdgeScores] = useState({});
-  const [rerankEngine, setRerankEngine] = useState('edge-local');
+  const [watchlistOpen, setWatchlistOpen] = useState(false);
+  const watchlistRef = useRef(null);
+
+  const dateCaption = useMemo(() => formatVietnameseDateShort(), []);
+
+  useEffect(() => {
+    if (!watchlistOpen) return undefined;
+    function onOutside(e) {
+      if (watchlistRef.current && !watchlistRef.current.contains(e.target)) {
+        setWatchlistOpen(false);
+      }
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') setWatchlistOpen(false);
+    }
+    window.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [watchlistOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,7 +135,6 @@ export default function MorningBriefView() {
         map[m.id] = m.score;
       });
       setEdgeScores(map);
-      setRerankEngine(res?.engine || 'edge-local');
     }
     rankArticles();
     return () => {
@@ -151,7 +186,7 @@ export default function MorningBriefView() {
     const next = exists ? watchlist.filter((t) => t !== topicId) : [...watchlist, topicId];
     if (next.length === 0) {
       playSound('warning');
-      showError('Cần giữ tối thiểu 1 chủ đề trong danh mục quan tâm.');
+      showError('Cần giữ tối thiểu 1 chủ đề quan tâm.');
       return;
     }
     playSound(exists ? 'toggleOff' : 'toggleOn');
@@ -175,10 +210,10 @@ export default function MorningBriefView() {
         updatedAt: res.synthesizedAt || new Date().toISOString()
       }));
       playSound('success');
-      showSuccess('Đã cập nhật tổng hợp bản tin sáng.');
+      showSuccess('Đã cập nhật bản tin sáng.');
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể tổng hợp lại bản tin.');
+      showError(err.message || 'Không thể cập nhật bản tin.');
     } finally {
       setSynthesizing(false);
     }
@@ -213,52 +248,28 @@ export default function MorningBriefView() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <header className="page-header">
         <div>
           <h1 className="editorial-heading" style={{ fontSize: 'clamp(24px, 2.5vw, 30px)' }}>
             Bản tin sáng
           </h1>
-          <p className="muted" style={{ fontSize: 13.5, marginTop: 4 }}>
-            Tổng hợp Công nghệ · Chứng khoán · An toàn Fintech, xếp hạng trực tiếp bằng Edge Vector tại máy.
+          <p className="muted" style={{ fontSize: 13, marginTop: 3 }}>
+            {dateCaption}
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          data-testid="brief-refresh-btn"
-          data-sound="none"
-          onClick={handleResynthesize}
-          disabled={synthesizing || loading}
-        >
-          {synthesizing ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
-          <span>{synthesizing ? 'Đang tổng hợp...' : 'Tổng hợp lại'}</span>
-        </button>
-      </header>
-
-      {/* Hero Executive Audio Brief Card */}
-      <SpotlightCard as="section" className="brief-hero-card" data-testid="morning-brief-hero">
-        <div className="brief-hero-top">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-            <span className="pill pill-info" style={{ fontSize: 11.5 }}>
-              <Sparkles size={12} /> DanDan Executive Digest
-            </span>
-            <span className="pill pill-work" style={{ fontSize: 11.5 }}>
-              <Cpu size={12} /> {rerankEngine === 'edge-onnx' ? 'ONNX MiniLM Rerank' : 'Edge Vector Rerank'}
-            </span>
-          </div>
-
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
-            className={`btn ${speaking ? 'btn-primary' : 'btn-secondary'} btn-sm`}
+            className="btn btn-primary btn-sm"
             data-testid="brief-audio-toggle"
             data-sound="none"
             onClick={toggleAudioBrief}
             aria-pressed={speaking}
           >
             {speaking ? <Square size={14} /> : <Volume2 size={14} />}
-            <span>{speaking ? 'Dừng đọc' : 'Nghe bản tin sáng'}</span>
+            <span>{speaking ? 'Dừng đọc' : 'Nghe bản tin'}</span>
             {speaking && !reduced && (
               <span className="audio-eq-bars" aria-hidden="true">
                 <span />
@@ -268,11 +279,29 @@ export default function MorningBriefView() {
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            className="circle-icon-btn"
+            data-testid="brief-refresh-btn"
+            data-sound="none"
+            aria-label="Cập nhật bản tin"
+            title="Cập nhật bản tin"
+            onClick={handleResynthesize}
+            disabled={synthesizing || loading}
+          >
+            <RefreshCw size={15} className={synthesizing ? 'spin' : ''} />
+          </button>
         </div>
+      </header>
+
+      {/* Clean 3-point summary card */}
+      <SpotlightCard as="section" className="card brief-hero-card" data-testid="morning-brief-hero">
+        <div className="brief-digest-heading">Tóm tắt sáng nay</div>
 
         {loading ? (
-          <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 0' }}>
-            <Loader2 size={15} className="spin" /> Đang tải bản tin thị trường &amp; công nghệ...
+          <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0' }}>
+            <Loader2 size={15} className="spin" /> Đang tải bản tin...
           </div>
         ) : (
           <ul className="brief-digest-list" data-testid="brief-digest-bullets">
@@ -286,60 +315,91 @@ export default function MorningBriefView() {
         )}
       </SpotlightCard>
 
-      {/* Watchlist & Market Pulse Strip */}
-      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14 }}>
-            <TrendingUp size={16} style={{ color: 'var(--primary-ink)' }} />
-            <span>Danh mục quan tâm (Watchlist)</span>
-          </div>
-          <span className="muted" style={{ fontSize: 12 }}>
-            Chạm để ưu tiên bài viết phù hợp ngay lập tức tại máy (0ms)
-          </span>
-        </div>
-
-        <div className="watchlist-strip" data-testid="brief-watchlist-strip">
-          {availableWatchlist.map((topic) => {
-            const active = watchlist.includes(topic.id);
+      {/* Single slim horizontal toolbar: category tabs + watchlist popover */}
+      <div className="brief-toolbar">
+        <div className="brief-cat-tabs" role="tablist" aria-label="Danh mục bản tin">
+          {CATEGORY_TABS.map((cat) => {
+            const active = categoryFilter === cat.id;
             return (
               <button
-                key={topic.id}
+                key={cat.id}
                 type="button"
-                data-testid={`watchlist-chip-${topic.id}`}
+                role="tab"
+                aria-selected={active}
                 data-sound="none"
-                className={`watchlist-chip ${active ? 'active' : ''}`}
-                aria-pressed={active}
-                onClick={() => handleToggleTopic(topic.id)}
+                className={`brief-cat-tab ${active ? 'active' : ''}`}
+                onClick={() => {
+                  if (!active) playSound('nav');
+                  setCategoryFilter(cat.id);
+                }}
               >
-                <span>{topic.label}</span>
+                {active && <SlidingPill layoutId="brief-cat-pill" className="brief-cat-pill" />}
+                <span style={{ position: 'relative', zIndex: 1 }}>{cat.label}</span>
               </button>
             );
           })}
         </div>
 
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', borderTop: '1px solid var(--divider)', paddingTop: 10 }}>
-          {CATEGORY_FILTERS.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`btn btn-sm ${categoryFilter === cat ? 'btn-primary' : 'btn-ghost'}`}
-              data-sound="none"
-              onClick={() => {
-                playSound('nav');
-                setCategoryFilter(cat);
-              }}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </section>
+        <div ref={watchlistRef} className="brief-watchlist-wrap">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="brief-watchlist-toggle"
+            data-sound="none"
+            aria-expanded={watchlistOpen}
+            onClick={() => {
+              playSound('tap');
+              setWatchlistOpen((v) => !v);
+            }}
+          >
+            <span>Quan tâm ({watchlist.length})</span>
+            <ChevronDown size={14} style={{ transform: watchlistOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.16s ease' }} />
+          </button>
 
-      {/* Editorial News Bento Grid */}
+          <AnimatePresence>
+            {watchlistOpen && (
+              <motion.div
+                className="brief-watchlist-popover"
+                data-testid="brief-watchlist-strip"
+                role="dialog"
+                aria-label="Chủ đề quan tâm"
+                initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 4 }}
+                transition={reduced ? { duration: 0.01 } : SPRINGS.snappy}
+              >
+                <div className="brief-watchlist-popover-title">Chủ đề ưu tiên</div>
+                <div className="watchlist-strip">
+                  {availableWatchlist.map((topic) => {
+                    const active = watchlist.includes(topic.id);
+                    return (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        data-testid={`watchlist-chip-${topic.id}`}
+                        data-sound="none"
+                        className={`watchlist-chip ${active ? 'active' : ''}`}
+                        aria-pressed={active}
+                        onClick={() => handleToggleTopic(topic.id)}
+                      >
+                        {active && <Check size={12} aria-hidden="true" />}
+                        <span>{topic.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Magazine-grade 2-col article cards */}
       <StaggerGrid className="brief-grid" stagger={0.04} data-testid="morning-brief-grid">
         {rankedArticles.map((article, idx) => {
           const score = Number(edgeScores[article.id] || 0);
-          const isWatchlistMatch = score >= 0.24 || idx < 2;
+          const showScore = score > 0.5;
+          const dotClass = SENTIMENT_DOT_CLASS[article.sentiment] || 'is-neutral';
           return (
             <StaggerItem key={article.id}>
               <motion.article
@@ -348,30 +408,23 @@ export default function MorningBriefView() {
                 transition={SPRINGS.snappy}
               >
                 <div className="brief-article-meta">
-                  <span className="pill pill-info" style={{ fontSize: 11 }}>{article.source}</span>
-                  <span className={`pill ${SENTIMENT_CLASS[article.sentiment] || 'pill-info'}`} style={{ fontSize: 11 }}>
-                    {article.sentiment}
-                  </span>
-                  {isWatchlistMatch && (
-                    <span className="pill pill-work" style={{ fontSize: 11 }}>
-                      <ShieldCheck size={11} /> Khớp danh mục quan tâm
+                  <div className="brief-article-source-line">
+                    <span className="brief-meta-source">{article.source}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="brief-meta-sentiment">
+                      <span className={`semantic-dot ${dotClass}`} aria-hidden="true" />
+                      <span>{article.sentiment}</span>
+                    </span>
+                  </div>
+                  {showScore && (
+                    <span className="muted mono brief-relevance-text">
+                      {Math.round(score * 100)}% liên quan
                     </span>
                   )}
                 </div>
 
                 <h3 className="brief-article-title">{article.title}</h3>
-                <p className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>{article.takeaway}</p>
-
-                <div className="brief-ticker-row">
-                  {(article.tickers || []).map((tk) => (
-                    <span key={tk} className="tag mono">{tk}</span>
-                  ))}
-                  {score > 0.12 && (
-                    <span className="muted mono" style={{ fontSize: 11, marginLeft: 'auto' }}>
-                      {Math.round(score * 100)}% phù hợp
-                    </span>
-                  )}
-                </div>
+                <p className="muted brief-article-takeaway">{article.takeaway}</p>
 
                 <div className="brief-article-actions">
                   <button
@@ -390,15 +443,16 @@ export default function MorningBriefView() {
                     data-sound="none"
                     onClick={() => handleScheduleRead(article)}
                   >
-                    <CalendarPlus size={14} /> Đặt lịch đọc
+                    <CalendarPlus size={14} /> Đặt lịch
                   </button>
                   {article.url && (
                     <a
                       href={article.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="btn btn-ghost btn-sm"
-                      aria-label={`Đọc bài ${article.title}`}
+                      className="btn btn-ghost btn-sm brief-ext-link"
+                      aria-label={`Mở bài viết ${article.title}`}
+                      title="Đọc bài gốc"
                     >
                       <ExternalLink size={14} />
                     </a>

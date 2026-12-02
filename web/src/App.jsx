@@ -35,7 +35,7 @@ const NAV_ITEMS = [
   { id: 'brief', label: 'Bản tin sáng', mobileLabel: 'Bản tin', icon: Newspaper },
   { id: 'assistant', label: 'DanDan', mobileLabel: 'DanDan', icon: MessageSquare },
   { id: 'schedule', label: 'Lịch & Tập trung', mobileLabel: 'Lịch', icon: CalendarClock },
-  { id: 'finance', label: 'Tài chính & Khiên AI', mobileLabel: 'Tài chính', icon: Wallet },
+  { id: 'finance', label: 'Tài chính', mobileLabel: 'Tài chính', icon: Wallet },
   { id: 'inbox', label: 'Hộp thư & Ghi chú', mobileLabel: 'Hộp thư', icon: Mail }
 ];
 
@@ -449,7 +449,6 @@ function AppShell() {
         </header>
 
         <main className="main-content">
-          <AnimatePresence mode="wait" initial={false}>
             {activeTab === 'today' && (
               <PageTransition key="today">
                 <TodayHub
@@ -509,7 +508,6 @@ function AppShell() {
                 <InboxNotesView notes={notes} initialSubTab={inboxSubTab} />
               </PageTransition>
             )}
-          </AnimatePresence>
         </main>
       </div>
 
