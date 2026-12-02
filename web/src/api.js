@@ -361,5 +361,32 @@ export const api = {
   updateMorningWatchlist: (watchlist) =>
     request('/api/brief/watchlist', { method: 'PUT', body: JSON.stringify({ watchlist }) }),
   emailAutopilotSync: (payload) =>
-    request('/api/emails/autopilot-sync', { method: 'POST', body: JSON.stringify(payload || {}) })
+    request('/api/emails/autopilot-sync', { method: 'POST', body: JSON.stringify(payload || {}) }),
+
+  // --- Focus Fishing (Pomodoro Game) ---
+  getFishingState: () => request('/api/fishing/state'),
+  updateFishingProfile: (payload) =>
+    request('/api/fishing/profile', { method: 'PATCH', body: JSON.stringify(payload || {}) }),
+  startFishingSession: (payload) =>
+    request('/api/fishing/sessions/start', { method: 'POST', body: JSON.stringify(payload || {}) }),
+  pauseFishingSession: (id, reason = 'manual', options = {}) =>
+    request(`/api/fishing/sessions/${encodeURIComponent(id)}/pause`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+      ...options
+    }),
+  resumeFishingSession: (id) =>
+    request(`/api/fishing/sessions/${encodeURIComponent(id)}/resume`, { method: 'POST', body: JSON.stringify({}) }),
+  resetFishingSession: (id) =>
+    request(`/api/fishing/sessions/${encodeURIComponent(id)}/reset`, { method: 'POST', body: JSON.stringify({}) }),
+  clearFishingHistory: () =>
+    request('/api/fishing/history', { method: 'DELETE' }),
+  tickFishingSession: (id) =>
+    request(`/api/fishing/sessions/${encodeURIComponent(id)}/tick`, { method: 'POST', body: JSON.stringify({}) }),
+  completeFishingSession: (id) =>
+    request(`/api/fishing/sessions/${encodeURIComponent(id)}/complete`, { method: 'POST', body: JSON.stringify({}) }),
+  buyFishingItem: (itemId) =>
+    request('/api/fishing/shop/buy', { method: 'POST', body: JSON.stringify({ itemId }) }),
+  equipFishingItem: (itemId) =>
+    request('/api/fishing/shop/equip', { method: 'POST', body: JSON.stringify({ itemId }) })
 };

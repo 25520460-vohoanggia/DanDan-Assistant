@@ -234,7 +234,42 @@ export const mobileApi = {
   logHealth: (payload) =>
     request('/api/health-lifestyle/log', { method: 'POST', body: JSON.stringify(payload) }),
   getHealthRecent: (days = 7) =>
-    request(`/api/health-lifestyle/recent${buildQuery({ days })}`)
+    request(`/api/health-lifestyle/recent${buildQuery({ days })}`),
+
+  // Focus Fishing (shared 1:1 with Web account data)
+  getFishingState: () => request('/api/fishing/state'),
+  updateFishingProfile: (payload) =>
+    request('/api/fishing/profile', { method: 'PATCH', body: JSON.stringify(payload) }),
+  startFishingSession: ({ durationMinutes, label = '' } = {}) =>
+    request('/api/fishing/sessions/start', {
+      method: 'POST',
+      body: JSON.stringify({ durationMinutes, label })
+    }),
+  pauseFishingSession: (id, reason = 'manual') =>
+    request(`/api/fishing/sessions/${id}/pause`, {
+      method: 'POST',
+      body: JSON.stringify({ reason })
+    }),
+  resumeFishingSession: (id) =>
+    request(`/api/fishing/sessions/${id}/resume`, { method: 'POST' }),
+  resetFishingSession: (id) =>
+    request(`/api/fishing/sessions/${id}/reset`, { method: 'POST' }),
+  tickFishingSession: (id) =>
+    request(`/api/fishing/sessions/${id}/tick`, { method: 'POST' }),
+  completeFishingSession: (id) =>
+    request(`/api/fishing/sessions/${id}/complete`, { method: 'POST' }),
+  clearFishingHistory: () =>
+    request('/api/fishing/history', { method: 'DELETE' }),
+  buyFishingItem: (itemId) =>
+    request('/api/fishing/shop/buy', {
+      method: 'POST',
+      body: JSON.stringify({ itemId })
+    }),
+  equipFishingItem: (itemId) =>
+    request('/api/fishing/shop/equip', {
+      method: 'POST',
+      body: JSON.stringify({ itemId })
+    })
 };
 
 export async function flushOfflineQueue() {

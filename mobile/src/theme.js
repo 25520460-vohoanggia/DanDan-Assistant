@@ -2,17 +2,17 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, StyleSheet, View } from 'react-native';
 
-export const APP_FONT = Platform.OS === 'android' ? 'Roboto' : 'System';
-const THEME_STORAGE_KEY = 'life_os_custom_color';
-export const DEFAULT_THEME_HEX = '#7c3aed';
+export const APP_FONT = Platform.OS === 'android' ? 'sans-serif' : 'System';
+export const MONO_FONT = Platform.OS === 'android' ? 'monospace' : 'Courier';
+const THEME_STORAGE_KEY = 'dandan_mobile_theme_hex';
+export const DEFAULT_THEME_HEX = '#b04462'; // DanDan Blush primary ink
 
 export const THEME_PRESETS = [
-  { id: 'lavender', name: 'Lavender', hex: '#7c3aed' },
+  { id: 'blush', name: 'Blush Ceramic', hex: '#b04462' },
+  { id: 'ceramic', name: 'Obsidian Ceramic', hex: '#141619' },
   { id: 'sky', name: 'Sky Blue', hex: '#0284c7' },
-  { id: 'sakura', name: 'Sakura Pink', hex: '#db2777' },
-  { id: 'mint', name: 'Mint', hex: '#059669' },
-  { id: 'peach', name: 'Peach', hex: '#ea580c' },
-  { id: 'indigo', name: 'Cobalt', hex: '#4f46e5' }
+  { id: 'mint', name: 'Sage Mint', hex: '#15803d' },
+  { id: 'peach', name: 'Warm Amber', hex: '#d97706' }
 ];
 
 export function normalizeHex(input) {
@@ -113,112 +113,133 @@ export function getContrastRatio(hexA, hexB) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+// DanDan Web Ceramic & Blush Palette (light-first, crisp hairlines, obsidian primary pills)
 export const COLORS = {
-  bg: '#f3f0ff',
-  bgSoft: '#eef6ff',
-  surface: '#ffffff',
-  card: 'rgba(255, 255, 255, 0.92)',
-  glassCard: 'rgba(255, 255, 255, 0.80)',
-  glassStrong: 'rgba(255, 255, 255, 0.94)',
-  glassSoft: 'rgba(255, 255, 255, 0.62)',
-  glassInput: 'rgba(255, 255, 255, 0.88)',
-  glassBorder: 'rgba(255, 255, 255, 0.96)',
-  violetBorder: 'rgba(124, 58, 237, 0.24)',
-  subtleBorder: 'rgba(167, 139, 250, 0.34)',
+  bg: '#FCF7F8',
+  bgSoft: '#F9EFF2',
+  bgElevated: '#F4F2F3',
+  surface: '#FFFFFF',
+  card: '#FFFFFF',
+  glassCard: '#FFFFFF',
+  glassStrong: '#FFFFFF',
+  glassSoft: '#F9EFF2',
+  glassInput: '#F7F5F6',
+  glassBorder: 'rgba(24, 22, 26, 0.08)',
+  violetBorder: 'rgba(176, 68, 98, 0.24)',
+  subtleBorder: 'rgba(24, 22, 26, 0.11)',
 
-  text: '#1e1b4b',
-  muted: '#4c4870',
-  textMuted: '#4c4870',
-  textSecondary: '#4c4870',
-  subtle: '#6b678f',
-  placeholder: '#6b678f',
+  text: '#18161A',
+  muted: '#685760',
+  textMuted: '#685760',
+  textSecondary: '#685760',
+  subtle: '#78656E',
+  placeholder: '#8A7A82',
 
-  primary: '#7c3aed',
-  primaryInk: '#7c3aed',
-  onPrimary: '#ffffff',
-  primaryLight: '#a78bfa',
-  primarySoft: 'rgba(124, 58, 237, 0.12)',
+  obsidian: '#18161A',
+  obsidianText: '#FFFFFF',
 
-  sky: '#0284c7',
-  skySoft: 'rgba(56, 189, 248, 0.16)',
+  primary: '#B04462',
+  primaryInk: '#B04462',
+  onPrimary: '#FFFFFF',
+  primaryLight: '#F4C6D3',
+  primarySoft: 'rgba(194, 89, 117, 0.12)',
 
-  pink: '#db2777',
-  pinkSoft: 'rgba(244, 114, 182, 0.16)',
+  sky: '#0284C7',
+  skySoft: 'rgba(2, 132, 199, 0.10)',
 
-  mint: '#059669',
-  mintSoft: 'rgba(16, 185, 129, 0.15)',
+  pink: '#C25975',
+  pinkSoft: 'rgba(194, 89, 117, 0.12)',
 
-  rose: '#be123c',
-  roseSoft: 'rgba(244, 63, 94, 0.14)',
+  mint: '#15803D',
+  mintSoft: 'rgba(22, 163, 74, 0.11)',
 
-  amber: '#b45309',
-  amberSoft: 'rgba(245, 158, 11, 0.16)'
+  rose: '#BE123C',
+  roseSoft: 'rgba(225, 29, 72, 0.10)',
+
+  amber: '#B45309',
+  amberSoft: 'rgba(217, 119, 6, 0.11)'
 };
 
 export function buildMobilePalette(customHex) {
-  const primary = normalizeHex(customHex) || DEFAULT_THEME_HEX;
-  const rgb = hexToRgb(primary);
+  const accent = normalizeHex(customHex) || DEFAULT_THEME_HEX;
+  const isPureCeramic = accent === '#141619' || accent === '#18161a';
+  const rgb = hexToRgb(accent);
   const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
-  const onPrimary = getContrastRatio('#ffffff', primary) >= 4.5 ? '#ffffff' : '#1e1b4b';
-  const primaryInk =
-    getContrastRatio(primary, '#eef2ff') >= 4.5
-      ? primary
-      : hslToHex(hsl.h, Math.min(92, Math.max(hsl.s, 45)), 34);
-  const bg = hslToHex(hsl.h, Math.min(68, Math.max(24, hsl.s)), 96);
+  const onPrimary = getContrastRatio('#ffffff', accent) >= 4.5 ? '#ffffff' : '#18161a';
+  const bg = isPureCeramic
+    ? '#F5F6F5'
+    : accent === DEFAULT_THEME_HEX
+      ? '#FCF7F8'
+      : hslToHex(hsl.h, Math.min(48, Math.max(16, hsl.s)), 97);
+  const bgElevated = isPureCeramic
+    ? '#F1F2F1'
+    : accent === DEFAULT_THEME_HEX
+      ? '#F9EFF2'
+      : hslToHex(hsl.h, Math.min(44, Math.max(14, hsl.s)), 94);
 
   return {
     ...COLORS,
     bg,
-    surface: '#ffffff',
-    card: 'rgba(255, 255, 255, 0.94)',
+    bgSoft: bgElevated,
+    bgElevated,
+    glassSoft: bgElevated,
+    glassInput: '#F6F5F6',
+    surface: '#FFFFFF',
+    card: '#FFFFFF',
     textMuted: COLORS.muted,
     textSecondary: COLORS.muted,
-    primary,
-    primaryInk,
+    primary: accent,
+    primaryInk: accent,
     onPrimary,
-    primaryLight: hslToHex(hsl.h, Math.min(88, hsl.s), 74),
-    primarySoft: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.13)`,
-    violetBorder: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.28)`,
-    subtleBorder: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.22)`,
-    orbPrimary: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.36)`,
+    primaryLight: hslToHex(hsl.h, Math.min(72, hsl.s), 82),
+    primarySoft: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.11)`,
+    violetBorder: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.24)`,
+    subtleBorder: 'rgba(24, 22, 26, 0.10)',
+    orbPrimary: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14)`,
     hsl
   };
 }
 
 export const SHADOW_GLASS = Platform.select({
   ios: {
-    shadowColor: '#5b21b6',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 18
+    shadowColor: '#18161A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 12
   },
   android: {
-    elevation: 4
+    elevation: 2
   },
   default: {}
 });
 
+export const CERAMIC_SHADOW = SHADOW_GLASS;
+
 export const GLASS_CARD = {
-  backgroundColor: COLORS.glassCard,
-  borderRadius: 22,
-  borderWidth: 1.5,
-  borderColor: COLORS.glassBorder,
+  backgroundColor: '#FFFFFF',
+  borderRadius: 20,
+  borderWidth: 1,
+  borderColor: 'rgba(24, 22, 26, 0.08)',
   padding: 16,
-  marginBottom: 14,
+  marginBottom: 12,
   ...SHADOW_GLASS
 };
 
+export const CERAMIC_CARD = GLASS_CARD;
+
 export const GLASS_INPUT = {
-  backgroundColor: COLORS.glassInput,
+  backgroundColor: '#F6F5F6',
   borderWidth: 1,
-  borderColor: COLORS.subtleBorder,
-  borderRadius: 15,
+  borderColor: 'rgba(24, 22, 26, 0.10)',
+  borderRadius: 14,
   paddingHorizontal: 14,
-  paddingVertical: 12,
+  paddingVertical: 11,
   color: COLORS.text,
   fontSize: 15,
   fontFamily: APP_FONT
 };
+
+export const CERAMIC_INPUT = GLASS_INPUT;
 
 const ThemeContext = createContext({
   themeColor: DEFAULT_THEME_HEX,
@@ -265,48 +286,28 @@ export function AuroraBackground() {
   const { colors } = useAppTheme();
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]} pointerEvents="none">
-      <View style={[styles.orbLavender, { backgroundColor: colors.orbPrimary || 'rgba(196, 181, 253, 0.48)' }]} />
-      <View style={styles.orbSky} />
-      <View style={styles.orbPink} />
-      <View style={styles.orbMint} />
+      <View style={[styles.orbTopRight, { backgroundColor: colors.orbPrimary || 'rgba(194, 89, 117, 0.14)' }]} />
+      <View style={styles.orbBottomLeft} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  orbLavender: {
+  orbTopRight: {
     position: 'absolute',
-    top: -90,
-    left: -70,
-    width: 280,
-    height: 280,
-    borderRadius: 140
+    top: -110,
+    right: -80,
+    width: 300,
+    height: 300,
+    borderRadius: 150
   },
-  orbSky: {
+  orbBottomLeft: {
     position: 'absolute',
-    top: 40,
-    right: -85,
-    width: 250,
-    height: 250,
-    borderRadius: 125,
-    backgroundColor: 'rgba(165, 243, 252, 0.55)'
-  },
-  orbPink: {
-    position: 'absolute',
-    bottom: -70,
-    right: -40,
+    bottom: -90,
+    left: -90,
     width: 260,
     height: 260,
     borderRadius: 130,
-    backgroundColor: 'rgba(251, 207, 232, 0.55)'
-  },
-  orbMint: {
-    position: 'absolute',
-    bottom: 90,
-    left: -90,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: 'rgba(167, 243, 208, 0.35)'
+    backgroundColor: 'rgba(244, 198, 211, 0.18)'
   }
 });

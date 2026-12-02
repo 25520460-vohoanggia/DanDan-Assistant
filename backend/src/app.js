@@ -16,6 +16,7 @@ import { createAiRouter } from './routes/ai.js';
 import { createDemoRouter } from './routes/demo.js';
 import { createWorkspaceRouter } from './routes/workspace.js';
 import { createBriefRouter } from './routes/brief.js';
+import { createFishingRouter } from './routes/fishing.js';
 import { createStage2Scheduler } from './services/schedulerService.js';
 import {
   createSqlStore,
@@ -122,6 +123,7 @@ export async function createApp({
   app.use('/api/notes', createNotesRouter(store, requireAuth));
   app.use('/api/ai', createAiRouter(store, requireAuth));
   app.use('/api/demo', createDemoRouter(store, requireAuth));
+  app.use('/api/fishing', createFishingRouter(store, requireAuth));
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint không tồn tại.' });

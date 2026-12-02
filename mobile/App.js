@@ -45,26 +45,25 @@ import {
 import AuthScreen from './src/screens/AuthScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
-import TimersScreen from './src/screens/TimersScreen';
+import FocusFishingScreen from './src/screens/FocusFishingScreen';
 import NewsScreen from './src/screens/NewsScreen';
 import EmailScreen from './src/screens/EmailScreen';
 import FinanceScreen from './src/screens/FinanceScreen';
 import HealthScreen from './src/screens/HealthScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ChatbotScreen from './src/screens/ChatbotScreen';
-
-const DRAWER_WIDTH = Math.min(280, Math.round(Dimensions.get('window').width * 0.78));
+import NavGlyph from './src/components/NavGlyph';
 
 const MENU_ITEMS = [
-  { id: 'home', label: 'Tổng quan', title: 'Tổng quan', icon: '🏠', desc: 'Thời tiết & tóm tắt' },
-  { id: 'chatbot', label: 'Trợ lý AI', title: 'Trợ lý AI Thông minh (Offline NLP)', icon: '🤖', desc: 'Lịch, ví, email offline' },
-  { id: 'timers', label: 'Tập trung', title: 'Tập trung & Xây tổ kiến', icon: '🎯', desc: 'Pomodoro tha mồi về tổ' },
-  { id: 'schedules', label: 'Lịch hẹn', title: 'Lịch hẹn & Công việc', icon: '📅', desc: 'Quản lý lịch trình' },
-  { id: 'finance', label: 'Thu chi & Ví', title: 'Thu chi & Ví điện tử', icon: '💰', desc: 'MoMo, VCB, ZaloPay' },
-  { id: 'health', label: 'Sức khỏe AI', title: 'Sức khỏe & Giấc ngủ AI', icon: '🩺', desc: 'Bước chân & giấc ngủ' },
-  { id: 'news', label: 'Tin tức AI', title: 'Tin tức AI tổng hợp', icon: '📰', desc: 'Bản tin AI 4h/lần' },
-  { id: 'emails', label: 'Hộp thư AI', title: 'Hộp thư & Email', icon: '✉️', desc: 'Phân loại email tự động' },
-  { id: 'settings', label: 'Cài đặt', title: 'Cài đặt & Đồng bộ', icon: '⚙️', desc: 'Offline SQLite & Cloud' }
+  { id: 'home', glyph: 'today', label: 'Hôm nay', title: 'DanDan · Hôm nay', desc: 'Thời tiết, Focus Fishing & lịch' },
+  { id: 'chatbot', glyph: 'assistant', label: 'Trợ lý AI', title: 'DanDan AI', desc: 'Trò chuyện & thao tác nhanh' },
+  { id: 'timers', glyph: 'focus', label: 'Tập trung', title: 'Focus Fishing', desc: 'Câu cá tập trung & nhận FP' },
+  { id: 'schedules', glyph: 'schedule', label: 'Lịch hẹn', title: 'Lịch hẹn', desc: 'Quản lý lịch trình & nhắc nhở' },
+  { id: 'finance', glyph: 'finance', label: 'Thu chi & Ví', title: 'Thu chi & Ví', desc: 'MoMo, VCB, ZaloPay' },
+  { id: 'health', glyph: 'today', label: 'Sức khỏe AI', title: 'Sức khỏe AI', desc: 'Bước chân & giấc ngủ' },
+  { id: 'news', glyph: 'assistant', label: 'Tin tức AI', title: 'Tin tức AI', desc: 'Bản tin AI tổng hợp' },
+  { id: 'emails', glyph: 'more', label: 'Hộp thư AI', title: 'Hộp thư AI', desc: 'Phân loại & trích xuất lịch' },
+  { id: 'settings', glyph: 'more', label: 'Cài đặt', title: 'Cài đặt & Đồng bộ', desc: 'Tài khoản, Server & Giao diện' }
 ];
 
 Notifications.setNotificationHandler({
@@ -83,6 +82,7 @@ function MainApp() {
   const [weather, setWeather] = useState(null);
   const [schedules, setSchedules] = useState([]);
   const [timers, setTimers] = useState([]);
+  const [fishingProfile, setFishingProfile] = useState(null);
   const [pendingEmailCount, setPendingEmailCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
@@ -184,12 +184,13 @@ function MainApp() {
       const queueRes = await flushOfflineQueue();
       setPendingQueueCount(queueRes.remaining);
 
-      const [meRes, weatherRes, schedRes, timerRes, emailRes] = await Promise.all([
+      const [meRes, weatherRes, schedRes, timerRes, emailRes, fishingRes] = await Promise.all([
         mobileApi.getMe(),
         mobileApi.getWeather(),
         mobileApi.getSchedules(),
         mobileApi.getTimers(),
-        mobileApi.fetchEmails({ proposalStatus: 'pending' }).catch(() => ({ pendingEventCount: 0 }))
+        mobileApi.fetchEmails({ proposalStatus: 'pending' }).catch(() => ({ pendingEventCount: 0 })),
+        mobileApi.getFishingState().catch(() => ({ profile: null }))
       ]);
 
       const syncedAt = new Date().toISOString();
@@ -197,6 +198,7 @@ function MainApp() {
       setWeather(weatherRes.weather);
       setSchedules(schedRes.schedules || []);
       setTimers(timerRes.timers || []);
+      if (fishingRes?.profile) setFishingProfile(fishingRes.profile);
       setPendingEmailCount(emailRes?.pendingEventCount ?? 0);
       setIsOffline(false);
       setLastSyncedAt(syncedAt);
@@ -207,6 +209,7 @@ function MainApp() {
           weather: weatherRes.weather,
           schedules: schedRes.schedules || [],
           timers: timerRes.timers || [],
+          fishingProfile: fishingRes?.profile || null,
           pendingEmailCount: emailRes?.pendingEventCount ?? 0,
           lastSyncedAt: syncedAt
         })
@@ -253,6 +256,7 @@ function MainApp() {
         if (cachedState.weather) setWeather(cachedState.weather);
         if (Array.isArray(cachedState.schedules)) setSchedules(cachedState.schedules);
         if (Array.isArray(cachedState.timers)) setTimers(cachedState.timers);
+        if (cachedState.fishingProfile) setFishingProfile(cachedState.fishingProfile);
         if (typeof cachedState.pendingEmailCount === 'number') {
           setPendingEmailCount(cachedState.pendingEmailCount);
         }
@@ -310,6 +314,7 @@ function MainApp() {
     setUser(null);
     setSchedules([]);
     setTimers([]);
+    setFishingProfile(null);
     setWeather(null);
     setPendingEmailCount(0);
     setPendingQueueCount(0);
@@ -411,9 +416,10 @@ function MainApp() {
                 user={user}
                 weather={weather}
                 schedules={schedules}
-                timers={timers}
+                fishingProfile={fishingProfile}
                 refreshing={refreshing}
                 onRefresh={() => loadAll({ force: true })}
+                onOpenFocus={() => setTab('timers')}
               />
             )}
             {tab === 'chatbot' && (
@@ -432,10 +438,11 @@ function MainApp() {
               />
             )}
             {tab === 'timers' && (
-              <TimersScreen
-                timers={timers}
-                onReload={() => loadAll({ force: true })}
-                onOfflineUpdate={handleOfflineTimersChange}
+              <FocusFishingScreen
+                isOffline={isOffline}
+                onProfileSync={(nextProfile) => {
+                  if (nextProfile) setFishingProfile(nextProfile);
+                }}
               />
             )}
             {tab === 'finance' && <FinanceScreen />}
@@ -462,86 +469,6 @@ function MainApp() {
             )}
           </View>
 
-          {/* Bottom Navigation Bar */}
-          <View style={[styles.bottomBar, { backgroundColor: colors.glassCard, borderTopColor: colors.glassBorder }]}>
-            <TouchableOpacity
-              style={styles.bottomBarItem}
-              onPress={() => setTab('home')}
-            >
-              <Text style={{ fontSize: 18 }}>🏠</Text>
-              <Text style={[styles.bottomBarLabel, { color: tab === 'home' ? colors.primary : colors.textMuted }, tab === 'home' && { fontWeight: '700' }]}>
-                Tổng quan
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.bottomBarItem}
-              onPress={() => setTab('chatbot')}
-            >
-              <Text style={{ fontSize: 18 }}>🤖</Text>
-              <Text style={[styles.bottomBarLabel, { color: tab === 'chatbot' ? colors.primary : colors.textMuted }, tab === 'chatbot' && { fontWeight: '700' }]}>
-                Trợ lý AI
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.bottomBarItem}
-              onPress={() => setTab('timers')}
-            >
-              <Text style={{ fontSize: 18 }}>🎯</Text>
-              <Text style={[styles.bottomBarLabel, { color: tab === 'timers' ? colors.primary : colors.textMuted }, tab === 'timers' && { fontWeight: '700' }]}>
-                Tập trung
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.bottomBarItem}
-              onPress={() => setTab('finance')}
-            >
-              <Text style={{ fontSize: 18 }}>💰</Text>
-              <Text style={[styles.bottomBarLabel, { color: tab === 'finance' ? colors.primary : colors.textMuted }, tab === 'finance' && { fontWeight: '700' }]}>
-                Ví
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.bottomBarItem}
-              onPress={() => setTab('health')}
-            >
-              <Text style={{ fontSize: 18 }}>🩺</Text>
-              <Text style={[styles.bottomBarLabel, { color: tab === 'health' ? colors.primary : colors.textMuted }, tab === 'health' && { fontWeight: '700' }]}>
-                Sức khỏe
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.bottomBarItem}
-              onPress={() => setTab('emails')}
-            >
-              <View style={{ position: 'relative' }}>
-                <Text style={{ fontSize: 18 }}>✉️</Text>
-                {pendingEmailCount > 0 && (
-                  <View style={styles.bottomBarBadge}>
-                    <Text style={styles.bottomBarBadgeText}>{pendingEmailCount > 9 ? '9+' : pendingEmailCount}</Text>
-                  </View>
-                )}
-              </View>
-              <Text style={[styles.bottomBarLabel, { color: tab === 'emails' ? colors.primary : colors.textMuted }, tab === 'emails' && { fontWeight: '700' }]}>
-                Email
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.bottomBarItem}
-              onPress={toggleDrawer}
-            >
-              <Text style={{ fontSize: 18 }}>☰</Text>
-              <Text style={[styles.bottomBarLabel, { color: drawerOpen ? colors.primary : colors.textMuted }, drawerOpen && { fontWeight: '700' }]}>
-                Công cụ
-              </Text>
-            </TouchableOpacity>
-          </View>
-
           {/* MỤC CÔNG CỤ SỔ XUỐNG TỪ NÚT 3 GẠCH (☰) */}
           {drawerOpen && (
             <View style={styles.dropdownOverlay} pointerEvents="box-none">
@@ -555,22 +482,22 @@ function MainApp() {
                   {
                     transform: [{ translateY: drawerTranslateY }],
                     opacity: backdropOpacity,
-                    backgroundColor: colors.surface
+                    backgroundColor: '#FFFFFF'
                   }
                 ]}
               >
                 <View style={styles.dropdownHeader}>
-                  <View style={styles.avatar}>
+                  <View style={[styles.avatar, { backgroundColor: COLORS.obsidian }]}>
                     <Text style={styles.avatarText}>
                       {(user.fullName || user.email || 'U').trim().slice(0, 1).toUpperCase()}
                     </Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.dropdownTitle, { color: colors.text }]} numberOfLines={1}>
-                      {user.fullName || 'Life OS'}
+                    <Text style={[styles.dropdownTitle, { color: COLORS.text }]} numberOfLines={1}>
+                      {user.fullName || 'DanDan'}
                     </Text>
-                    <Text style={[styles.dropdownSub, { color: colors.textMuted }]} numberOfLines={1}>
-                      Danh mục công cụ • Chạm để chuyển nhanh
+                    <Text style={[styles.dropdownSub, { color: COLORS.muted }]} numberOfLines={1}>
+                      Tài khoản dùng chung Web &amp; APK · {user.email}
                     </Text>
                   </View>
                   <TouchableOpacity onPress={closeDrawer} style={styles.dropdownCloseBtn}>
@@ -578,7 +505,7 @@ function MainApp() {
                   </TouchableOpacity>
                 </View>
 
-                <ScrollView style={{ maxHeight: 390 }} showsVerticalScrollIndicator={false}>
+                <ScrollView style={{ maxHeight: 480 }} showsVerticalScrollIndicator={false}>
                   <View style={styles.dropdownGrid}>
                     {MENU_ITEMS.map((item) => {
                       const active = tab === item.id;
@@ -589,8 +516,8 @@ function MainApp() {
                           style={[
                             styles.dropdownGridItem,
                             {
-                              backgroundColor: active ? 'rgba(99, 102, 241, 0.12)' : colors.glassCard,
-                              borderColor: active ? colors.primary : colors.glassBorder
+                              backgroundColor: active ? colors.primarySoft : COLORS.bgElevated,
+                              borderColor: active ? colors.violetBorder : COLORS.glassBorder
                             }
                           ]}
                           onPress={() => {
@@ -600,17 +527,24 @@ function MainApp() {
                           activeOpacity={0.75}
                         >
                           <View style={styles.dropdownItemTop}>
-                            <Text style={{ fontSize: 20 }}>{item.icon || '📌'}</Text>
+                            <NavGlyph name={item.glyph || 'today'} size={18} color={active ? colors.primary : COLORS.text} />
                             {badge > 0 ? (
                               <View style={styles.badge}>
                                 <Text style={styles.badgeText}>{badge > 9 ? '9+' : badge}</Text>
                               </View>
                             ) : null}
                           </View>
-                          <Text style={[styles.dropdownItemLabel, { color: active ? colors.primary : colors.text }, active && { fontWeight: '800' }]} numberOfLines={1}>
+                          <Text
+                            style={[
+                              styles.dropdownItemLabel,
+                              { color: active ? colors.primary : COLORS.text },
+                              active && { fontWeight: '800' }
+                            ]}
+                            numberOfLines={1}
+                          >
                             {item.label}
                           </Text>
-                          <Text style={[styles.dropdownItemDesc, { color: colors.textMuted }]} numberOfLines={1}>
+                          <Text style={[styles.dropdownItemDesc, { color: COLORS.muted }]} numberOfLines={1}>
                             {item.desc || ''}
                           </Text>
                         </TouchableOpacity>
@@ -675,7 +609,7 @@ const styles = StyleSheet.create({
   hamburgerLine: {
     height: 2,
     borderRadius: 2,
-    backgroundColor: COLORS.primary
+    backgroundColor: COLORS.text
   },
   hamburgerDot: {
     position: 'absolute',
@@ -862,41 +796,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.subtleBorder
   },
-  drawerFooterText: { color: COLORS.subtle, fontSize: 12, lineHeight: 17 },
-  bottomBar: {
-    height: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    borderTopWidth: 1,
-    paddingHorizontal: 4
-  },
-  bottomBarItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4
-  },
-  bottomBarLabel: {
-    fontSize: 10,
-    marginTop: 2,
-    fontWeight: '500'
-  },
-  bottomBarBadge: {
-    position: 'absolute',
-    top: -3,
-    right: -8,
-    backgroundColor: '#ef4444',
-    minWidth: 14,
-    height: 14,
-    borderRadius: 7,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3
-  },
-  bottomBarBadgeText: {
-    color: '#ffffff',
-    fontSize: 8.5,
-    fontWeight: '800'
-  }
+  drawerFooterText: { color: COLORS.subtle, fontSize: 12, lineHeight: 17 }
 });

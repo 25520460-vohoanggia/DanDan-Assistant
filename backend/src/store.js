@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { VIETNAM_CITIES } from './services/weatherService.js';
+import { DEFAULT_EQUIPPED_ITEMS } from './services/fishingService.js';
 
 export function sanitizeUser(row) {
   if (!row) return null;
@@ -915,6 +916,234 @@ export function createSqlStore(db) {
       const res = await db.run('DELETE FROM personal_notes WHERE id = ? AND user_id = ?', [id, userCtx.id]);
       return res.changes > 0;
     },
+
+    // --- Focus Fishing (Pomodoro Game) ---
+    async getOrCreateFishingProfile(userCtx) {
+      const existing = await db.get('SELECT * FROM fishing_profiles WHERE user_id = ?', [userCtx.id]);
+      if (existing) return existing;
+      const defaultEquipped = JSON.stringify(DEFAULT_EQUIPPED_ITEMS);
+      const emptyAchievements = JSON.stringify([]);
+      await db.run(
+        `INSERT INTO fishing_profiles (user_id, auth_uid, equipped_items, achievements)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id) DO NOTHING`,
+        [userCtx.id, userCtx.authUid || null, defaultEquipped, emptyAchievements]
+      );
+      return db.get('SELECT * FROM fishing_profiles WHERE user_id = ?', [userCtx.id]);
+    },
+    async updateFishingProfile(userCtx, patch = {}) {
+      const existing = await this.getOrCreateFishingProfile(userCtx);
+      const sets = [];
+      const params = [];
+      if (patch.characterGender !== undefined) {
+        sets.push('character_gender = ?');
+        params.push(patch.characterGender === 'male' ? 'male' : 'female');
+      }
+      if (patch.fpBalance !== undefined) {
+        sets.push('fp_balance = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.fpBalance) || 0)));
+      }
+      if (patch.totalValidMinutes !== undefined) {
+        sets.push('total_valid_minutes = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.totalValidMinutes) || 0)));
+      }
+      if (patch.completedSessions !== undefined) {
+        sets.push('completed_sessions = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.completedSessions) || 0)));
+      }
+      if (patch.currentStreak !== undefined) {
+        sets.push('current_streak = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.currentStreak) || 0)));
+      }
+      if (patch.dailyStreak !== undefined) {
+        sets.push('daily_streak = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.dailyStreak) || 0)));
+      }
+      if (patch.lastFocusDate !== undefined) {
+        sets.push('last_focus_date = ?');
+        params.push(patch.lastFocusDate);
+      }
+      if (patch.dailyValidMinutes !== undefined) {
+        sets.push('daily_valid_minutes = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.dailyValidMinutes) || 0)));
+      }
+      if (patch.dailyGoalDate !== undefined) {
+        sets.push('daily_goal_date = ?');
+        params.push(patch.dailyGoalDate);
+      }
+      if (patch.dailyGoalClaimed !== undefined) {
+        sets.push('daily_goal_claimed = ?');
+        params.push(patch.dailyGoalClaimed ? 1 : 0);
+      }
+      if (patch.fishingLevel !== undefined) {
+        sets.push('fishing_level = ?');
+        params.push(Math.max(1, Math.min(12, Math.floor(Number(patch.fishingLevel) || 1))));
+      }
+      if (patch.equippedItems !== undefined) {
+        sets.push('equipped_items = ?');
+        params.push(JSON.stringify(patch.equippedItems || DEFAULT_EQUIPPED_ITEMS));
+      }
+      if (patch.achievements !== undefined) {
+        sets.push('achievements = ?');
+        params.push(JSON.stringify(Array.isArray(patch.achievements) ? patch.achievements : []));
+      }
+      if (sets.length === 0) return existing;
+      sets.push('updated_at = CURRENT_TIMESTAMP');
+      params.push(userCtx.id);
+      return db.get(`UPDATE fishing_profiles SET ${sets.join(', ')} WHERE user_id = ? RETURNING *`, params);
+    },
+    async listFishingInventory(userCtx) {
+      return db.all('SELECT * FROM fishing_inventory WHERE user_id = ? ORDER BY purchased_at DESC', [userCtx.id]);
+    },
+    async addFishingInventoryItem(userCtx, { itemId, category }) {
+      await db.run(
+        `INSERT INTO fishing_inventory (user_id, auth_uid, item_id, category)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id, item_id) DO NOTHING`,
+        [userCtx.id, userCtx.authUid || null, itemId, category]
+      );
+      return db.get('SELECT * FROM fishing_inventory WHERE user_id = ? AND item_id = ?', [userCtx.id, itemId]);
+    },
+    async addFishingLedgerEntry(userCtx, { delta, balanceAfter, reason, referenceKey, description }) {
+      const row = await db.get(
+        `INSERT INTO fishing_fp_ledger (user_id, auth_uid, delta, balance_after, reason, reference_key, description)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, reference_key) DO NOTHING
+         RETURNING *`,
+        [userCtx.id, userCtx.authUid || null, delta, balanceAfter, reason, referenceKey, description || '']
+      );
+      return row || null;
+    },
+    async listFishingLedger(userCtx, limit = 30) {
+      return db.all('SELECT * FROM fishing_fp_ledger WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?', [
+        userCtx.id,
+        limit
+      ]);
+    },
+    async getActiveFishingSession(userCtx) {
+      return db.get(
+        `SELECT * FROM fishing_sessions
+         WHERE user_id = ? AND status IN ('running', 'paused')
+         ORDER BY created_at DESC, id DESC LIMIT 1`,
+        [userCtx.id]
+      );
+    },
+    async getFishingSessionById(userCtx, id) {
+      return db.get('SELECT * FROM fishing_sessions WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+    },
+    async listFishingSessions(userCtx, limit = 20) {
+      return db.all('SELECT * FROM fishing_sessions WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?', [
+        userCtx.id,
+        limit
+      ]);
+    },
+    async clearFishingHistory(userCtx) {
+      const res = await db.run(
+        `DELETE FROM fishing_sessions WHERE user_id = ? AND status IN ('completed', 'cancelled')`,
+        [userCtx.id]
+      );
+      return res.changes || 0;
+    },
+    async createFishingSession(userCtx, { mode, label, durationSeconds, startedAt }) {
+      const iso = startedAt || new Date().toISOString();
+      return db.get(
+        `INSERT INTO fishing_sessions (
+           user_id, auth_uid, mode, label, duration_seconds, status,
+           accumulated_seconds, started_at, last_resumed_at, is_interrupted,
+           reward_eligible, reward_claimed, fp_awarded, last_caught_minute, temp_catches
+         )
+         VALUES (?, ?, ?, ?, ?, 'running', 0, ?, ?, 0, 1, 0, 0, 0, ?)
+         RETURNING *`,
+        [userCtx.id, userCtx.authUid || null, mode, label, durationSeconds, iso, iso, JSON.stringify([])]
+      );
+    },
+    async updateFishingSession(userCtx, id, patch = {}) {
+      const existing = await db.get('SELECT * FROM fishing_sessions WHERE id = ? AND user_id = ?', [id, userCtx.id]);
+      if (!existing) return null;
+      const sets = [];
+      const params = [];
+      if (patch.status !== undefined) {
+        sets.push('status = ?');
+        params.push(patch.status);
+      }
+      if (patch.accumulatedSeconds !== undefined) {
+        sets.push('accumulated_seconds = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.accumulatedSeconds) || 0)));
+      }
+      if (patch.lastResumedAt !== undefined) {
+        sets.push('last_resumed_at = ?');
+        params.push(patch.lastResumedAt);
+      }
+      if (patch.pausedAt !== undefined) {
+        sets.push('paused_at = ?');
+        params.push(patch.pausedAt);
+      }
+      if (patch.completedAt !== undefined) {
+        sets.push('completed_at = ?');
+        params.push(patch.completedAt);
+      }
+      if (patch.isInterrupted !== undefined) {
+        sets.push('is_interrupted = ?');
+        params.push(patch.isInterrupted ? 1 : 0);
+      }
+      if (patch.interruptReason !== undefined) {
+        sets.push('interrupt_reason = ?');
+        params.push(String(patch.interruptReason || ''));
+      }
+      if (patch.rewardEligible !== undefined) {
+        sets.push('reward_eligible = ?');
+        params.push(patch.rewardEligible ? 1 : 0);
+      }
+      if (patch.rewardClaimed !== undefined) {
+        sets.push('reward_claimed = ?');
+        params.push(patch.rewardClaimed ? 1 : 0);
+      }
+      if (patch.fpAwarded !== undefined) {
+        sets.push('fp_awarded = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.fpAwarded) || 0)));
+      }
+      if (patch.lastCaughtMinute !== undefined) {
+        sets.push('last_caught_minute = ?');
+        params.push(Math.max(0, Math.floor(Number(patch.lastCaughtMinute) || 0)));
+      }
+      if (patch.tempCatches !== undefined) {
+        sets.push('temp_catches = ?');
+        params.push(JSON.stringify(Array.isArray(patch.tempCatches) ? patch.tempCatches : []));
+      }
+      if (sets.length === 0) return existing;
+      sets.push('updated_at = CURRENT_TIMESTAMP');
+      params.push(id, userCtx.id);
+      return db.get(`UPDATE fishing_sessions SET ${sets.join(', ')} WHERE id = ? AND user_id = ? RETURNING *`, params);
+    },
+    async addFishingCatchesBatch(userCtx, sessionId, catches = []) {
+      const inserted = [];
+      for (const c of catches) {
+        const row = await db.get(
+          `INSERT INTO fishing_catches (user_id, auth_uid, session_id, item_key, item_name, category, rarity, caught_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           RETURNING *`,
+          [
+            userCtx.id,
+            userCtx.authUid || null,
+            sessionId || null,
+            c.itemKey,
+            c.itemName,
+            c.category || 'item',
+            c.rarity || 'common',
+            c.caughtAt || new Date().toISOString()
+          ]
+        );
+        if (row) inserted.push(row);
+      }
+      return inserted;
+    },
+    async listFishingCatches(userCtx, limit = 250) {
+      return db.all('SELECT * FROM fishing_catches WHERE user_id = ? ORDER BY caught_at DESC, id DESC LIMIT ?', [
+        userCtx.id,
+        limit
+      ]);
+    },
+
     async clearUserWorkspaceData(userCtx) {
       await db.run('DELETE FROM email_messages WHERE user_id = ?', [userCtx.id]);
       await db.run('DELETE FROM schedules WHERE user_id = ?', [userCtx.id]);
@@ -922,6 +1151,11 @@ export function createSqlStore(db) {
       await db.run('DELETE FROM finance_transactions WHERE user_id = ?', [userCtx.id]);
       await db.run('DELETE FROM health_logs WHERE user_id = ?', [userCtx.id]);
       await db.run('DELETE FROM personal_notes WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM fishing_catches WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM fishing_sessions WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM fishing_inventory WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM fishing_fp_ledger WHERE user_id = ?', [userCtx.id]);
+      await db.run('DELETE FROM fishing_profiles WHERE user_id = ?', [userCtx.id]);
     }
   };
 }
@@ -1921,6 +2155,250 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
       );
       return (deleted?.length || 0) > 0;
     },
+
+    // --- Focus Fishing (Pomodoro Game) ---
+    async getOrCreateFishingProfile(userCtx) {
+      const existing = unwrap(
+        await userCtx.sb.from('fishing_profiles').select('*').eq('user_id', userCtx.id).maybeSingle()
+      );
+      if (existing) return existing;
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_profiles')
+          .upsert(
+            {
+              user_id: userCtx.id,
+              auth_uid: userCtx.authUid,
+              equipped_items: DEFAULT_EQUIPPED_ITEMS,
+              achievements: []
+            },
+            { onConflict: 'user_id' }
+          )
+          .select('*')
+          .single()
+      );
+    },
+    async updateFishingProfile(userCtx, patch = {}) {
+      await this.getOrCreateFishingProfile(userCtx);
+      const body = { updated_at: new Date().toISOString() };
+      if (patch.characterGender !== undefined) {
+        body.character_gender = patch.characterGender === 'male' ? 'male' : 'female';
+      }
+      if (patch.fpBalance !== undefined) body.fp_balance = Math.max(0, Math.floor(Number(patch.fpBalance) || 0));
+      if (patch.totalValidMinutes !== undefined) body.total_valid_minutes = Math.max(0, Math.floor(Number(patch.totalValidMinutes) || 0));
+      if (patch.completedSessions !== undefined) body.completed_sessions = Math.max(0, Math.floor(Number(patch.completedSessions) || 0));
+      if (patch.currentStreak !== undefined) body.current_streak = Math.max(0, Math.floor(Number(patch.currentStreak) || 0));
+      if (patch.dailyStreak !== undefined) body.daily_streak = Math.max(0, Math.floor(Number(patch.dailyStreak) || 0));
+      if (patch.lastFocusDate !== undefined) body.last_focus_date = patch.lastFocusDate;
+      if (patch.dailyValidMinutes !== undefined) body.daily_valid_minutes = Math.max(0, Math.floor(Number(patch.dailyValidMinutes) || 0));
+      if (patch.dailyGoalDate !== undefined) body.daily_goal_date = patch.dailyGoalDate;
+      if (patch.dailyGoalClaimed !== undefined) body.daily_goal_claimed = patch.dailyGoalClaimed ? 1 : 0;
+      if (patch.fishingLevel !== undefined) body.fishing_level = Math.max(1, Math.min(12, Math.floor(Number(patch.fishingLevel) || 1)));
+      if (patch.equippedItems !== undefined) body.equipped_items = patch.equippedItems || DEFAULT_EQUIPPED_ITEMS;
+      if (patch.achievements !== undefined) body.achievements = Array.isArray(patch.achievements) ? patch.achievements : [];
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_profiles')
+          .update(body)
+          .eq('user_id', userCtx.id)
+          .select('*')
+          .single()
+      );
+    },
+    async listFishingInventory(userCtx) {
+      return (
+        unwrap(
+          await userCtx.sb
+            .from('fishing_inventory')
+            .select('*')
+            .eq('user_id', userCtx.id)
+            .order('purchased_at', { ascending: false })
+        ) || []
+      );
+    },
+    async addFishingInventoryItem(userCtx, { itemId, category }) {
+      const existing = unwrap(
+        await userCtx.sb
+          .from('fishing_inventory')
+          .select('*')
+          .eq('user_id', userCtx.id)
+          .eq('item_id', itemId)
+          .maybeSingle()
+      );
+      if (existing) return existing;
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_inventory')
+          .insert({
+            user_id: userCtx.id,
+            auth_uid: userCtx.authUid,
+            item_id: itemId,
+            category
+          })
+          .select('*')
+          .single()
+      );
+    },
+    async addFishingLedgerEntry(userCtx, { delta, balanceAfter, reason, referenceKey, description }) {
+      const existing = unwrap(
+        await userCtx.sb
+          .from('fishing_fp_ledger')
+          .select('id')
+          .eq('user_id', userCtx.id)
+          .eq('reference_key', referenceKey)
+          .maybeSingle()
+      );
+      if (existing) return null;
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_fp_ledger')
+          .insert({
+            user_id: userCtx.id,
+            auth_uid: userCtx.authUid,
+            delta,
+            balance_after: balanceAfter,
+            reason,
+            reference_key: referenceKey,
+            description: description || ''
+          })
+          .select('*')
+          .single()
+      );
+    },
+    async listFishingLedger(userCtx, limit = 30) {
+      return (
+        unwrap(
+          await userCtx.sb
+            .from('fishing_fp_ledger')
+            .select('*')
+            .eq('user_id', userCtx.id)
+            .order('created_at', { ascending: false })
+            .limit(limit)
+        ) || []
+      );
+    },
+    async getActiveFishingSession(userCtx) {
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_sessions')
+          .select('*')
+          .eq('user_id', userCtx.id)
+          .in('status', ['running', 'paused'])
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      );
+    },
+    async getFishingSessionById(userCtx, id) {
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_sessions')
+          .select('*')
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .maybeSingle()
+      );
+    },
+    async listFishingSessions(userCtx, limit = 20) {
+      return (
+        unwrap(
+          await userCtx.sb
+            .from('fishing_sessions')
+            .select('*')
+            .eq('user_id', userCtx.id)
+            .order('created_at', { ascending: false })
+            .limit(limit)
+        ) || []
+      );
+    },
+    async clearFishingHistory(userCtx) {
+      const deleted = unwrap(
+        await userCtx.sb
+          .from('fishing_sessions')
+          .delete()
+          .eq('user_id', userCtx.id)
+          .in('status', ['completed', 'cancelled'])
+          .select('id')
+      );
+      return deleted?.length || 0;
+    },
+    async createFishingSession(userCtx, { mode, label, durationSeconds, startedAt }) {
+      const iso = startedAt || new Date().toISOString();
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_sessions')
+          .insert({
+            user_id: userCtx.id,
+            auth_uid: userCtx.authUid,
+            mode,
+            label,
+            duration_seconds: durationSeconds,
+            status: 'running',
+            accumulated_seconds: 0,
+            started_at: iso,
+            last_resumed_at: iso,
+            is_interrupted: 0,
+            reward_eligible: 1,
+            reward_claimed: 0,
+            fp_awarded: 0,
+            last_caught_minute: 0,
+            temp_catches: []
+          })
+          .select('*')
+          .single()
+      );
+    },
+    async updateFishingSession(userCtx, id, patch = {}) {
+      const body = { updated_at: new Date().toISOString() };
+      if (patch.status !== undefined) body.status = patch.status;
+      if (patch.accumulatedSeconds !== undefined) body.accumulated_seconds = Math.max(0, Math.floor(Number(patch.accumulatedSeconds) || 0));
+      if (patch.lastResumedAt !== undefined) body.last_resumed_at = patch.lastResumedAt;
+      if (patch.pausedAt !== undefined) body.paused_at = patch.pausedAt;
+      if (patch.completedAt !== undefined) body.completed_at = patch.completedAt;
+      if (patch.isInterrupted !== undefined) body.is_interrupted = patch.isInterrupted ? 1 : 0;
+      if (patch.interruptReason !== undefined) body.interrupt_reason = String(patch.interruptReason || '');
+      if (patch.rewardEligible !== undefined) body.reward_eligible = patch.rewardEligible ? 1 : 0;
+      if (patch.rewardClaimed !== undefined) body.reward_claimed = patch.rewardClaimed ? 1 : 0;
+      if (patch.fpAwarded !== undefined) body.fp_awarded = Math.max(0, Math.floor(Number(patch.fpAwarded) || 0));
+      if (patch.lastCaughtMinute !== undefined) body.last_caught_minute = Math.max(0, Math.floor(Number(patch.lastCaughtMinute) || 0));
+      if (patch.tempCatches !== undefined) body.temp_catches = Array.isArray(patch.tempCatches) ? patch.tempCatches : [];
+      return unwrap(
+        await userCtx.sb
+          .from('fishing_sessions')
+          .update(body)
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
+          .select('*')
+          .maybeSingle()
+      );
+    },
+    async addFishingCatchesBatch(userCtx, sessionId, catches = []) {
+      if (!Array.isArray(catches) || catches.length === 0) return [];
+      const payload = catches.map((c) => ({
+        user_id: userCtx.id,
+        auth_uid: userCtx.authUid,
+        session_id: sessionId || null,
+        item_key: c.itemKey,
+        item_name: c.itemName,
+        category: c.category || 'item',
+        rarity: c.rarity || 'common',
+        caught_at: c.caughtAt || new Date().toISOString()
+      }));
+      return unwrap(await userCtx.sb.from('fishing_catches').insert(payload).select('*')) || [];
+    },
+    async listFishingCatches(userCtx, limit = 250) {
+      return (
+        unwrap(
+          await userCtx.sb
+            .from('fishing_catches')
+            .select('*')
+            .eq('user_id', userCtx.id)
+            .order('caught_at', { ascending: false })
+            .limit(limit)
+        ) || []
+      );
+    },
+
     async clearUserWorkspaceData(userCtx) {
       await Promise.all([
         userCtx.sb.from('email_messages').delete().eq('user_id', userCtx.id),
@@ -1928,7 +2406,12 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
         userCtx.sb.from('timers').delete().eq('user_id', userCtx.id),
         userCtx.sb.from('finance_transactions').delete().eq('user_id', userCtx.id),
         userCtx.sb.from('health_logs').delete().eq('user_id', userCtx.id),
-        userCtx.sb.from('personal_notes').delete().eq('user_id', userCtx.id)
+        userCtx.sb.from('personal_notes').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('fishing_catches').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('fishing_sessions').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('fishing_inventory').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('fishing_fp_ledger').delete().eq('user_id', userCtx.id),
+        userCtx.sb.from('fishing_profiles').delete().eq('user_id', userCtx.id)
       ]);
     }
   };
