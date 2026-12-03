@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { MapPin } from 'lucide-react';
+import { MapPin, Maximize2, Minimize2 } from 'lucide-react';
 import {
   CHAIR_COLORS,
   ROD_COLORS
@@ -164,7 +164,10 @@ function drawChibiSprite(ctx, { img, centerX, footY, drawSize, bobY = 0, walkTil
 export default function FishingScene({
   profile,
   activeSession,
-  recentCatch
+  recentCatch,
+  isFullscreen = false,
+  onToggleFullscreen,
+  fullscreenControls = null
 }) {
   const canvasRef = useRef(null);
   const walkProgressRef = useRef(0);
@@ -404,12 +407,29 @@ export default function FishingScene({
         <span className="ff-scene-zone-sub">{zone.habitatLabel}</span>
       </div>
 
-      <div className="ff-scene-state-pill" data-state={gameState}>
-        {gameState === 'fishing' && 'Đang thả câu tập trung'}
-        {gameState === 'catching' && 'Cá đang cắn câu!'}
-        {gameState === 'paused' && 'Đang tạm dừng'}
-        {gameState === 'idle' && 'Sẵn sàng thả câu'}
+      <div className="ff-scene-top-right">
+        <div className="ff-scene-state-pill" data-state={gameState}>
+          {gameState === 'fishing' && 'Đang thả câu tập trung'}
+          {gameState === 'catching' && 'Cá đang cắn câu!'}
+          {gameState === 'paused' && 'Đang tạm dừng'}
+          {gameState === 'idle' && 'Sẵn sàng thả câu'}
+        </div>
+
+        {onToggleFullscreen && (
+          <button
+            type="button"
+            className="ff-scene-fs-btn"
+            data-testid="ff-scene-fullscreen-btn"
+            onClick={onToggleFullscreen}
+            title={isFullscreen ? 'Thoát toàn màn hình (Esc)' : 'Toàn màn hình để treo web (F)'}
+            aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Mở toàn màn hình'}
+          >
+            {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          </button>
+        )}
       </div>
+
+      {isFullscreen && fullscreenControls}
 
       {recentCatch && (
         <div className="ff-catch-toast" role="status" aria-live="polite">

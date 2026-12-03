@@ -77,7 +77,7 @@ export default function FishingResultModal({
             <div className="alert alert-warning">
               <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
-                Phiên này từng bị gián đoạn do rời trang nên không cộng FP, không tăng cấp độ và không lưu vật phẩm thưởng.
+                Phiên này từng bị gián đoạn nên không cộng FP, không tăng cấp độ và không lưu vật phẩm thưởng.
               </span>
             </div>
           )}

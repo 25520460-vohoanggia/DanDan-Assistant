@@ -8,6 +8,17 @@ function getLocalVnDate() {
   return new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+function formatClockTitle(totalSeconds) {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  const s = safe % 60;
+  if (h > 0) {
+    return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+  }
+  return [m, s].map((v) => String(v).padStart(2, '0')).join(':');
+}
+
 export function useFocusFishing() {
   const { showSuccess, showError, showInfo } = useToast();
   const { play: playSound } = useSound();
@@ -32,6 +43,8 @@ export function useFocusFishing() {
   const tickingRef = useRef(false);
   const activeSessionRef = useRef(null);
   const currentVnDateRef = useRef(getLocalVnDate());
+  const unloadPausedRef = useRef(false);
+  const originalTitleRef = useRef(typeof document !== 'undefined' ? document.title : 'DanDan');
 
   useEffect(() => {
     activeSessionRef.current = activeSession;
@@ -131,30 +144,28 @@ export function useFocusFishing() {
     [applySessionAnchor, playSound, showError]
   );
 
-  // Smooth 1s UI countdown + periodic server catch tick
-  useEffect(() => {
-    if (!activeSession || activeSession.status !== 'running') {
-      return undefined;
-    }
+  const syncRunningProgress = useCallback(
+    (forceTick = false) => {
+      const current = activeSessionRef.current;
+      if (!current || current.status !== 'running') return;
 
-    const intervalId = setInterval(() => {
       const elapsedSinceAnchor = Math.floor((Date.now() - anchorRef.current.atMs) / 1000);
       const nextRem = Math.max(0, anchorRef.current.remaining - elapsedSinceAnchor);
       setDisplayRemaining(nextRem);
 
-      const elapsedTotal = activeSession.durationSeconds - nextRem;
+      const elapsedTotal = current.durationSeconds - nextRem;
       const expectedMinute = Math.floor(elapsedTotal / 60);
 
-      // Sync with server whenever a new minute passes or every 20s
+      // Sync with server whenever a new minute passes, every 20s, or on tab return
       if (
         !tickingRef.current &&
-        activeSession.mode === 'focus' &&
-        !activeSession.isInterrupted &&
-        (expectedMinute > (activeSession.lastCaughtMinute || 0) || elapsedSinceAnchor >= 20)
+        current.mode === 'focus' &&
+        !current.isInterrupted &&
+        (forceTick || expectedMinute > (current.lastCaughtMinute || 0) || elapsedSinceAnchor >= 20)
       ) {
         tickingRef.current = true;
         api
-          .tickFishingSession(activeSession.id)
+          .tickFishingSession(current.id)
           .then((res) => {
             if (res.session) {
               setActiveSession(res.session);
@@ -171,39 +182,78 @@ export function useFocusFishing() {
       }
 
       if (nextRem <= 0) {
-        completeSession(activeSession.id);
+        completeSession(current.id);
       }
+    },
+    [applySessionAnchor, completeSession, triggerCatchToast]
+  );
+
+  // Smooth 1s UI countdown + periodic server catch tick
+  useEffect(() => {
+    if (!activeSession || activeSession.status !== 'running') {
+      return undefined;
+    }
+
+    const intervalId = setInterval(() => {
+      syncRunningProgress(false);
     }, 1000);
 
     return () => clearInterval(intervalId);
-  }, [activeSession, applySessionAnchor, completeSession, triggerCatchToast]);
+  }, [activeSession, syncRunningProgress]);
 
-  // Auto-pause & mark interrupted when switching tabs / hiding page during Focus
+  // Show live countdown in browser tab title while running
   useEffect(() => {
-    function handleVisibilityOrHide() {
-      const current = activeSessionRef.current;
-      if (!current || current.mode !== 'focus' || current.status !== 'running') return;
-      if (document.visibilityState === 'hidden') {
-        api
-          .pauseFishingSession(current.id, 'tab_hidden', { keepalive: true })
-          .then((res) => {
-            if (res?.session) {
-              setActiveSession(res.session);
-              applySessionAnchor(res.session);
-              setProfile((prev) => (prev ? { ...prev, currentStreak: 0 } : prev));
-            }
-          })
-          .catch(() => {});
+    if (typeof document === 'undefined') return undefined;
+    if (activeSession?.status === 'running') {
+      document.title = `${formatClockTitle(displayRemaining)} · Focus Fishing — DanDan`;
+    } else {
+      document.title = originalTitleRef.current;
+    }
+    return undefined;
+  }, [activeSession?.status, displayRemaining]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.title = originalTitleRef.current;
+      }
+    };
+  }, []);
+
+  // Keep running across tab switches; sync immediately on tab return, and only pause when the web unloads/stops
+  useEffect(() => {
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        syncRunningProgress(true);
       }
     }
 
-    document.addEventListener('visibilitychange', handleVisibilityOrHide);
-    window.addEventListener('pagehide', handleVisibilityOrHide);
+    function handleWebStop() {
+      if (unloadPausedRef.current) return;
+      const current = activeSessionRef.current;
+      if (!current || current.status !== 'running') return;
+      unloadPausedRef.current = true;
+      api.pauseFishingSession(current.id, 'web_stopped', { keepalive: true }).catch(() => {});
+    }
+
+    function handlePageShow(event) {
+      unloadPausedRef.current = false;
+      if (event?.persisted) {
+        loadState({ silent: true });
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handleWebStop);
+    window.addEventListener('beforeunload', handleWebStop);
+    window.addEventListener('pageshow', handlePageShow);
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityOrHide);
-      window.removeEventListener('pagehide', handleVisibilityOrHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handleWebStop);
+      window.removeEventListener('beforeunload', handleWebStop);
+      window.removeEventListener('pageshow', handlePageShow);
     };
-  }, [applySessionAnchor]);
+  }, [loadState, syncRunningProgress]);
 
   const startSession = useCallback(
     async ({ hours = 0, minutes = 25, durationMinutes, label = '' } = {}) => {

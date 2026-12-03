@@ -245,6 +245,42 @@ describe('Focus Fishing Backend & Anti-Cheat Tests', () => {
     assert.equal(completed.profile.totalValidMinutes, 0);
   });
 
+  it('pauses cleanly on web_stopped without interrupting or forfeiting reward eligibility', async () => {
+    const startRes = await fetch(`${baseUrl}/api/fishing/sessions/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ mode: 'focus', label: 'Treo web câu cá', durationMinutes: 30 })
+    });
+    assert.equal(startRes.status, 201);
+    const { session } = await startRes.json();
+
+    const stopRes = await fetch(`${baseUrl}/api/fishing/sessions/${session.id}/pause`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ reason: 'web_stopped' })
+    });
+    assert.equal(stopRes.status, 200);
+    const stoppedBody = await stopRes.json();
+    assert.equal(stoppedBody.session.status, 'paused');
+    assert.equal(stoppedBody.session.isInterrupted, false);
+    assert.equal(stoppedBody.session.rewardEligible, true);
+
+    const resumeRes = await fetch(`${baseUrl}/api/fishing/sessions/${session.id}/resume`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(resumeRes.status, 200);
+    const resumed = await resumeRes.json();
+    assert.equal(resumed.session.status, 'running');
+    assert.equal(resumed.session.rewardEligible, true);
+
+    const resetRes = await fetch(`${baseUrl}/api/fishing/sessions/${session.id}/reset`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal(resetRes.status, 200);
+  });
+
   it('awards FP, streaks, daily goal, levels, catches, prevents double-claim, and supports shop purchase', async () => {
     const completedIds = [];
     for (let i = 1; i <= 4; i += 1) {

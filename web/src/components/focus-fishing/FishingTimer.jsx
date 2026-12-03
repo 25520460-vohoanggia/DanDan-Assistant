@@ -8,7 +8,7 @@ import {
   Timer
 } from 'lucide-react';
 
-const DURATION_PRESETS = [
+export const DURATION_PRESETS = [
   { label: '1 phút', h: 0, m: 1 },
   { label: '15 phút', h: 0, m: 15 },
   { label: '30 phút', h: 0, m: 30 },
@@ -16,7 +16,7 @@ const DURATION_PRESETS = [
   { label: '1 giờ', h: 1, m: 0 }
 ];
 
-function formatClock(totalSeconds) {
+export function formatClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
   const h = Math.floor(safe / 3600);
   const m = Math.floor((safe % 3600) / 60);
@@ -94,7 +94,7 @@ export default function FishingTimer({
         <div className="alert alert-warning" role="status" data-testid="fishing-interrupted-alert">
           <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
           <span style={{ fontSize: 12.5 }}>
-            Phiên đã tự động tạm dừng khi bạn chuyển tab hoặc ẩn trang nên không đủ điều kiện nhận thưởng (+0 FP). Bạn có thể bấm <strong>Tiếp tục</strong> để học tiếp hoặc <strong>Đặt lại</strong> để bắt đầu phiên mới.
+            Phiên này đã bị gián đoạn trước đó nên không đủ điều kiện nhận thưởng (+0 FP). Bạn có thể bấm <strong>Tiếp tục</strong> để học tiếp hoặc <strong>Đặt lại</strong> để bắt đầu phiên mới.
           </span>
         </div>
       )}
@@ -113,10 +113,12 @@ export default function FishingTimer({
 
             <div className="muted" style={{ fontSize: 12 }}>
               {!activeSession
-                ? `Thời lượng đã chọn: ${customTotalMinutes} phút`
+                ? `Thời lượng đã chọn: ${customTotalMinutes} phút · Chuyển tab vẫn tiếp tục câu`
                 : isInterrupted
                   ? 'Đang tiếp tục phiên bị gián đoạn (0 FP)'
-                  : `Phút thứ ${currentMinute} · ${pct}% · Đã câu ${tempCatches.length} lần`}
+                  : isPaused
+                    ? 'Đã tạm dừng · Tiến độ và phần thưởng được giữ nguyên'
+                    : `Phút thứ ${currentMinute} · ${pct}% · Đã câu ${tempCatches.length} lần`}
             </div>
           </div>
 
