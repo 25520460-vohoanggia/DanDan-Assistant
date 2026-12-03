@@ -17,6 +17,7 @@ import { createDemoRouter } from './routes/demo.js';
 import { createWorkspaceRouter } from './routes/workspace.js';
 import { createBriefRouter } from './routes/brief.js';
 import { createFishingRouter } from './routes/fishing.js';
+import { createNotificationsRouter } from './routes/notifications.js';
 import { createStage2Scheduler } from './services/schedulerService.js';
 import {
   createSqlStore,
@@ -84,7 +85,36 @@ export async function createApp({
   const scheduler = createStage2Scheduler({ store });
 
   const app = express();
-  app.use(cors());
+  const configuredOrigins = new Set(
+    [
+      'https://dandanait.vercel.app',
+      'http://localhost:4000',
+      'http://127.0.0.1:4000',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      process.env.APP_BASE_URL,
+      process.env.FRONTEND_URL
+    ]
+      .filter(Boolean)
+      .map((u) => String(u).trim().replace(/\/+$/, ''))
+  );
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        const normalized = origin.trim().replace(/\/+$/, '');
+        if (
+          configuredOrigins.has(normalized) ||
+          /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized) ||
+          /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalized)
+        ) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+      credentials: true
+    })
+  );
   app.use(express.json({ limit: '6mb' }));
 
   app.use('/api', (_req, res, next) => {
@@ -124,6 +154,7 @@ export async function createApp({
   app.use('/api/ai', createAiRouter(store, requireAuth));
   app.use('/api/demo', createDemoRouter(store, requireAuth));
   app.use('/api/fishing', createFishingRouter(store, requireAuth));
+  app.use('/api/notifications', createNotificationsRouter(store, requireAuth));
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'API endpoint không tồn tại.' });

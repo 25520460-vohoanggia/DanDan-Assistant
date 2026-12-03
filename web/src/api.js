@@ -391,5 +391,22 @@ export const api = {
   buyFishingItem: (itemId) =>
     request('/api/fishing/shop/buy', { method: 'POST', body: JSON.stringify({ itemId }) }),
   equipFishingItem: (itemId) =>
-    request('/api/fishing/shop/equip', { method: 'POST', body: JSON.stringify({ itemId }) })
+    request('/api/fishing/shop/equip', { method: 'POST', body: JSON.stringify({ itemId }) }),
+
+  // --- 1-Step Google OAuth & Gmail SMTP Notifications ---
+  getGoogleAuthStartUrl: () => request('/api/auth/google?format=json'),
+  getGoogleAuthStatus: () => request('/api/auth/google/status'),
+  disconnectGoogleAuth: () => request('/api/auth/google/disconnect', { method: 'POST' }),
+  sendBriefEmail: () =>
+    request('/api/notifications/send-brief', { method: 'POST', body: JSON.stringify({}) }),
+  sendScheduleReminderEmail: (scheduleId) =>
+    request('/api/notifications/send-schedule-reminder', {
+      method: 'POST',
+      body: JSON.stringify({ scheduleId })
+    }),
+  sendScamAlertEmail: (payload) =>
+    request('/api/notifications/send-scam-alert', {
+      method: 'POST',
+      body: JSON.stringify(payload || {})
+    })
 };

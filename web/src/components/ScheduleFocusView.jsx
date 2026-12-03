@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Calendar, Timer, AlertTriangle, ChevronDown } from 'lucide-react';
+import { Calendar, Timer, AlertTriangle, ChevronDown, RefreshCw, Loader2 } from 'lucide-react';
 import ScheduleSection from './ScheduleSection';
 import CalendarSyncSection from './CalendarSyncSection';
 import FocusSection from './FocusSection';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import { SlidingPill, SPRINGS } from './MotionPrimitives';
 
@@ -34,9 +36,37 @@ function findOverlappingIds(schedules = []) {
 }
 
 export default function ScheduleFocusView({ schedules = [], timers = [], onReload }) {
+  const workspace = useWorkspace();
+  const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
   const [subTab, setSubTab] = useState('schedule');
   const [showSync, setShowSync] = useState(false);
+  const [syncingGoogle, setSyncingGoogle] = useState(false);
+
+  const googleConnected = Boolean(workspace?.googleStatus?.connected && workspace?.googleStatus?.hasCalendarScope);
+
+  async function handleQuickGoogleSync() {
+    if (syncingGoogle) return;
+    if (!googleConnected) {
+      playSound('tap');
+      window.location.href = '/api/auth/google';
+      return;
+    }
+    setSyncingGoogle(true);
+    playSound('send');
+    try {
+      const res = await workspace.syncGoogleCalendarLive();
+      const pulled = res?.pulledCount ?? res?.importedCount ?? 0;
+      const pushed = res?.pushedCount ?? 0;
+      playSound('success');
+      showSuccess(`Đã đồng bộ Google Calendar: kéo về ${pulled}, đẩy lên ${pushed} lịch.`);
+    } catch (err) {
+      playSound('warning');
+      showError(err?.message || 'Không thể đồng bộ Google Calendar.');
+    } finally {
+      setSyncingGoogle(false);
+    }
+  }
 
   const { conflictSet, conflictPairs } = useMemo(() => findOverlappingIds(schedules), [schedules]);
 
@@ -101,38 +131,61 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
             <ScheduleSection schedules={schedules} onReload={onReload} />
 
             <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-              <button
-                type="button"
-                data-sound="none"
-                onClick={() => {
-                  playSound(showSync ? 'toggleOff' : 'toggleOn');
-                  setShowSync((prev) => !prev);
-                }}
+              <div
                 style={{
-                  width: '100%',
-                  minHeight: 50,
-                  padding: '12px 20px',
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--text)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                  fontSize: 14.5
+                  gap: 10,
+                  padding: '8px 14px 8px 20px',
+                  flexWrap: 'wrap'
                 }}
-                aria-expanded={showSync}
               >
-                <span>Đồng bộ Google Calendar & .ics</span>
-                <ChevronDown
-                  size={17}
-                  style={{
-                    transform: showSync ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
+                <button
+                  type="button"
+                  data-sound="none"
+                  onClick={() => {
+                    playSound(showSync ? 'toggleOff' : 'toggleOn');
+                    setShowSync((prev) => !prev);
                   }}
-                />
-              </button>
+                  style={{
+                    flex: 1,
+                    minHeight: 44,
+                    padding: '6px 0',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--text)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    fontSize: 14.5,
+                    textAlign: 'left'
+                  }}
+                  aria-expanded={showSync}
+                >
+                  <span>Đồng bộ Google Calendar & .ics</span>
+                  <ChevronDown
+                    size={17}
+                    style={{
+                      transform: showSync ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
+                    }}
+                  />
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  data-testid="sync-google-calendar-btn"
+                  data-sound="none"
+                  onClick={handleQuickGoogleSync}
+                  disabled={syncingGoogle}
+                >
+                  {syncingGoogle ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
+                  <span>{googleConnected ? 'Đồng bộ Google Calendar' : 'Kết nối Google Calendar'}</span>
+                </button>
+              </div>
               <AnimatePresence initial={false}>
                 {showSync && (
                   <motion.div

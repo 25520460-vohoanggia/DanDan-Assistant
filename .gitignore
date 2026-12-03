@@ -20,3 +20,4 @@ ios/
 audit-screenshots/
 *firebase-adminsdk*.json
 serviceAccountKey.json
+client_secret_*.json

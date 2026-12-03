@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, Download, Upload, Link2, Unlink } from 'lucide-react';
 import { api } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 
 export default function CalendarSyncSection({ onSchedulesUpdated }) {
+  const workspace = useWorkspace();
   const [status, setStatus] = useState(null);
   const [icsText, setIcsText] = useState('');
   const [message, setMessage] = useState('');
@@ -37,10 +39,16 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
     setError('');
     setMessage('');
     try {
-      const res = await api.syncGoogleCalendar();
-      setMessage(`Đồng bộ thành công: kéo về ${res.importedCount} lịch, đẩy lên ${res.pushedCount} lịch.`);
+      const res = workspace?.syncGoogleCalendarLive
+        ? await workspace.syncGoogleCalendarLive()
+        : await api.syncGoogleCalendar();
+      const pulled = res.pulledCount ?? res.importedCount ?? 0;
+      const pushed = res.pushedCount ?? 0;
+      setMessage(`Đồng bộ thành công: kéo về ${pulled} lịch, đẩy lên ${pushed} lịch.`);
       await loadStatus();
-      await onSchedulesUpdated();
+      if (!workspace?.syncGoogleCalendarLive && onSchedulesUpdated) {
+        await onSchedulesUpdated();
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -49,7 +57,8 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
   }
 
   async function handleDisconnect() {
-    await api.disconnectGoogleCalendar();
+    await api.disconnectGoogleAuth();
+    await workspace?.refreshGoogleStatus?.();
     await loadStatus();
   }
 
@@ -130,7 +139,7 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
 
         {status && !status.googleOAuthConfigured && (
           <div className="muted" style={{ marginTop: 4, color: 'var(--warning)' }}>
-            Gợi ý: Để dùng OAuth 2 chiều, điền <code>GOOGLE_CLIENT_ID</code> & <code>GOOGLE_CLIENT_SECRET</code> vào <code>backend/.env</code>. Trong lúc chưa cấu hình, bạn vẫn có thể xuất/nhập file <code>.ics</code> chuẩn Google Calendar ở bên dưới.
+            Kết nối Google OAuth chưa được kích hoạt trên máy chủ; bạn vẫn có thể xuất hoặc nhập tệp <code>.ics</code> chuẩn Google Calendar ở bên dưới.
           </div>
         )}
       </section>

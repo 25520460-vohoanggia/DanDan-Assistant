@@ -34,6 +34,13 @@ export function WorkspaceProvider({ children }) {
   const [briefing, setBriefing] = useState(null);
   const [morningBrief, setMorningBrief] = useState(null);
   const [weeklyBudgetVnd, setWeeklyBudgetVnd] = useState(null);
+  const [googleStatus, setGoogleStatus] = useState({
+    googleOAuthConfigured: false,
+    connected: false,
+    hasCalendarScope: false,
+    hasGmailScope: false,
+    email: ''
+  });
 
   const [pendingCount, setPendingCount] = useState(0);
   const [syncError, setSyncError] = useState('');
@@ -265,15 +272,65 @@ export function WorkspaceProvider({ children }) {
   }, [bootstrapWorkspace]);
 
   const handleAuthSuccess = useCallback((res) => {
-    setAuthToken(res.token);
-    setUser(res.user || null);
+    if (res?.token) {
+      setToken(res.token);
+      setAuthToken(res.token);
+    }
+    setUser(res?.user || null);
     setBriefing(null);
     setBooting(true);
   }, []);
 
+  const refreshGoogleStatus = useCallback(async () => {
+    if (!getToken()) {
+      setGoogleStatus({
+        googleOAuthConfigured: false,
+        connected: false,
+        hasCalendarScope: false,
+        hasGmailScope: false,
+        email: ''
+      });
+      return null;
+    }
+    try {
+      const status = await api.getGoogleAuthStatus();
+      setGoogleStatus({
+        googleOAuthConfigured: Boolean(status?.googleOAuthConfigured),
+        connected: Boolean(status?.connected),
+        hasCalendarScope: Boolean(status?.hasCalendarScope),
+        hasGmailScope: Boolean(status?.hasGmailScope),
+        email: status?.email || ''
+      });
+      return status;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      setGoogleStatus({
+        googleOAuthConfigured: false,
+        connected: false,
+        hasCalendarScope: false,
+        hasGmailScope: false,
+        email: ''
+      });
+      return;
+    }
+    refreshGoogleStatus();
+  }, [token, refreshGoogleStatus]);
+
   const logout = useCallback(() => {
     setToken(null);
     setAuthToken(null);
+    setGoogleStatus({
+      googleOAuthConfigured: false,
+      connected: false,
+      hasCalendarScope: false,
+      hasGmailScope: false,
+      email: ''
+    });
     clearWorkspaceState();
   }, [clearWorkspaceState]);
 
@@ -1005,6 +1062,25 @@ export function WorkspaceProvider({ children }) {
     return bootstrapWorkspace({ silent: true, forceBriefing: false });
   }, [bootstrapWorkspace]);
 
+  const syncGoogleCalendarLive = useCallback(async () => {
+    beginMutation();
+    try {
+      const res = await api.syncGoogleCalendar();
+      if (Array.isArray(res?.schedules)) {
+        setSchedules(res.schedules);
+      } else {
+        await bootstrapWorkspace({ silent: true, forceBriefing: false });
+      }
+      lastSyncedAtRef.current = Date.now();
+      endMutation();
+      return res;
+    } catch (err) {
+      const msg = err?.message || 'Không thể đồng bộ Google Calendar.';
+      endMutation(msg);
+      throw err;
+    }
+  }, [beginMutation, bootstrapWorkspace, endMutation]);
+
   const retrySync = useCallback(() => {
     setSyncError('');
     return bootstrapWorkspace({ silent: true, forceBriefing: false });
@@ -1080,7 +1156,10 @@ export function WorkspaceProvider({ children }) {
       refreshBriefing,
       syncAfterCalendarImport,
       retrySync,
-      updateWeeklyBudget
+      updateWeeklyBudget,
+      googleStatus,
+      refreshGoogleStatus,
+      syncGoogleCalendarLive
     }),
     [
       token,
@@ -1122,7 +1201,10 @@ export function WorkspaceProvider({ children }) {
       refreshBriefing,
       syncAfterCalendarImport,
       retrySync,
-      updateWeeklyBudget
+      updateWeeklyBudget,
+      googleStatus,
+      refreshGoogleStatus,
+      syncGoogleCalendarLive
     ]
   );
 

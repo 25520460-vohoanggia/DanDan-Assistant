@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import { createClient } from '@supabase/supabase-js';
 import { VIETNAM_CITIES } from './services/weatherService.js';
 import { DEFAULT_EQUIPPED_ITEMS } from './services/fishingService.js';
@@ -8,6 +9,9 @@ export function sanitizeUser(row) {
     id: row.id,
     email: row.email,
     fullName: row.full_name,
+    googleId: row.google_id || null,
+    avatarUrl: row.avatar_url || '',
+    authProvider: row.auth_provider || 'local',
     city: row.city,
     latitude: row.latitude,
     longitude: row.longitude,
@@ -30,7 +34,8 @@ export function mapSchedule(row) {
     isCompleted: Boolean(row.is_completed),
     reminderMinutes: row.reminder_minutes,
     source: row.source,
-    externalId: row.external_id,
+    externalId: row.external_id || row.external_event_id || null,
+    externalEventId: row.external_event_id || row.external_id || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -209,6 +214,13 @@ export function mapUserPreferences(row) {
     imapUseTls: row?.imap_use_tls === undefined ? true : Boolean(row.imap_use_tls),
     imapLastSyncAt: toIso(row?.imap_last_sync_at),
     imapLastError: row?.imap_last_error || '',
+    googleAccessTokenEnc: row?.google_access_token_enc || '',
+    googleRefreshTokenEnc: row?.google_refresh_token_enc || '',
+    googleTokenExpiry: row?.google_token_expiry ? Number(row.google_token_expiry) : null,
+    googleScopes: row?.google_scopes || '',
+    emailNotifyEnabled: row?.email_notify_enabled === undefined ? true : Boolean(row.email_notify_enabled),
+    emailNotifyDigest: row?.email_notify_digest === undefined ? true : Boolean(row.email_notify_digest),
+    emailNotifySecurity: row?.email_notify_security === undefined ? true : Boolean(row.email_notify_security),
     updatedAt: toIso(row?.updated_at)
   };
 }
@@ -244,7 +256,21 @@ export function mergeUserPreferencesData(currentRow, patch = {}) {
     imap_last_sync_at:
       patch.imapLastSyncAt !== undefined ? patch.imapLastSyncAt : current.imapLastSyncAt,
     imap_last_error:
-      patch.imapLastError !== undefined ? String(patch.imapLastError || '') : current.imapLastError
+      patch.imapLastError !== undefined ? String(patch.imapLastError || '') : current.imapLastError,
+    google_access_token_enc:
+      patch.googleAccessTokenEnc !== undefined ? String(patch.googleAccessTokenEnc || '') : current.googleAccessTokenEnc,
+    google_refresh_token_enc:
+      patch.googleRefreshTokenEnc !== undefined ? String(patch.googleRefreshTokenEnc || '') : current.googleRefreshTokenEnc,
+    google_token_expiry:
+      patch.googleTokenExpiry !== undefined ? (patch.googleTokenExpiry ? Number(patch.googleTokenExpiry) : null) : current.googleTokenExpiry,
+    google_scopes:
+      patch.googleScopes !== undefined ? String(patch.googleScopes || '') : current.googleScopes,
+    email_notify_enabled:
+      patch.emailNotifyEnabled !== undefined ? (patch.emailNotifyEnabled ? 1 : 0) : current.emailNotifyEnabled ? 1 : 0,
+    email_notify_digest:
+      patch.emailNotifyDigest !== undefined ? (patch.emailNotifyDigest ? 1 : 0) : current.emailNotifyDigest ? 1 : 0,
+    email_notify_security:
+      patch.emailNotifySecurity !== undefined ? (patch.emailNotifySecurity ? 1 : 0) : current.emailNotifySecurity ? 1 : 0
   };
 }
 
@@ -261,14 +287,57 @@ export function createSqlStore(db) {
     async findUserByEmail(email) {
       return db.get('SELECT * FROM users WHERE email = ?', [email]);
     },
+    async findUserByGoogleId(googleId) {
+      if (!googleId) return null;
+      return db.get('SELECT * FROM users WHERE google_id = ?', [String(googleId)]);
+    },
     async getUserById(userCtx) {
       return db.get('SELECT * FROM users WHERE id = ?', [userCtx.id]);
     },
     async createLocalUser({ email, passwordHash, fullName, cityObj }) {
       return db.get(
-        `INSERT INTO users (email, password_hash, full_name, city, latitude, longitude)
-         VALUES (?, ?, ?, ?, ?, ?) RETURNING *`,
+        `INSERT INTO users (email, password_hash, full_name, city, latitude, longitude, auth_provider)
+         VALUES (?, ?, ?, ?, ?, ?, 'local') RETURNING *`,
         [email, passwordHash, fullName, cityObj.name, cityObj.latitude, cityObj.longitude]
+      );
+    },
+    async upsertGoogleUser({ googleId, email, fullName, avatarUrl, cityObj }) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanGoogleId = String(googleId || '').trim();
+      const existing =
+        (cleanGoogleId ? await db.get('SELECT * FROM users WHERE google_id = ?', [cleanGoogleId]) : null) ||
+        (cleanEmail ? await db.get('SELECT * FROM users WHERE email = ?', [cleanEmail]) : null);
+
+      if (existing) {
+        return db.get(
+          `UPDATE users
+           SET google_id = COALESCE(?, google_id),
+               avatar_url = COALESCE(NULLIF(?, ''), avatar_url),
+               full_name = CASE WHEN TRIM(COALESCE(full_name, '')) = '' THEN ? ELSE full_name END,
+               auth_provider = 'google',
+               google_calendar_connected = 1,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE id = ? RETURNING *`,
+          [cleanGoogleId || null, avatarUrl || '', fullName || cleanEmail.split('@')[0], existing.id]
+        );
+      }
+
+      const targetCity = cityObj || VIETNAM_CITIES[0];
+      return db.get(
+        `INSERT INTO users (
+           email, password_hash, full_name, google_id, avatar_url, auth_provider,
+           city, latitude, longitude, google_calendar_connected
+         )
+         VALUES (?, '', ?, ?, ?, 'google', ?, ?, ?, 1) RETURNING *`,
+        [
+          cleanEmail,
+          fullName || cleanEmail.split('@')[0],
+          cleanGoogleId || null,
+          avatarUrl || '',
+          targetCity.name,
+          targetCity.latitude,
+          targetCity.longitude
+        ]
       );
     },
     async updateUserProfile(userCtx, { fullName, city, latitude, longitude }) {
@@ -420,22 +489,38 @@ export function createSqlStore(db) {
       const res = await db.run('DELETE FROM schedules WHERE id = ? AND user_id = ?', [id, userCtx.id]);
       return res.changes > 0;
     },
-    async upsertExternalSchedule(userCtx, { title, description, startTime, endTime, category, externalId }) {
-      await db.run(
-        `INSERT INTO schedules (user_id, title, description, start_time, end_time, category, source, external_id)
-         VALUES (?, ?, ?, ?, ?, ?, 'google_calendar', ?)
-         ON CONFLICT(user_id, source, external_id) WHERE external_id IS NOT NULL
-         DO UPDATE SET title = excluded.title, description = excluded.description, start_time = excluded.start_time, end_time = excluded.end_time, updated_at = CURRENT_TIMESTAMP`,
-        [userCtx.id, title, description, startTime, endTime, category, externalId]
+    async upsertExternalSchedule(userCtx, { title, description, startTime, endTime, category, externalId, externalEventId }) {
+      const extKey = String(externalEventId || externalId || '').trim();
+      if (!extKey) return null;
+      const existing = await db.get(
+        `SELECT id FROM schedules WHERE user_id = ? AND (external_event_id = ? OR external_id = ?) LIMIT 1`,
+        [userCtx.id, extKey, extKey]
+      );
+      if (existing) {
+        return db.get(
+          `UPDATE schedules
+           SET title = ?, description = ?, start_time = ?, end_time = ?, external_id = ?, external_event_id = ?, updated_at = CURRENT_TIMESTAMP
+           WHERE id = ? AND user_id = ? RETURNING *`,
+          [title, description, startTime, endTime, extKey, extKey, existing.id, userCtx.id]
+        );
+      }
+      return db.get(
+        `INSERT INTO schedules (user_id, title, description, start_time, end_time, category, source, external_id, external_event_id)
+         VALUES (?, ?, ?, ?, ?, ?, 'google_calendar', ?, ?) RETURNING *`,
+        [userCtx.id, title, description, startTime, endTime, category, extKey, extKey]
       );
     },
     async listLocalUnsyncedSchedules(userCtx) {
-      return db.all("SELECT * FROM schedules WHERE user_id = ? AND source = 'local' AND external_id IS NULL", [
-        userCtx.id
-      ]);
+      return db.all(
+        "SELECT * FROM schedules WHERE user_id = ? AND source = 'local' AND external_event_id IS NULL AND external_id IS NULL",
+        [userCtx.id]
+      );
     },
     async markScheduleExternalId(userCtx, id, externalId) {
-      await db.run('UPDATE schedules SET external_id = ? WHERE id = ? AND user_id = ?', [externalId, id, userCtx.id]);
+      await db.run(
+        'UPDATE schedules SET external_id = ?, external_event_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?',
+        [externalId, externalId, id, userCtx.id]
+      );
     },
 
     async listTimers(userCtx) {
@@ -698,9 +783,11 @@ export function createSqlStore(db) {
       const row = await db.get(
         `INSERT INTO user_preferences (
            user_id, auth_uid, news_topics, custom_rss_feeds, imap_provider, imap_host, imap_port,
-           imap_user, imap_pass_enc, imap_use_tls, imap_last_sync_at, imap_last_error, updated_at
+           imap_user, imap_pass_enc, imap_use_tls, imap_last_sync_at, imap_last_error,
+           google_access_token_enc, google_refresh_token_enc, google_token_expiry, google_scopes,
+           email_notify_enabled, email_notify_digest, email_notify_security, updated_at
          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
          ON CONFLICT(user_id) DO UPDATE SET
            news_topics = excluded.news_topics,
            custom_rss_feeds = excluded.custom_rss_feeds,
@@ -712,6 +799,13 @@ export function createSqlStore(db) {
            imap_use_tls = excluded.imap_use_tls,
            imap_last_sync_at = excluded.imap_last_sync_at,
            imap_last_error = excluded.imap_last_error,
+           google_access_token_enc = excluded.google_access_token_enc,
+           google_refresh_token_enc = excluded.google_refresh_token_enc,
+           google_token_expiry = excluded.google_token_expiry,
+           google_scopes = excluded.google_scopes,
+           email_notify_enabled = excluded.email_notify_enabled,
+           email_notify_digest = excluded.email_notify_digest,
+           email_notify_security = excluded.email_notify_security,
            updated_at = CURRENT_TIMESTAMP
          RETURNING *`,
         [
@@ -726,7 +820,14 @@ export function createSqlStore(db) {
           merged.imap_pass_enc,
           merged.imap_use_tls,
           merged.imap_last_sync_at,
-          merged.imap_last_error
+          merged.imap_last_error,
+          merged.google_access_token_enc,
+          merged.google_refresh_token_enc,
+          merged.google_token_expiry,
+          merged.google_scopes,
+          merged.email_notify_enabled,
+          merged.email_notify_digest,
+          merged.email_notify_security
         ]
       );
       return mapUserPreferences(row);
@@ -1258,9 +1359,12 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
 
   return {
     mode: 'supabase-api',
+    getAdminClient() {
+      return adminClient;
+    },
     async close() {},
 
-    async verifyBearerToken(token) {
+    async verifyBearerToken(token, jwtSecret) {
       const cached = sessionCache.get(token);
       if (cached) {
         if (Date.now() < cached.expiresAt) {
@@ -1274,6 +1378,31 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
           };
         }
         sessionCache.delete(token);
+      }
+
+      if (jwtSecret && adminClient) {
+        try {
+          const payload = jwt.verify(token, jwtSecret);
+          if (payload?.sub) {
+            const profile = unwrap(
+              await adminClient.from('users').select('*').eq('id', payload.sub).maybeSingle()
+            );
+            if (profile) {
+              const userCtx = {
+                id: profile.id,
+                authUid: profile.auth_uid,
+                email: profile.email,
+                token,
+                sb: adminClient,
+                profile
+              };
+              cacheSession(token, userCtx);
+              return userCtx;
+            }
+          }
+        } catch {
+          // Not an app-signed JWT; fall through to Supabase Auth token verification
+        }
       }
 
       const { data, error } = await anonClient.auth.getUser(token);
@@ -1290,6 +1419,108 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
       };
       cacheSession(token, userCtx);
       return userCtx;
+    },
+
+    async findUserByGoogleId(googleId) {
+      if (!googleId || !adminClient) return null;
+      return unwrap(await adminClient.from('users').select('*').eq('google_id', String(googleId)).maybeSingle());
+    },
+
+    async upsertGoogleUser({ googleId, email, fullName, avatarUrl, cityObj }) {
+      if (!adminClient) {
+        const err = new Error('Thiếu SUPABASE_SERVICE_ROLE_KEY để đồng bộ tài khoản Google trên Supabase.');
+        err.status = 500;
+        throw err;
+      }
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanGoogleId = String(googleId || '').trim();
+      const existingByGoogle = cleanGoogleId
+        ? unwrap(await adminClient.from('users').select('*').eq('google_id', cleanGoogleId).maybeSingle())
+        : null;
+      const existing =
+        existingByGoogle ||
+        (cleanEmail
+          ? unwrap(await adminClient.from('users').select('*').eq('email', cleanEmail).maybeSingle())
+          : null);
+
+      if (existing) {
+        const patch = {
+          google_id: existing.google_id || cleanGoogleId || null,
+          avatar_url: avatarUrl || existing.avatar_url || '',
+          auth_provider: 'google',
+          google_calendar_connected: 1,
+          updated_at: new Date().toISOString()
+        };
+        if (!String(existing.full_name || '').trim() && fullName) {
+          patch.full_name = fullName;
+        }
+        return unwrap(
+          await adminClient.from('users').update(patch).eq('id', existing.id).select('*').single()
+        );
+      }
+
+      const targetCity = cityObj || VIETNAM_CITIES[0];
+      let authUid = null;
+      const createdAuth = await adminClient.auth.admin.createUser({
+        email: cleanEmail,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName || cleanEmail.split('@')[0],
+          avatar_url: avatarUrl || '',
+          city: targetCity.name
+        }
+      });
+      if (createdAuth?.data?.user?.id) {
+        authUid = createdAuth.data.user.id;
+      } else {
+        const { data: listed } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 200 });
+        const matchedAuth = (listed?.users || []).find(
+          (u) => String(u.email || '').trim().toLowerCase() === cleanEmail
+        );
+        authUid = matchedAuth?.id || null;
+      }
+
+      if (authUid) {
+        return unwrap(
+          await adminClient
+            .from('users')
+            .upsert(
+              {
+                auth_uid: authUid,
+                email: cleanEmail,
+                full_name: fullName || cleanEmail.split('@')[0],
+                google_id: cleanGoogleId || null,
+                avatar_url: avatarUrl || '',
+                auth_provider: 'google',
+                city: targetCity.name,
+                latitude: targetCity.latitude,
+                longitude: targetCity.longitude,
+                google_calendar_connected: 1
+              },
+              { onConflict: 'auth_uid' }
+            )
+            .select('*')
+            .single()
+        );
+      }
+
+      return unwrap(
+        await adminClient
+          .from('users')
+          .insert({
+            email: cleanEmail,
+            full_name: fullName || cleanEmail.split('@')[0],
+            google_id: cleanGoogleId || null,
+            avatar_url: avatarUrl || '',
+            auth_provider: 'google',
+            city: targetCity.name,
+            latitude: targetCity.latitude,
+            longitude: targetCity.longitude,
+            google_calendar_connected: 1
+          })
+          .select('*')
+          .single()
+      );
     },
 
     async registerSupabase({ email, password, fullName, city }) {
@@ -1619,14 +1850,15 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
       );
       return (deleted?.length || 0) > 0;
     },
-    async upsertExternalSchedule(userCtx, { title, description, startTime, endTime, category, externalId }) {
+    async upsertExternalSchedule(userCtx, { title, description, startTime, endTime, category, externalId, externalEventId }) {
+      const extKey = String(externalEventId || externalId || '').trim();
+      if (!extKey) return;
       const existing = unwrap(
         await userCtx.sb
           .from('schedules')
           .select('id')
           .eq('user_id', userCtx.id)
-          .eq('source', 'google_calendar')
-          .eq('external_id', externalId)
+          .or(`external_event_id.eq.${extKey},external_id.eq.${extKey}`)
           .maybeSingle()
       );
 
@@ -1634,7 +1866,15 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
         unwrap(
           await userCtx.sb
             .from('schedules')
-            .update({ title, description, start_time: startTime, end_time: endTime, updated_at: new Date().toISOString() })
+            .update({
+              title,
+              description,
+              start_time: startTime,
+              end_time: endTime,
+              external_id: extKey,
+              external_event_id: extKey,
+              updated_at: new Date().toISOString()
+            })
             .eq('id', existing.id)
         );
       } else {
@@ -1648,7 +1888,8 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
             end_time: endTime,
             category,
             source: 'google_calendar',
-            external_id: externalId
+            external_id: extKey,
+            external_event_id: extKey
           })
         );
       }
@@ -1660,12 +1901,17 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
           .select('*')
           .eq('user_id', userCtx.id)
           .eq('source', 'local')
+          .is('external_event_id', null)
           .is('external_id', null)
       );
     },
     async markScheduleExternalId(userCtx, id, externalId) {
       unwrap(
-        await userCtx.sb.from('schedules').update({ external_id: externalId }).eq('id', id).eq('user_id', userCtx.id)
+        await userCtx.sb
+          .from('schedules')
+          .update({ external_id: externalId, external_event_id: externalId })
+          .eq('id', id)
+          .eq('user_id', userCtx.id)
       );
     },
 

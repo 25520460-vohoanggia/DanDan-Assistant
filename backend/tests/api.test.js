@@ -16,6 +16,15 @@ import { createStage2Scheduler } from '../src/services/schedulerService.js';
 import { decryptSecret, encryptSecret } from '../src/services/cryptoService.js';
 import { validateCustomRssFeed } from '../src/services/newsDigestService.js';
 import { htmlToPlainText } from '../src/services/emailTriageService.js';
+import {
+  GOOGLE_COMBINED_SCOPES,
+  buildCombinedGoogleAuthUrl,
+  getValidGoogleAccessToken,
+  persistGoogleOAuthTokens,
+  resolveGoogleAuthRedirectUri
+} from '../src/services/googleAuthService.js';
+import { fetchEmailsFromGmailApi } from '../src/services/emailSyncService.js';
+import { buildScamAlertEmail, sendMailViaSmtp } from '../src/services/notificationMailService.js';
 
 describe('Life OS Stage 1, Stage 2 & Stage 3 Backend API', () => {
   let server;
@@ -1175,4 +1184,264 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
     }
   });
 });
+
+describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications', () => {
+  let server;
+  let dbInstance;
+  let store;
+  let baseUrl;
+  let tempDir;
+  let userToken;
+
+  before(async () => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'life-os-oauth-test-'));
+    const dbPath = path.join(tempDir, 'oauth.db');
+    const created = await createApp({
+      useLocalSqlite: true,
+      dbPath,
+      jwtSecret: 'oauth-unit-test-secret'
+    });
+    dbInstance = created.db;
+    store = created.db;
+    server = created.app.listen(0);
+    await new Promise((resolve) => server.once('listening', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+    const reg = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'oauth.tester@example.com',
+        password: 'Password123!',
+        fullName: 'OAuth Tester'
+      })
+    }).then((r) => r.json());
+    userToken = reg.token;
+  });
+
+  after(async () => {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    if (dbInstance) await dbInstance.close();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('constructs 1-step combined Google OAuth redirect URL and exact combined scopes', async () => {
+    const prevBase = process.env.APP_BASE_URL;
+    const prevClient = process.env.GOOGLE_CLIENT_ID;
+    const prevSecret = process.env.GOOGLE_CLIENT_SECRET;
+    process.env.APP_BASE_URL = 'https://dandanait.vercel.app';
+    process.env.GOOGLE_CLIENT_ID = 'unit-client-id.apps.googleusercontent.com';
+    process.env.GOOGLE_CLIENT_SECRET = 'unit-client-secret';
+
+    try {
+      const redirectUri = resolveGoogleAuthRedirectUri();
+      assert.equal(redirectUri, 'https://dandanait.vercel.app/api/auth/google/callback');
+
+      const authUrl = buildCombinedGoogleAuthUrl('csrf_state_token');
+      const parsed = new URL(authUrl);
+      assert.equal(parsed.origin, 'https://accounts.google.com');
+      assert.equal(parsed.searchParams.get('redirect_uri'), 'https://dandanait.vercel.app/api/auth/google/callback');
+      assert.equal(parsed.searchParams.get('access_type'), 'offline');
+      assert.equal(parsed.searchParams.get('prompt'), 'consent');
+      const scopes = (parsed.searchParams.get('scope') || '').split(/\s+/);
+      for (const expectedScope of GOOGLE_COMBINED_SCOPES) {
+        assert.ok(scopes.includes(expectedScope), `Missing combined scope: ${expectedScope}`);
+      }
+
+      const endpointRes = await fetch(`${baseUrl}/api/auth/google?format=json`);
+      assert.equal(endpointRes.status, 200);
+      const endpointData = await endpointRes.json();
+      assert.equal(
+        new URL(endpointData.authUrl).searchParams.get('redirect_uri'),
+        'https://dandanait.vercel.app/api/auth/google/callback'
+      );
+    } finally {
+      if (prevBase === undefined) delete process.env.APP_BASE_URL;
+      else process.env.APP_BASE_URL = prevBase;
+      if (prevClient === undefined) delete process.env.GOOGLE_CLIENT_ID;
+      else process.env.GOOGLE_CLIENT_ID = prevClient;
+      if (prevSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
+      else process.env.GOOGLE_CLIENT_SECRET = prevSecret;
+    }
+  });
+
+  it('encrypts Google tokens round-trip, deduplicates external_event_id schedules, and parses Gmail REST API messages', async () => {
+    const googleUser = await store.upsertGoogleUser({
+      googleId: 'g-sub-999',
+      email: 'google.user@example.com',
+      fullName: 'Google User',
+      avatarUrl: 'https://example.com/avatar.png'
+    });
+    const ctx = { id: googleUser.id, email: googleUser.email };
+
+    await persistGoogleOAuthTokens(store, ctx, {
+      accessToken: 'ya29.test-access-token',
+      refreshToken: '1//test-refresh-token',
+      expiryMs: Date.now() + 3600_000,
+      scopes: GOOGLE_COMBINED_SCOPES.join(' ')
+    });
+
+    const prefs = await store.getUserPreferences(ctx);
+    assert.ok(prefs.googleAccessTokenEnc.startsWith('v1:'));
+    assert.ok(!prefs.googleAccessTokenEnc.includes('ya29.test-access-token'));
+    assert.ok(prefs.googleRefreshTokenEnc.startsWith('v1:'));
+
+    // Repeat save without refreshToken must preserve existing encrypted refreshToken
+    await persistGoogleOAuthTokens(store, ctx, {
+      accessToken: 'ya29.test-access-token-2',
+      refreshToken: '',
+      expiryMs: Date.now() + 3600_000,
+      scopes: GOOGLE_COMBINED_SCOPES.join(' ')
+    });
+    const tokenState = await getValidGoogleAccessToken(store, ctx);
+    assert.equal(tokenState.connected, true);
+    assert.equal(tokenState.accessToken, 'ya29.test-access-token-2');
+    assert.equal(tokenState.hasCalendarScope, true);
+    assert.equal(tokenState.hasGmailScope, true);
+
+    // Schedule external_event_id deduplication + unsynced list check
+    await store.upsertExternalSchedule(ctx, {
+      title: 'Meeting v1',
+      description: 'First',
+      startTime: '2026-12-10T09:00:00.000Z',
+      endTime: '2026-12-10T10:00:00.000Z',
+      category: 'work',
+      externalEventId: 'gcal_evt_123'
+    });
+    await store.upsertExternalSchedule(ctx, {
+      title: 'Meeting v2 updated',
+      description: 'Updated',
+      startTime: '2026-12-10T09:30:00.000Z',
+      endTime: '2026-12-10T10:30:00.000Z',
+      category: 'work',
+      externalEventId: 'gcal_evt_123'
+    });
+    const listAfter = await store.listSchedules(ctx);
+    assert.equal(listAfter.length, 1);
+    assert.equal(listAfter[0].title, 'Meeting v2 updated');
+    assert.equal(listAfter[0].external_event_id, 'gcal_evt_123');
+
+    const localSched = await store.createSchedule(ctx, {
+      title: 'Local task',
+      description: '',
+      startTime: '2026-12-11T08:00:00.000Z',
+      endTime: null,
+      category: 'personal',
+      priority: 'other',
+      reminderMinutes: 15
+    });
+    const unsyncedBefore = await store.listLocalUnsyncedSchedules(ctx);
+    assert.equal(unsyncedBefore.length, 1);
+    await store.markScheduleExternalId(ctx, localSched.id, 'pushed_evt_456');
+    const unsyncedAfter = await store.listLocalUnsyncedSchedules(ctx);
+    assert.equal(unsyncedAfter.length, 0);
+
+    // Gmail API message parser (stubbed fetch)
+    const encodedBody = Buffer.from('Họp tổng kết MoMo Tech Contest lúc 14:00 ngày mai.', 'utf8').toString(
+      'base64url'
+    );
+    const mockFetch = async (url) => {
+      if (String(url).includes('/messages?')) {
+        return new Response(JSON.stringify({ messages: [{ id: 'msg_01' }] }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: 'msg_01',
+          internalDate: String(Date.now()),
+          snippet: 'Họp tổng kết MoMo Tech Contest',
+          payload: {
+            mimeType: 'text/plain',
+            headers: [
+              { name: 'From', value: 'Mentor <mentor@momo.vn>' },
+              { name: 'Subject', value: 'Mời họp vòng chung kết' }
+            ],
+            body: { data: encodedBody }
+          }
+        }),
+        { status: 200 }
+      );
+    };
+    const gmailParsed = await fetchEmailsFromGmailApi('ya29.fake', { fetchImpl: mockFetch });
+    assert.equal(gmailParsed.available, true);
+    assert.equal(gmailParsed.emails.length, 1);
+    assert.equal(gmailParsed.emails[0].externalId, 'gmail:msg_01');
+    assert.ok(gmailParsed.emails[0].body.includes('MoMo Tech Contest'));
+  });
+
+  it('validates notification endpoints honestly and escapes SMTP HTML payloads', async () => {
+    const prevUser = process.env.SMTP_USER;
+    const prevPass = process.env.SMTP_PASS;
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+
+    try {
+      const badReminder = await fetch(`${baseUrl}/api/notifications/send-schedule-reminder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+        body: JSON.stringify({ scheduleId: 'bad' })
+      });
+      assert.equal(badReminder.status, 400);
+
+      const missingReminder = await fetch(`${baseUrl}/api/notifications/send-schedule-reminder`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+        body: JSON.stringify({ scheduleId: 99999 })
+      });
+      assert.equal(missingReminder.status, 404);
+
+      const badScam = await fetch(`${baseUrl}/api/notifications/send-scam-alert`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+        body: JSON.stringify({ verdict: '', summary: '' })
+      });
+      assert.equal(badScam.status, 400);
+
+      const unconfiguredBrief = await fetch(`${baseUrl}/api/notifications/send-brief`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userToken}` },
+        body: JSON.stringify({})
+      });
+      assert.equal(unconfiguredBrief.status, 503);
+
+      // Verify SMTP whitespace stripping + HTML escaping with stubbed transport
+      process.env.SMTP_USER = 'sender@gmail.com';
+      process.env.SMTP_PASS = 'ab cd ef gh';
+      let capturedConfig = null;
+      let capturedMail = null;
+      const emailContent = buildScamAlertEmail({
+        userName: '<script>alert(1)</script>',
+        verdict: 'nguy_co_lua_dao',
+        riskScore: 95,
+        summary: 'Cảnh báo <img src=x onerror=alert(1)>',
+        suspiciousUrls: ['http://evil.example/?q="bad"']
+      });
+      assert.ok(!emailContent.html.includes('<script>'));
+      assert.ok(emailContent.html.includes('&lt;script&gt;'));
+
+      const sendRes = await sendMailViaSmtp(
+        { to: 'user@example.com', ...emailContent },
+        {
+          transportFactory(cfg) {
+            capturedConfig = cfg;
+            return {
+              async sendMail(mail) {
+                capturedMail = mail;
+                return { messageId: '<msg-1@dandanait.vercel.app>', accepted: [mail.to] };
+              }
+            };
+          }
+        }
+      );
+      assert.equal(sendRes.ok, true);
+      assert.equal(capturedConfig.auth.pass, 'abcdefgh');
+      assert.equal(capturedMail.to, 'user@example.com');
+    } finally {
+      if (prevUser === undefined) delete process.env.SMTP_USER;
+      else process.env.SMTP_USER = prevUser;
+      if (prevPass === undefined) delete process.env.SMTP_PASS;
+      else process.env.SMTP_PASS = prevPass;
+    }
+  });
+});
+
 

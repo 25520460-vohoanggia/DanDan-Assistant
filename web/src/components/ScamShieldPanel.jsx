@@ -6,7 +6,8 @@ import {
   Lock,
   Link2,
   CheckCircle2,
-  Loader2
+  Loader2,
+  Mail
 } from 'lucide-react';
 import { api } from '../api';
 import { edgeAiEngine } from '../services/edgeAiEngine';
@@ -16,7 +17,7 @@ import SegmentBarMeter from './SegmentBarMeter';
 import { SpotlightCard } from './MotionPrimitives';
 
 export default function ScamShieldPanel({ initialText = '' }) {
-  const { showError } = useToast();
+  const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
 
   const [inputText, setInputText] = useState(initialText || '');
@@ -26,6 +27,7 @@ export default function ScamShieldPanel({ initialText = '' }) {
   const [cloudResult, setCloudResult] = useState(null);
   const [cloudError, setCloudError] = useState('');
   const [cloudPiiCount, setCloudPiiCount] = useState(0);
+  const [sendingEmailReport, setSendingEmailReport] = useState(false);
 
   useEffect(() => {
     if (initialText) {
@@ -83,6 +85,30 @@ export default function ScamShieldPanel({ initialText = '' }) {
       setCloudError(err?.message || 'Không thể kết nối máy chủ phân tích chuyên sâu.');
     } finally {
       setScanningCloud(false);
+    }
+  }
+
+  async function handleSendAlertEmail() {
+    if (!edgeResult || sendingEmailReport) return;
+    setSendingEmailReport(true);
+    playSound('send');
+    try {
+      const summaryText =
+        cloudResult?.summary ||
+        (edgeResult.tactics?.length ? edgeResult.tactics.join(' · ') : 'Kết quả quét bảo mật từ Khiên DanDan.');
+      const res = await api.sendScamAlertEmail({
+        verdict: edgeResult.verdict,
+        riskScore: edgeResult.riskScore,
+        summary: summaryText,
+        suspiciousUrls: edgeResult.suspiciousUrls || []
+      });
+      playSound('success');
+      showSuccess(`Đã gửi báo cáo bảo mật về Email (${res?.to || 'hộp thư của bạn'}).`);
+    } catch (err) {
+      playSound('warning');
+      showError(err?.message || 'Không thể gửi báo cáo về Email.');
+    } finally {
+      setSendingEmailReport(false);
     }
   }
 
@@ -252,8 +278,21 @@ export default function ScamShieldPanel({ initialText = '' }) {
                 </div>
               )}
 
-              <div className="scam-verdict-footer muted mono">
-                Phân tích tại máy · {edgeResult.elapsedMs || 2}ms
+              <div className="scam-verdict-footer-row">
+                <div className="scam-verdict-footer muted mono">
+                  Phân tích tại máy · {edgeResult.elapsedMs || 2}ms
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  data-testid="scam-send-email-btn"
+                  data-sound="none"
+                  onClick={handleSendAlertEmail}
+                  disabled={sendingEmailReport}
+                >
+                  {sendingEmailReport ? <Loader2 size={13} className="spin" /> : <Mail size={13} />}
+                  <span>Gửi báo cáo về Email</span>
+                </button>
               </div>
             </>
           )}

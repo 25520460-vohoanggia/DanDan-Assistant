@@ -1,15 +1,22 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { mapSchedule } from '../store.js';
 import {
-  buildGoogleAuthUrl,
+  buildCombinedGoogleAuthUrl,
+  disconnectGoogleAccount,
+  getValidGoogleAccessToken,
+  isGoogleAuthConfigured,
+  persistGoogleOAuthTokens,
+  resolveAppBaseUrl
+} from '../services/googleAuthService.js';
+import {
   exchangeCodeForTokens,
   exportSchedulesToIcs,
   fetchGoogleCalendarEvents,
   isGoogleOAuthConfigured,
   parseIcsEvents,
-  pushScheduleToGoogleCalendar,
-  refreshGoogleAccessToken
+  pushScheduleToGoogleCalendar
 } from '../services/googleCalendarService.js';
 
 export function createCalendarRouter(store, jwtSecret, requireAuth) {
@@ -19,12 +26,22 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
     '/status',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const user = await store.getUserById(req.user);
-      const logs = await store.listSyncLogs(req.user);
+      const [user, logs] = await Promise.all([
+        store.getUserById(req.user),
+        store.listSyncLogs(req.user)
+      ]);
+      let tokenState = { connected: false, hasCalendarScope: false, hasGmailScope: false };
+      try {
+        tokenState = await getValidGoogleAccessToken(store, req.user);
+      } catch {
+        // Ignore refresh error when polling passive status
+      }
 
       res.json({
-        googleOAuthConfigured: isGoogleOAuthConfigured(),
-        connected: Boolean(user?.google_calendar_connected),
+        googleOAuthConfigured: isGoogleOAuthConfigured() || isGoogleAuthConfigured(),
+        connected: Boolean(tokenState.connected || user?.google_calendar_connected),
+        hasCalendarScope: Boolean(tokenState.hasCalendarScope || user?.google_calendar_connected),
+        hasGmailScope: Boolean(tokenState.hasGmailScope),
         calendarId: user?.google_calendar_id || 'primary',
         logs
       });
@@ -32,23 +49,27 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
   );
 
   router.get('/google/auth-url', requireAuth, (req, res) => {
-    if (!isGoogleOAuthConfigured()) {
+    if (!isGoogleAuthConfigured()) {
       return res.status(400).json({
         error:
           'Chưa cấu hình GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET. Bạn vẫn có thể nhập hoặc xuất tệp .ics ngay bên dưới.'
       });
     }
-    const origin = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
-    const state = jwt.sign({ sub: req.user.id, purpose: 'gcal' }, jwtSecret, { expiresIn: '15m' });
-    return res.json({ authUrl: buildGoogleAuthUrl(state, origin) });
+    const baseUrl = resolveAppBaseUrl(req);
+    const state = jwt.sign(
+      { sub: req.user.id, purpose: 'google_combined_auth', origin: baseUrl },
+      jwtSecret,
+      { expiresIn: '15m' }
+    );
+    return res.json({ authUrl: buildCombinedGoogleAuthUrl(state, baseUrl) });
   });
 
   router.get(
     '/google/callback',
     asyncHandler(async (req, res) => {
       const { code, state } = req.query;
-      const origin = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
-      const frontendUrl = process.env.FRONTEND_URL || origin;
+      const origin = resolveAppBaseUrl(req);
+      const frontendUrl = String(process.env.FRONTEND_URL || origin).replace(/\/+$/, '');
       if (!code || !state) {
         return res.redirect(`${frontendUrl}/?gcal=error`);
       }
@@ -57,11 +78,13 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
         const decoded = jwt.verify(String(state), jwtSecret);
         const tokens = await exchangeCodeForTokens(String(code), origin);
         const expiryMs = Date.now() + Number(tokens.expires_in || 3600) * 1000;
+        const userCtx = { id: decoded.sub };
 
-        await store.saveGoogleTokens(decoded.sub, {
+        await persistGoogleOAuthTokens(store, userCtx, {
           accessToken: tokens.access_token,
           refreshToken: tokens.refresh_token,
-          expiryMs
+          expiryMs,
+          scopes: tokens.scope || 'https://www.googleapis.com/auth/calendar.events'
         });
 
         return res.redirect(`${frontendUrl}/?gcal=connected`);
@@ -75,30 +98,27 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
     '/google/sync',
     requireAuth,
     asyncHandler(async (req, res) => {
+      let tokenState;
+      try {
+        tokenState = await getValidGoogleAccessToken(store, req.user);
+      } catch (err) {
+        return res.status(401).json({ error: `Phiên Google đã hết hạn, vui lòng kết nối lại Google (${err.message}).` });
+      }
+
       const user = await store.getUserById(req.user);
-      if (!user?.google_calendar_connected || !user.google_access_token) {
-        return res.status(400).json({ error: 'Chưa kết nối Google Calendar.' });
+      if (!tokenState?.connected || !tokenState.accessToken || !tokenState.hasCalendarScope) {
+        return res.status(400).json({ error: 'Chưa kết nối Google Calendar. Hãy đăng nhập hoặc kết nối Google trước.' });
       }
 
       try {
-        let accessToken = user.google_access_token;
-        if (
-          user.google_token_expiry &&
-          Date.now() > Number(user.google_token_expiry) - 60_000 &&
-          user.google_refresh_token
-        ) {
-          const refreshed = await refreshGoogleAccessToken(user.google_refresh_token);
-          accessToken = refreshed.access_token;
-          const expiryMs = Date.now() + Number(refreshed.expires_in || 3600) * 1000;
-          await store.updateGoogleAccessToken(user.id, accessToken, expiryMs, req.user.sb);
-        }
-
-        const remoteEvents = await fetchGoogleCalendarEvents(accessToken, user.google_calendar_id || 'primary');
-        let importedCount = 0;
+        const accessToken = tokenState.accessToken;
+        const calendarId = user?.google_calendar_id || 'primary';
+        const remoteEvents = await fetchGoogleCalendarEvents(accessToken, calendarId);
+        let pulledCount = 0;
 
         for (const ev of remoteEvents) {
           const startRaw = ev.start?.dateTime || (ev.start?.date ? `${ev.start.date}T09:00:00Z` : null);
-          if (!startRaw || !ev.summary) continue;
+          if (!startRaw || !ev.summary || !ev.id) continue;
           const endRaw = ev.end?.dateTime || (ev.end?.date ? `${ev.end.date}T10:00:00Z` : null);
           await store.upsertExternalSchedule(req.user, {
             title: ev.summary,
@@ -106,16 +126,17 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
             startTime: new Date(startRaw).toISOString(),
             endTime: endRaw ? new Date(endRaw).toISOString() : null,
             category: 'work',
-            externalId: ev.id
+            externalId: ev.id,
+            externalEventId: ev.id
           });
-          importedCount += 1;
+          pulledCount += 1;
         }
 
         const localOnly = await store.listLocalUnsyncedSchedules(req.user);
         let pushedCount = 0;
 
         for (const item of localOnly) {
-          const created = await pushScheduleToGoogleCalendar(accessToken, item, user.google_calendar_id || 'primary');
+          const created = await pushScheduleToGoogleCalendar(accessToken, item, calendarId);
           if (created?.id) {
             await store.markScheduleExternalId(req.user, item.id, created.id);
             pushedCount += 1;
@@ -125,11 +146,19 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
         await store.addSyncLog(req.user, {
           provider: 'google_calendar',
           status: 'success',
-          syncedCount: importedCount + pushedCount,
-          message: `Kéo về ${importedCount} lịch, đẩy lên ${pushedCount} lịch.`
+          syncedCount: pulledCount + pushedCount,
+          message: `Kéo về ${pulledCount} lịch, đẩy lên ${pushedCount} lịch.`
         });
 
-        return res.json({ importedCount, pushedCount });
+        const scheduleRows = await store.listSchedules(req.user);
+        const schedules = (scheduleRows || []).map(mapSchedule);
+
+        return res.json({
+          pulledCount,
+          importedCount: pulledCount,
+          pushedCount,
+          schedules
+        });
       } catch (err) {
         await store.addSyncLog(req.user, {
           provider: 'google_calendar',
@@ -146,7 +175,7 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
     '/google/disconnect',
     requireAuth,
     asyncHandler(async (req, res) => {
-      await store.disconnectGoogle(req.user);
+      await disconnectGoogleAccount(store, req.user);
       return res.json({ connected: false });
     })
   );

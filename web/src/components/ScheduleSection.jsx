@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Calendar, Plus, Trash2, CheckCircle2, Circle, Clock } from 'lucide-react';
+import { Calendar, Plus, Trash2, CheckCircle2, Circle, Clock, Mail, Loader2 } from 'lucide-react';
+import { api } from '../api';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import { EmptyStateCard, SPRINGS } from './MotionPrimitives';
 
@@ -35,6 +37,7 @@ function defaultDateParts() {
 export default function ScheduleSection({ schedules: propSchedules, compact = false }) {
   const workspace = useWorkspace();
   const schedules = workspace?.schedules ?? propSchedules ?? [];
+  const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
   const reduced = useReducedMotion();
   const init = useMemo(() => defaultDateParts(), []);
@@ -48,6 +51,23 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
   const [filter, setFilter] = useState('all');
   const [sortMode, setSortMode] = useState('time_priority');
   const [error, setError] = useState('');
+  const [sendingEmailId, setSendingEmailId] = useState(null);
+
+  async function handleSendReminderEmail(item) {
+    if (!item?.id || sendingEmailId) return;
+    setSendingEmailId(item.id);
+    playSound('send');
+    try {
+      const res = await api.sendScheduleReminderEmail(item.id);
+      playSound('success');
+      showSuccess(`Đã gửi nhắc lịch qua Email (${res?.to || 'hộp thư của bạn'}).`);
+    } catch (err) {
+      playSound('warning');
+      showError(err?.message || 'Không thể gửi email nhắc lịch.');
+    } finally {
+      setSendingEmailId(null);
+    }
+  }
 
   function handleCreate(e) {
     e.preventDefault();
@@ -254,17 +274,33 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
                     </div>
                   </div>
                 </div>
-                <motion.button
-                  type="button"
-                  className="btn btn-danger btn-sm"
-                  data-sound="none"
-                  style={{ minWidth: 44, padding: 0, flexShrink: 0 }}
-                  onClick={() => handleDelete(item)}
-                  aria-label={`Xóa lịch ${item.title}`}
-                  whileTap={{ scale: 0.92 }}
-                >
-                  <Trash2 size={14} />
-                </motion.button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <motion.button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    data-testid={`send-schedule-reminder-${item.id}`}
+                    data-sound="none"
+                    style={{ minWidth: 44, minHeight: 44, padding: 0 }}
+                    onClick={() => handleSendReminderEmail(item)}
+                    disabled={sendingEmailId === item.id}
+                    title="Gửi nhắc qua Email"
+                    aria-label={`Gửi nhắc qua Email cho ${item.title}`}
+                    whileTap={{ scale: 0.92 }}
+                  >
+                    {sendingEmailId === item.id ? <Loader2 size={14} className="spin" /> : <Mail size={14} />}
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    data-sound="none"
+                    style={{ minWidth: 44, minHeight: 44, padding: 0, flexShrink: 0 }}
+                    onClick={() => handleDelete(item)}
+                    aria-label={`Xóa lịch ${item.title}`}
+                    whileTap={{ scale: 0.92 }}
+                  >
+                    <Trash2 size={14} />
+                  </motion.button>
+                </div>
               </motion.div>
             );
           })

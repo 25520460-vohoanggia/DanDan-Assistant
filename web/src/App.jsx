@@ -53,7 +53,7 @@ function sanitizeTheme(raw) {
 }
 
 function AppShell() {
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
   const { enabled: soundEnabled, toggleSound, play: playSound } = useSound();
   const {
     token,
@@ -86,7 +86,37 @@ function AppShell() {
   const [externalPromptRequest, setExternalPromptRequest] = useState(null);
   const profileRef = useRef(null);
   const shortcutHandledRef = useRef(false);
+  const oauthHandledRef = useRef(false);
   const { isStandalone, isIosSafari, canInstall, triggerInstall } = usePwaInstall();
+
+  useEffect(() => {
+    if (oauthHandledRef.current || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const authToken = params.get('auth_token');
+    const googleConnected = params.get('google_connected');
+    const authError = params.get('auth_error');
+    if (!authToken && !googleConnected && !authError) return;
+
+    oauthHandledRef.current = true;
+    params.delete('auth_token');
+    params.delete('google_connected');
+    params.delete('auth_error');
+    const qs = params.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    if (authToken) {
+      handleAuthSuccess({ token: authToken });
+      playSound('orbOpen');
+      showSuccess('Đã đăng nhập & kết nối Google Calendar, Gmail.');
+      return;
+    }
+
+    if (authError) {
+      playSound('warning');
+      showError(authError);
+    }
+  }, [handleAuthSuccess, playSound, showError, showSuccess]);
 
   useEffect(() => {
     if (!token || shortcutHandledRef.current || typeof window === 'undefined') return;

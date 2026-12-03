@@ -1,14 +1,170 @@
+import crypto from 'node:crypto';
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { VIETNAM_CITIES } from '../services/weatherService.js';
 import { seedDemoWorkspace } from '../services/demoSeedService.js';
+import {
+  GOOGLE_COMBINED_SCOPES,
+  buildCombinedGoogleAuthUrl,
+  disconnectGoogleAccount,
+  exchangeGoogleCode,
+  fetchGoogleUserInfo,
+  getValidGoogleAccessToken,
+  isGoogleAuthConfigured,
+  persistGoogleOAuthTokens,
+  resolveAppBaseUrl,
+  resolveGoogleAuthRedirectUri
+} from '../services/googleAuthService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { sanitizeUser } from '../store.js';
 
 export function createAuthRouter(store, jwtSecret, requireAuth) {
   const router = express.Router();
   let activeGuestPromise = null;
+
+  router.get('/google', (req, res) => {
+    const baseUrl = resolveAppBaseUrl(req);
+    const frontendUrl = String(process.env.FRONTEND_URL || baseUrl || '').replace(/\/+$/, '');
+    const wantsJson = req.query?.format === 'json' || String(req.headers.accept || '').includes('application/json');
+
+    if (!isGoogleAuthConfigured()) {
+      const msg = 'Chưa cấu hình GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET trên máy chủ.';
+      if (wantsJson) {
+        return res.status(503).json({ error: msg });
+      }
+      return res.redirect(`${frontendUrl || ''}/?auth_error=${encodeURIComponent(msg)}`);
+    }
+
+    const state = jwt.sign(
+      {
+        nonce: crypto.randomBytes(12).toString('hex'),
+        purpose: 'google_combined_auth',
+        origin: baseUrl
+      },
+      jwtSecret,
+      { expiresIn: '15m' }
+    );
+    const authUrl = buildCombinedGoogleAuthUrl(state, baseUrl);
+    if (wantsJson) {
+      return res.json({ authUrl, scopes: GOOGLE_COMBINED_SCOPES });
+    }
+    return res.redirect(authUrl);
+  });
+
+  router.get(
+    '/google/callback',
+    asyncHandler(async (req, res) => {
+      const baseUrl = resolveAppBaseUrl(req);
+      const frontendUrl = String(process.env.FRONTEND_URL || baseUrl || '').replace(/\/+$/, '');
+      const { code, state, error: oauthError } = req.query || {};
+
+      if (oauthError) {
+        const msg =
+          oauthError === 'access_denied'
+            ? 'Bạn đã hủy cấp quyền đăng nhập Google.'
+            : `Đăng nhập Google không thành công (${String(oauthError)}).`;
+        return res.redirect(`${frontendUrl}/?auth_error=${encodeURIComponent(msg)}`);
+      }
+
+      if (!code || !state) {
+        return res.redirect(
+          `${frontendUrl}/?auth_error=${encodeURIComponent('Thiếu mã xác thực hoặc trạng thái CSRF từ Google.')}`
+        );
+      }
+
+      try {
+        const decodedState = jwt.verify(String(state), jwtSecret);
+        if (decodedState?.purpose !== 'google_combined_auth') {
+          throw new Error('CSRF state không hợp lệ.');
+        }
+
+        const redirectOrigin = decodedState.origin || baseUrl;
+        const redirectUri = resolveGoogleAuthRedirectUri(redirectOrigin);
+        const tokens = await exchangeGoogleCode(String(code), redirectUri);
+        if (!tokens?.access_token) {
+          throw new Error('Google không trả về access token hợp lệ.');
+        }
+
+        const profile = await fetchGoogleUserInfo(tokens.access_token);
+        if (!profile?.email) {
+          throw new Error('Tài khoản Google chưa cung cấp địa chỉ email hợp lệ.');
+        }
+
+        const user = await store.upsertGoogleUser({
+          googleId: profile.sub,
+          email: profile.email,
+          fullName: profile.name || profile.given_name || profile.email.split('@')[0],
+          avatarUrl: profile.picture || '',
+          cityObj: VIETNAM_CITIES[0]
+        });
+
+        const userCtx =
+          store.mode === 'supabase-api'
+            ? { id: user.id, authUid: user.auth_uid, email: user.email, sb: store.getAdminClient?.() }
+            : { id: user.id, email: user.email };
+
+        const expiryMs = Date.now() + Number(tokens.expires_in || 3600) * 1000;
+        await persistGoogleOAuthTokens(store, userCtx, {
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token || '',
+          expiryMs,
+          scopes: tokens.scope || GOOGLE_COMBINED_SCOPES.join(' ')
+        });
+
+        const appToken = jwt.sign(
+          { sub: user.id, email: user.email, authProvider: 'google' },
+          jwtSecret,
+          { expiresIn: '7d' }
+        );
+
+        return res.redirect(
+          `${frontendUrl}/?auth_token=${encodeURIComponent(appToken)}&google_connected=1`
+        );
+      } catch (err) {
+        const reason = err?.message || 'Không thể hoàn tất đăng nhập Google.';
+        return res.redirect(`${frontendUrl}/?auth_error=${encodeURIComponent(reason)}`);
+      }
+    })
+  );
+
+  router.get(
+    '/google/status',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const user = await store.getUserById(req.user);
+      let tokenState = {
+        connected: false,
+        hasCalendarScope: false,
+        hasGmailScope: false,
+        email: user?.email || req.user?.email || ''
+      };
+      try {
+        tokenState = await getValidGoogleAccessToken(store, req.user);
+      } catch {
+        // Keep safe disconnected state if refresh token was revoked
+      }
+
+      return res.json({
+        googleOAuthConfigured: isGoogleAuthConfigured(),
+        connected: Boolean(tokenState.connected),
+        hasCalendarScope: Boolean(tokenState.hasCalendarScope),
+        hasGmailScope: Boolean(tokenState.hasGmailScope),
+        email: tokenState.email || user?.email || '',
+        avatarUrl: user?.avatar_url || '',
+        authProvider: user?.auth_provider || 'local'
+      });
+    })
+  );
+
+  router.post(
+    '/google/disconnect',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      await disconnectGoogleAccount(store, req.user);
+      return res.json({ ok: true, connected: false });
+    })
+  );
 
   router.post(
     '/guest',

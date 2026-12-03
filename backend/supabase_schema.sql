@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS public.users (
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT,
   full_name TEXT NOT NULL,
+  google_id TEXT,
+  avatar_url TEXT DEFAULT '',
+  auth_provider TEXT NOT NULL DEFAULT 'local',
   city TEXT NOT NULL DEFAULT 'Ho Chi Minh City',
   latitude DOUBLE PRECISION NOT NULL DEFAULT 10.8231,
   longitude DOUBLE PRECISION NOT NULL DEFAULT 106.6297,
@@ -33,6 +36,7 @@ CREATE TABLE IF NOT EXISTS public.schedules (
   reminder_minutes INTEGER NOT NULL DEFAULT 15,
   source TEXT NOT NULL DEFAULT 'local',
   external_id TEXT,
+  external_event_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -40,6 +44,10 @@ CREATE TABLE IF NOT EXISTS public.schedules (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external
   ON public.schedules(user_id, source, external_id)
   WHERE external_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external_event
+  ON public.schedules(user_id, external_event_id)
+  WHERE external_event_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_schedules_user_upcoming
   ON public.schedules(user_id, is_completed, start_time);
@@ -196,8 +204,19 @@ CREATE TABLE IF NOT EXISTS public.user_preferences (
   imap_use_tls INTEGER NOT NULL DEFAULT 1,
   imap_last_sync_at TIMESTAMPTZ,
   imap_last_error TEXT DEFAULT '',
+  google_access_token_enc TEXT DEFAULT '',
+  google_refresh_token_enc TEXT DEFAULT '',
+  google_token_expiry BIGINT,
+  google_scopes TEXT DEFAULT '',
+  email_notify_enabled INTEGER NOT NULL DEFAULT 1,
+  email_notify_digest INTEGER NOT NULL DEFAULT 1,
+  email_notify_security INTEGER NOT NULL DEFAULT 1,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
+  ON public.users(google_id)
+  WHERE google_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_user_preferences_auth_uid
   ON public.user_preferences(auth_uid);

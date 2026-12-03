@@ -327,7 +327,12 @@ export default function EmailTriageSection({
     setOptionsOpen(false);
     try {
       const res = await syncEmails(getToken());
-      const sourceLabel = res.source === 'imap' ? 'Email thật (IMAP)' : 'Hộp thư';
+      const sourceLabel =
+        res.source === 'gmail-api'
+          ? 'Gmail API'
+          : res.source === 'imap'
+            ? 'Email thật (IMAP)'
+            : 'Hộp thư';
       const notice = res.notice
         ? `${res.notice} (Thêm ${res.addedCount ?? 0} thư mới)`
         : `Đã quét ${sourceLabel}: thêm ${res.addedCount ?? 0} thư mới.`;
@@ -565,8 +570,42 @@ export default function EmailTriageSection({
                       disabled={syncing}
                     >
                       <RefreshCw size={14} className={syncing ? 'spin' : ''} />
-                      <span>{imapStatus?.configured ? 'Quét Email thật' : 'Quét hộp thư'}</span>
+                      <span>
+                        {imapStatus?.gmailConnected || (workspace?.googleStatus?.connected && workspace?.googleStatus?.hasGmailScope)
+                          ? 'Quét Gmail thật'
+                          : imapStatus?.configured
+                            ? 'Quét Email thật'
+                            : 'Quét hộp thư'}
+                      </span>
                     </button>
+                    {!(imapStatus?.gmailConnected || (workspace?.googleStatus?.connected && workspace?.googleStatus?.hasGmailScope)) ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="email-option-item"
+                        data-testid="connect-gmail-oauth-menu-btn"
+                        onClick={() => {
+                          setOptionsOpen(false);
+                          window.location.href = '/api/auth/google';
+                        }}
+                      >
+                        <PlugZap size={14} />
+                        <span>Kết nối Gmail bằng Google</span>
+                      </button>
+                    ) : (
+                      <div
+                        className="email-option-status muted"
+                        data-testid="gmail-connected-status"
+                      >
+                        <CheckCircle2 size={14} style={{ color: 'var(--success-fill)', flexShrink: 0 }} />
+                        <span>
+                          Gmail đã kết nối
+                          {imapStatus?.googleEmail || workspace?.googleStatus?.email
+                            ? ` (${imapStatus?.googleEmail || workspace?.googleStatus?.email})`
+                            : ''}
+                        </span>
+                      </div>
+                    )}
                     <button
                       type="button"
                       role="menuitem"
@@ -729,20 +768,35 @@ export default function EmailTriageSection({
       {shownEmails.length === 0 ? (
         <div className="card muted" style={{ textAlign: 'center', padding: '26px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           <span>
-            {imapStatus?.configured
-              ? 'Không có thư nào trong mục này.'
-              : 'Chưa kết nối hộp thư thật (Gmail, Outlook, iCloud). Hãy thêm App Password IMAP để DanDan đồng bộ và phân loại thư tự động.'}
+            {imapStatus?.gmailConnected || (workspace?.googleStatus?.connected && workspace?.googleStatus?.hasGmailScope)
+              ? 'Gmail đã kết nối. Bấm Quét Gmail để đồng bộ thư mới.'
+              : imapStatus?.configured
+                ? 'Không có thư nào trong mục này.'
+                : 'Chưa kết nối Gmail OAuth hoặc hộp thư IMAP. Kết nối Google hoặc thêm App Password IMAP để đồng bộ thư tự động.'}
           </span>
-          {!compact && !imapStatus?.configured && !showImapPanel && (
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              data-testid="open-imap-setup-btn"
-              onClick={() => setShowImapPanel(true)}
-            >
-              <Settings size={14} aria-hidden="true" />
-              <span>Kết nối Email thật (IMAP)</span>
-            </button>
+          {!compact && !(imapStatus?.gmailConnected || (workspace?.googleStatus?.connected && workspace?.googleStatus?.hasGmailScope)) && !imapStatus?.configured && !showImapPanel && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                data-testid="connect-gmail-oauth-btn"
+                onClick={() => {
+                  window.location.href = '/api/auth/google';
+                }}
+              >
+                <PlugZap size={14} aria-hidden="true" />
+                <span>Kết nối Gmail bằng Google</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                data-testid="open-imap-setup-btn"
+                onClick={() => setShowImapPanel(true)}
+              >
+                <Settings size={14} aria-hidden="true" />
+                <span>Kết nối Email thật (IMAP)</span>
+              </button>
+            </div>
           )}
         </div>
       ) : (

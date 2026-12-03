@@ -8,7 +8,8 @@ import {
   RefreshCw,
   ChevronDown,
   Loader2,
-  Check
+  Check,
+  Mail
 } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { api } from '../api';
@@ -48,12 +49,29 @@ export default function MorningBriefView() {
   const [loading, setLoading] = useState(!brief);
   const [briefError, setBriefError] = useState('');
   const [synthesizing, setSynthesizing] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('Tất cả');
   const [speaking, setSpeaking] = useState(false);
   const [edgeScores, setEdgeScores] = useState({});
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const watchlistRef = useRef(null);
   const speechCancelledRef = useRef(false);
+
+  async function handleSendBriefEmail() {
+    if (sendingEmail) return;
+    setSendingEmail(true);
+    playSound('send');
+    try {
+      const res = await api.sendBriefEmail();
+      playSound('success');
+      showSuccess(`Đã gửi Bản tin sáng về Email (${res?.to || 'hộp thư của bạn'}).`);
+    } catch (err) {
+      playSound('warning');
+      showError(err?.message || 'Không thể gửi Bản tin sáng về Email.');
+    } finally {
+      setSendingEmail(false);
+    }
+  }
 
   const dateCaption = useMemo(() => formatVietnameseDateShort(), []);
 
@@ -322,7 +340,7 @@ export default function MorningBriefView() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -341,6 +359,18 @@ export default function MorningBriefView() {
                 <span />
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="brief-send-email-btn"
+            data-sound="none"
+            onClick={handleSendBriefEmail}
+            disabled={sendingEmail || loading}
+          >
+            {sendingEmail ? <Loader2 size={14} className="spin" /> : <Mail size={14} />}
+            <span>Gửi về Email</span>
           </button>
 
           <button

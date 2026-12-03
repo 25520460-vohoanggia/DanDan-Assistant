@@ -8,8 +8,8 @@
 </p>
 
 <p>
-  <a href="https://troly-canhan-ai.vercel.app">
-    <img src="https://img.shields.io/badge/Live_Demo-troly--canhan--ai.vercel.app-10B981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" />
+  <a href="https://dandanait.vercel.app">
+    <img src="https://img.shields.io/badge/Live_Demo-dandanait.vercel.app-10B981?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" />
   </a>
   <a href="https://github.com/25520460-vohoanggia/troly_canhan_AI/releases/tag/v2.0.0">
     <img src="https://img.shields.io/badge/Release-v2.0.0-4F46E5?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Release v2.0.0" />
@@ -46,11 +46,11 @@
 
 ## Dùng thử trực tuyến
 
-> **Live Production URL:** [**https://troly-canhan-ai.vercel.app**](https://troly-canhan-ai.vercel.app)
+> **Live Production URL:** [**https://dandanait.vercel.app**](https://dandanait.vercel.app)
 
-### Kịch bản trải nghiệm nhanh 3 phút cho Giám khảo
+### Kịch bản trải nghiệm nhanh
 
-1. **Vào Workspace tức thì (0 bước đăng ký):** Mở [https://troly-canhan-ai.vercel.app](https://troly-canhan-ai.vercel.app) và bấm **"Trải nghiệm ngay"** để kích hoạt phiên khách mời với đầy đủ dữ liệu mẫu tổng hợp trên `Hôm nay`.
+1. **Đăng nhập Google 1 bước hoặc Email:** Mở [https://dandanait.vercel.app](https://dandanait.vercel.app) và chọn **"Tiếp tục với Google"** để đăng nhập đồng thời kết nối Google Calendar & Gmail chỉ đọc, hoặc đăng ký tài khoản email.
 2. **Triệu hồi DanDan 3D Orb (`Ctrl+K`):** Nhấn `Ctrl+K` hoặc bấm **"Hỏi DanDan"** trên thanh công cụ để mở giao diện WebGL Orb:
    - Hỏi *"Bạn là ai? DanDan làm được những gì?"* để kiểm tra phản hồi điều phối tự nhiên, ngắn gọn.
    - Thử *"Viết code Python sắp xếp mảng"* để kiểm chứng **Domain Guardrail** giữ trợ lý đúng phạm vi cá nhân.

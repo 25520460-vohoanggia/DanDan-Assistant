@@ -320,3 +320,24 @@ CREATE POLICY "fishing_ledger_insert_own" ON public.fishing_fp_ledger
 DROP POLICY IF EXISTS "fishing_ledger_delete_own" ON public.fishing_fp_ledger;
 CREATE POLICY "fishing_ledger_delete_own" ON public.fishing_fp_ledger
   FOR DELETE TO authenticated USING ((select auth.uid()) = auth_uid);
+
+-- 5. Idempotent Google OAuth 2.0 (1-Step), encrypted token storage & external_event_id sync
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS google_id TEXT;
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS auth_provider TEXT NOT NULL DEFAULT 'local';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
+  ON public.users(google_id)
+  WHERE google_id IS NOT NULL;
+
+ALTER TABLE public.schedules ADD COLUMN IF NOT EXISTS external_event_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external_event
+  ON public.schedules(user_id, external_event_id)
+  WHERE external_event_id IS NOT NULL;
+
+ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_access_token_enc TEXT DEFAULT '';
+ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_refresh_token_enc TEXT DEFAULT '';
+ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_token_expiry BIGINT;
+ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_scopes TEXT DEFAULT '';
+ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS email_notify_enabled INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS email_notify_digest INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS email_notify_security INTEGER NOT NULL DEFAULT 1;

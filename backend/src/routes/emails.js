@@ -3,6 +3,8 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { mapEmailMessage, mapPersonalNote, mapSchedule } from '../store.js';
 import { decryptSecret, encryptSecret } from '../services/cryptoService.js';
 import { detectScheduleConflict } from '../services/aiAgentService.js';
+import { getValidGoogleAccessToken, isGoogleAuthConfigured } from '../services/googleAuthService.js';
+import { fetchEmailsFromGmailApi } from '../services/emailSyncService.js';
 import {
   EMAIL_CATEGORIES,
   IMAP_PROVIDER_PRESETS,
@@ -161,7 +163,10 @@ export function createEmailsRouter(store, requireAuth) {
         });
       }
 
-      const imapResolved = await resolveEffectiveImapForUser(store, req.user);
+      const [imapResolved, googleState] = await Promise.all([
+        resolveEffectiveImapForUser(store, req.user),
+        getValidGoogleAccessToken(store, req.user).catch(() => ({ connected: false, hasGmailScope: false, email: '' }))
+      ]);
 
       return res.json({
         emails: filtered,
@@ -170,7 +175,10 @@ export function createEmailsRouter(store, requireAuth) {
         archivedCount,
         countsByCategory,
         imapConfigured: imapResolved.source !== 'none',
-        imapEmail: imapResolved.config?.user || ''
+        imapEmail: imapResolved.config?.user || '',
+        gmailConnected: Boolean(googleState.connected && googleState.hasGmailScope),
+        googleEmail: googleState.email || '',
+        googleOAuthConfigured: isGoogleAuthConfigured()
       });
     })
   );
@@ -179,8 +187,16 @@ export function createEmailsRouter(store, requireAuth) {
     '/settings',
     requireAuth,
     asyncHandler(async (req, res) => {
-      const resolved = await resolveEffectiveImapForUser(store, req.user);
-      return res.json(buildSafeImapSettingsDto(resolved));
+      const [resolved, googleState] = await Promise.all([
+        resolveEffectiveImapForUser(store, req.user),
+        getValidGoogleAccessToken(store, req.user).catch(() => ({ connected: false, hasGmailScope: false, email: '' }))
+      ]);
+      return res.json({
+        ...buildSafeImapSettingsDto(resolved),
+        gmailConnected: Boolean(googleState.connected && googleState.hasGmailScope),
+        googleEmail: googleState.email || '',
+        googleOAuthConfigured: isGoogleAuthConfigured()
+      });
     })
   );
 
@@ -319,16 +335,40 @@ export function createEmailsRouter(store, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const requestedMode = String(req.body?.mode || 'auto').trim().toLowerCase();
+      const requestedSource = String(req.body?.source || 'auto').trim().toLowerCase();
       const limit = Math.max(1, Math.min(30, Number(req.body?.limit || 15)));
 
       let source = 'sample-inbox';
       let rawFeed = [];
       let notice = '';
 
-      const imapResolved = await resolveEffectiveImapForUser(store, req.user);
+      const [imapResolved, googleState] = await Promise.all([
+        resolveEffectiveImapForUser(store, req.user),
+        getValidGoogleAccessToken(store, req.user).catch(() => ({ connected: false, hasGmailScope: false, accessToken: '' }))
+      ]);
+
       if (requestedMode === 'sample') {
         rawFeed = getSampleEmails(new Date());
         notice = 'Đã nạp danh sách kiểm thử theo yêu cầu API.';
+      } else if (
+        requestedSource !== 'imap' &&
+        googleState?.connected &&
+        googleState?.hasGmailScope &&
+        googleState?.accessToken
+      ) {
+        const gmailResult = await fetchEmailsFromGmailApi(googleState.accessToken, { maxResults: limit });
+        source = 'gmail-api';
+        rawFeed = gmailResult.emails || [];
+        if (typeof store.upsertUserPreferences === 'function') {
+          await store.upsertUserPreferences(req.user, {
+            imapLastSyncAt: new Date().toISOString(),
+            imapLastError: ''
+          });
+        }
+        notice =
+          rawFeed.length > 0
+            ? `Đã đồng bộ ${rawFeed.length} email mới nhất từ Gmail (${googleState.email}).`
+            : `Hộp thư Gmail (${googleState.email}) hiện chưa có thư mới.`;
       } else if (imapResolved.config) {
         const imapResult = await fetchEmailsFromImap({ ...imapResolved.config, limit });
         if (imapResult.available) {
@@ -357,7 +397,7 @@ export function createEmailsRouter(store, requireAuth) {
       } else {
         return res.status(400).json({
           error:
-            'Chưa kết nối hộp thư IMAP thật. Hãy nhập Gmail, Outlook hoặc iCloud và Mật khẩu ứng dụng (App Password) trong phần Cài đặt IMAP.'
+            'Chưa kết nối Gmail OAuth hoặc hộp thư IMAP thật. Hãy đăng nhập bằng Google hoặc nhập App Password trong Cài đặt IMAP.'
         });
       }
 

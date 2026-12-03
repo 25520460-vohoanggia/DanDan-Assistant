@@ -31,8 +31,11 @@ const SQLITE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
+    password_hash TEXT NOT NULL DEFAULT '',
     full_name TEXT NOT NULL,
+    google_id TEXT,
+    avatar_url TEXT DEFAULT '',
+    auth_provider TEXT NOT NULL DEFAULT 'local',
     city TEXT NOT NULL DEFAULT 'Ho Chi Minh City',
     latitude REAL NOT NULL DEFAULT 10.8231,
     longitude REAL NOT NULL DEFAULT 106.6297,
@@ -44,6 +47,10 @@ const SQLITE_SCHEMA = `
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
+    ON users(google_id)
+    WHERE google_id IS NOT NULL;
 
   CREATE TABLE IF NOT EXISTS schedules (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,6 +65,7 @@ const SQLITE_SCHEMA = `
     reminder_minutes INTEGER NOT NULL DEFAULT 15,
     source TEXT NOT NULL DEFAULT 'local',
     external_id TEXT,
+    external_event_id TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -66,6 +74,10 @@ const SQLITE_SCHEMA = `
   CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external
     ON schedules(user_id, source, external_id)
     WHERE external_id IS NOT NULL;
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external_event
+    ON schedules(user_id, external_event_id)
+    WHERE external_event_id IS NOT NULL;
 
   CREATE TABLE IF NOT EXISTS timers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -154,6 +166,13 @@ const SQLITE_SCHEMA = `
     imap_use_tls INTEGER NOT NULL DEFAULT 1,
     imap_last_sync_at TEXT,
     imap_last_error TEXT DEFAULT '',
+    google_access_token_enc TEXT DEFAULT '',
+    google_refresh_token_enc TEXT DEFAULT '',
+    google_token_expiry INTEGER,
+    google_scopes TEXT DEFAULT '',
+    email_notify_enabled INTEGER NOT NULL DEFAULT 1,
+    email_notify_digest INTEGER NOT NULL DEFAULT 1,
+    email_notify_security INTEGER NOT NULL DEFAULT 1,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
@@ -637,6 +656,26 @@ const POSTGRES_SCHEMA = `
   ALTER TABLE public.fishing_catches ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.fishing_inventory ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.fishing_fp_ledger ENABLE ROW LEVEL SECURITY;
+
+  ALTER TABLE public.users ADD COLUMN IF NOT EXISTS google_id TEXT;
+  ALTER TABLE public.users ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+  ALTER TABLE public.users ADD COLUMN IF NOT EXISTS auth_provider TEXT NOT NULL DEFAULT 'local';
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
+    ON public.users(google_id)
+    WHERE google_id IS NOT NULL;
+
+  ALTER TABLE public.schedules ADD COLUMN IF NOT EXISTS external_event_id TEXT;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external_event
+    ON public.schedules(user_id, external_event_id)
+    WHERE external_event_id IS NOT NULL;
+
+  ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_access_token_enc TEXT DEFAULT '';
+  ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_refresh_token_enc TEXT DEFAULT '';
+  ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_token_expiry BIGINT;
+  ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS google_scopes TEXT DEFAULT '';
+  ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS email_notify_enabled INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS email_notify_digest INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE public.user_preferences ADD COLUMN IF NOT EXISTS email_notify_security INTEGER NOT NULL DEFAULT 1;
 `;
 
 /**
@@ -799,6 +838,49 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   const scheduleColumns = sqlite.prepare('PRAGMA table_info(schedules)').all();
   if (!scheduleColumns.some((col) => col.name === 'priority')) {
     sqlite.exec("ALTER TABLE schedules ADD COLUMN priority TEXT NOT NULL DEFAULT 'other';");
+  }
+  if (!scheduleColumns.some((col) => col.name === 'external_event_id')) {
+    sqlite.exec('ALTER TABLE schedules ADD COLUMN external_event_id TEXT;');
+  }
+  sqlite.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external_event ON schedules(user_id, external_event_id) WHERE external_event_id IS NOT NULL;'
+  );
+
+  const userColumns = sqlite.prepare('PRAGMA table_info(users)').all();
+  if (!userColumns.some((col) => col.name === 'google_id')) {
+    sqlite.exec('ALTER TABLE users ADD COLUMN google_id TEXT;');
+  }
+  if (!userColumns.some((col) => col.name === 'avatar_url')) {
+    sqlite.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT '';");
+  }
+  if (!userColumns.some((col) => col.name === 'auth_provider')) {
+    sqlite.exec("ALTER TABLE users ADD COLUMN auth_provider TEXT NOT NULL DEFAULT 'local';");
+  }
+  sqlite.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id ON users(google_id) WHERE google_id IS NOT NULL;'
+  );
+
+  const prefColumns = sqlite.prepare('PRAGMA table_info(user_preferences)').all();
+  if (!prefColumns.some((col) => col.name === 'google_access_token_enc')) {
+    sqlite.exec("ALTER TABLE user_preferences ADD COLUMN google_access_token_enc TEXT DEFAULT '';");
+  }
+  if (!prefColumns.some((col) => col.name === 'google_refresh_token_enc')) {
+    sqlite.exec("ALTER TABLE user_preferences ADD COLUMN google_refresh_token_enc TEXT DEFAULT '';");
+  }
+  if (!prefColumns.some((col) => col.name === 'google_token_expiry')) {
+    sqlite.exec('ALTER TABLE user_preferences ADD COLUMN google_token_expiry INTEGER;');
+  }
+  if (!prefColumns.some((col) => col.name === 'google_scopes')) {
+    sqlite.exec("ALTER TABLE user_preferences ADD COLUMN google_scopes TEXT DEFAULT '';");
+  }
+  if (!prefColumns.some((col) => col.name === 'email_notify_enabled')) {
+    sqlite.exec('ALTER TABLE user_preferences ADD COLUMN email_notify_enabled INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!prefColumns.some((col) => col.name === 'email_notify_digest')) {
+    sqlite.exec('ALTER TABLE user_preferences ADD COLUMN email_notify_digest INTEGER NOT NULL DEFAULT 1;');
+  }
+  if (!prefColumns.some((col) => col.name === 'email_notify_security')) {
+    sqlite.exec('ALTER TABLE user_preferences ADD COLUMN email_notify_security INTEGER NOT NULL DEFAULT 1;');
   }
 
   const financeColumns = sqlite.prepare('PRAGMA table_info(finance_transactions)').all();

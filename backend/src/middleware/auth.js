@@ -15,7 +15,7 @@ export function createAuthMiddleware(store, jwtSecret) {
 
     try {
       if (store.mode === 'supabase-api') {
-        const verified = await store.verifyBearerToken(token);
+        const verified = await store.verifyBearerToken(token, jwtSecret);
         if (!verified) {
           return res.status(401).json({ error: 'Phiên đăng nhập Supabase hết hạn hoặc không hợp lệ.' });
         }
