@@ -1,5 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookText, Plus, RotateCcw, Search, Trash2, Volume2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  BookText,
+  CheckCircle2,
+  ChevronDown,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+  Volume2,
+  X
+} from 'lucide-react';
+import { speakVocabularyWord } from '../../hooks/useFishingVocab';
+import { useToast } from '../ToastProvider';
 
 const TOPIC_SUGGESTIONS = [
   'Văn phòng & Công việc',
@@ -7,39 +23,31 @@ const TOPIC_SUGGESTIONS = [
   'Tài chính & Ngân hàng',
   'Nhân sự & Tuyển dụng',
   'Mua sắm & Vận chuyển',
-  'Tùy chỉnh'
+  'Từ vựng mở rộng'
 ];
-
-export function speakVocabularyWord(word) {
-  if (typeof window === 'undefined' || !window.speechSynthesis || !word) return;
-  try {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(word);
-    utter.lang = 'en-US';
-    utter.rate = 0.92;
-    window.speechSynthesis.speak(utter);
-  } catch {
-    // Ignore speech synthesis errors
-  }
-}
 
 export default function FishingVocabModal({
   open,
   onClose,
   vocabList = [],
+  resolvingWord = false,
   onAddWord,
   onRemoveWord,
   onResetDefault
 }) {
+  const { showSuccess, showInfo, showError } = useToast();
   const [search, setSearch] = useState('');
   const [topicFilter, setTopicFilter] = useState('all');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const [word, setWord] = useState('');
-  const [pos, setPos] = useState('n');
+  const [pos, setPos] = useState('');
   const [phonetic, setPhonetic] = useState('');
-  const [topic, setTopic] = useState('Tùy chỉnh');
+  const [topic, setTopic] = useState('');
   const [meaning, setMeaning] = useState('');
   const [example, setExample] = useState('');
-  const [formError, setFormError] = useState('');
+
+  const [feedback, setFeedback] = useState(null); // { type: 'error' | 'warning' | 'success', text: string }
 
   useEffect(() => {
     if (!open) return undefined;
@@ -54,7 +62,7 @@ export default function FishingVocabModal({
   }, [open, onClose]);
 
   const topics = useMemo(() => {
-    const set = new Set(vocabList.map((item) => item.topic || 'Tùy chỉnh'));
+    const set = new Set(vocabList.map((item) => item.topic || 'Từ vựng mở rộng'));
     return ['all', ...Array.from(set)];
   }, [vocabList]);
 
@@ -74,10 +82,12 @@ export default function FishingVocabModal({
 
   if (!open) return null;
 
-  function handleAddSubmit(e) {
+  async function handleAddSubmit(e) {
     e.preventDefault();
-    setFormError('');
-    const res = onAddWord?.({
+    if (resolvingWord) return;
+    setFeedback(null);
+
+    const res = await onAddWord?.({
       word,
       pos,
       phonetic,
@@ -85,14 +95,35 @@ export default function FishingVocabModal({
       meaning,
       example
     });
-    if (res && !res.ok) {
-      setFormError(res.error || 'Không thể thêm từ vựng.');
+
+    if (!res?.ok) {
+      const msg = res?.error || 'Không thể thêm từ vựng.';
+      setFeedback({ type: 'error', text: msg });
+      showError(msg);
       return;
     }
+
     setWord('');
+    setPos('');
     setPhonetic('');
+    setTopic('');
     setMeaning('');
     setExample('');
+
+    if (res.wasMisspelled) {
+      const msg = res.duplicate
+        ? res.notice
+        : `${res.notice} Đã tự động bổ sung đầy đủ phiên âm, nghĩa & ví dụ.`;
+      setFeedback({ type: 'warning', text: msg });
+      showInfo(msg);
+    } else if (res.duplicate) {
+      setFeedback({ type: 'warning', text: res.notice });
+      showInfo(res.notice);
+    } else {
+      const msg = `Đã thêm "${res.entry.word}" (${res.entry.meaning}) và tự động bổ sung đầy đủ thông tin.`;
+      setFeedback({ type: 'success', text: msg });
+      showSuccess(msg);
+    }
   }
 
   return (
@@ -110,7 +141,7 @@ export default function FishingVocabModal({
             <div>
               <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Kho từ vựng treo máy</h2>
               <div className="muted" style={{ fontSize: 12 }}>
-                Khi bật Toàn màn hình, mỗi 45 giây sẽ tự đổi 1 từ ngẫu nhiên trong danh sách này
+                Chỉ cần nhập từ tiếng Anh — API tự kiểm tra chính tả và bổ sung đầy đủ phiên âm, nghĩa, ví dụ
               </div>
             </div>
           </div>
@@ -123,7 +154,10 @@ export default function FishingVocabModal({
               type="button"
               className="btn btn-secondary btn-sm"
               data-testid="ff-vocab-reset-btn"
-              onClick={onResetDefault}
+              onClick={() => {
+                onResetDefault?.();
+                setFeedback({ type: 'success', text: 'Đã khôi phục danh sách 100 từ mặc định.' });
+              }}
               title="Khôi phục danh sách 100 từ mặc định"
             >
               <RotateCcw size={13} />
@@ -135,83 +169,135 @@ export default function FishingVocabModal({
           </div>
         </div>
 
-        {/* Add Word Form */}
+        {/* Add Word Form (1-step English word input + auto spellcheck/enrich) */}
         <form className="card-elevated ff-vocab-form" onSubmit={handleAddSubmit} data-testid="ff-vocab-add-form">
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Thêm từ vựng mới</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Sparkles size={14} style={{ color: 'var(--primary-ink)' }} />
+              Thêm từ vựng mới
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              style={{ minHeight: 28, padding: '0 8px', fontSize: 12 }}
+              onClick={() => setShowAdvanced((prev) => !prev)}
+            >
+              <span>{showAdvanced ? 'Ẩn tùy chỉnh' : 'Tùy chỉnh thêm (không bắt buộc)'}</span>
+              <ChevronDown
+                size={13}
+                style={{
+                  transform: showAdvanced ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.16s ease'
+                }}
+              />
+            </button>
+          </div>
 
-          {formError && (
-            <div className="alert alert-danger" role="alert" style={{ marginBottom: 10 }}>
-              <span>{formError}</span>
+          {feedback && (
+            <div
+              className={`alert ${
+                feedback.type === 'error'
+                  ? 'alert-danger'
+                  : feedback.type === 'warning'
+                    ? 'alert-warning'
+                    : 'alert-success'
+              }`}
+              role="status"
+              data-testid="ff-vocab-feedback"
+            >
+              {feedback.type === 'error' ? (
+                <AlertCircle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              ) : feedback.type === 'warning' ? (
+                <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              ) : (
+                <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              )}
+              <span style={{ fontSize: 12.5 }}>{feedback.text}</span>
             </div>
           )}
 
-          <div className="ff-vocab-form-grid">
+          <div className="ff-vocab-quick-row">
             <input
               type="text"
               className="input"
               data-testid="ff-vocab-word-input"
               aria-label="Từ vựng tiếng Anh"
-              placeholder="Từ vựng * (vd: Collaboration)"
+              placeholder="Nhập từ tiếng Anh (vd: environment, achivement...)"
               value={word}
               onChange={(e) => setWord(e.target.value)}
+              disabled={resolvingWord}
               required
             />
-            <input
-              type="text"
-              className="input"
-              aria-label="Từ loại"
-              placeholder="Từ loại (n, v, adj...)"
-              value={pos}
-              onChange={(e) => setPos(e.target.value)}
-            />
-            <input
-              type="text"
-              className="input"
-              aria-label="Phiên âm IPA"
-              placeholder="Phiên âm (vd: /... /)"
-              value={phonetic}
-              onChange={(e) => setPhonetic(e.target.value)}
-            />
-            <input
-              type="text"
-              className="input"
-              list="ff-vocab-topic-options"
-              aria-label="Chủ đề từ vựng"
-              placeholder="Chủ đề"
-              value={topic}
-              onChange={(e) => setTopic(e.target.value)}
-            />
-            <datalist id="ff-vocab-topic-options">
-              {TOPIC_SUGGESTIONS.map((t) => (
-                <option key={t} value={t} />
-              ))}
-            </datalist>
-          </div>
-
-          <div className="ff-vocab-form-row2">
-            <input
-              type="text"
-              className="input"
-              data-testid="ff-vocab-meaning-input"
-              aria-label="Nghĩa tiếng Việt"
-              placeholder="Nghĩa tiếng Việt *"
-              value={meaning}
-              onChange={(e) => setMeaning(e.target.value)}
-              required
-            />
-            <input
-              type="text"
-              className="input"
-              aria-label="Ví dụ minh họa"
-              placeholder="Ví dụ minh họa (tùy chọn)"
-              value={example}
-              onChange={(e) => setExample(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary btn-sm" data-testid="ff-vocab-add-submit">
-              <Plus size={14} />
-              <span>Thêm</span>
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              data-testid="ff-vocab-add-submit"
+              disabled={resolvingWord || !word.trim()}
+              style={{ minHeight: 42, padding: '0 16px' }}
+            >
+              {resolvingWord ? <Loader2 size={14} className="spin" /> : <Plus size={14} />}
+              <span>{resolvingWord ? 'Đang kiểm tra...' : 'Thêm từ'}</span>
             </button>
           </div>
+
+          {showAdvanced && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+              <div className="ff-vocab-form-grid">
+                <input
+                  type="text"
+                  className="input"
+                  aria-label="Từ loại"
+                  placeholder="Từ loại (API tự điền)"
+                  value={pos}
+                  onChange={(e) => setPos(e.target.value)}
+                  disabled={resolvingWord}
+                />
+                <input
+                  type="text"
+                  className="input"
+                  aria-label="Phiên âm IPA"
+                  placeholder="Phiên âm (API tự điền)"
+                  value={phonetic}
+                  onChange={(e) => setPhonetic(e.target.value)}
+                  disabled={resolvingWord}
+                />
+                <input
+                  type="text"
+                  className="input"
+                  list="ff-vocab-topic-options"
+                  aria-label="Chủ đề từ vựng"
+                  placeholder="Chủ đề (API tự điền)"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  disabled={resolvingWord}
+                />
+                <input
+                  type="text"
+                  className="input"
+                  data-testid="ff-vocab-meaning-input"
+                  aria-label="Nghĩa tiếng Việt"
+                  placeholder="Nghĩa tiếng Việt (API tự điền)"
+                  value={meaning}
+                  onChange={(e) => setMeaning(e.target.value)}
+                  disabled={resolvingWord}
+                />
+                <datalist id="ff-vocab-topic-options">
+                  {TOPIC_SUGGESTIONS.map((t) => (
+                    <option key={t} value={t} />
+                  ))}
+                </datalist>
+              </div>
+              <input
+                type="text"
+                className="input"
+                aria-label="Ví dụ minh họa"
+                placeholder="Ví dụ minh họa (để trống để API tự bổ sung)"
+                value={example}
+                onChange={(e) => setExample(e.target.value)}
+                disabled={resolvingWord}
+              />
+            </div>
+          )}
         </form>
 
         {/* Search & Topic Filters */}
@@ -246,7 +332,7 @@ export default function FishingVocabModal({
           <div className="empty-state-box" style={{ padding: '24px 16px' }}>
             <span style={{ fontWeight: 600, fontSize: 13.5 }}>Không có từ vựng phù hợp</span>
             <span className="muted" style={{ fontSize: 12.5 }}>
-              Hãy thêm từ mới ở biểu mẫu phía trên hoặc bấm “Mặc định (100)” để khôi phục.
+              Hãy nhập từ tiếng Anh ở ô phía trên hoặc bấm “Mặc định (100)” để khôi phục.
             </span>
           </div>
         ) : (

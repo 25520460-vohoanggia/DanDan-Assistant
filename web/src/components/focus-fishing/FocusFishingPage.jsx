@@ -21,7 +21,7 @@ import {
   EyeOff
 } from 'lucide-react';
 import { useFocusFishing } from '../../hooks/useFocusFishing';
-import { useFishingVocab } from '../../hooks/useFishingVocab';
+import { speakVocabularyWord, useFishingVocab } from '../../hooks/useFishingVocab';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useSound } from '../SoundProvider';
 import PixelSprite from './PixelSprite';
@@ -31,7 +31,7 @@ import FishingRatesCard from './FishingRatesCard';
 import FishingResultModal from './FishingResultModal';
 import FishingShopModal from './FishingShopModal';
 import FishingCollectionModal from './FishingCollectionModal';
-import FishingVocabModal, { speakVocabularyWord } from './FishingVocabModal';
+import FishingVocabModal from './FishingVocabModal';
 import './focus-fishing.css';
 
 export default function FocusFishingPage() {
@@ -65,6 +65,7 @@ export default function FocusFishingPage() {
   const { enabled: soundEnabled, toggleSound } = useSound();
   const {
     vocabList,
+    resolvingWord,
     addWord,
     removeWord,
     resetDefaultDeck,
@@ -619,6 +620,7 @@ export default function FocusFishingPage() {
               open={vocabOpen}
               onClose={() => setVocabOpen(false)}
               vocabList={vocabList}
+              resolvingWord={resolvingWord}
               onAddWord={addWord}
               onRemoveWord={removeWord}
               onResetDefault={resetDefaultDeck}

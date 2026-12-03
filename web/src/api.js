@@ -399,6 +399,8 @@ export const api = {
     request('/api/fishing/shop/buy', { method: 'POST', body: JSON.stringify({ itemId }) }),
   equipFishingItem: (itemId) =>
     request('/api/fishing/shop/equip', { method: 'POST', body: JSON.stringify({ itemId }) }),
+  resolveFishingVocab: (payload) =>
+    request('/api/fishing/vocab/resolve', { method: 'POST', body: JSON.stringify(payload || {}) }),
 
   // --- Incremental Google OAuth & Gmail SMTP Notifications ---
   getGoogleAuthStartUrl: () => request('/api/auth/google?format=json'),

@@ -10,6 +10,7 @@ import {
   getMinuteDropRates,
   rollMinuteDrop
 } from '../src/services/fishingService.js';
+import { resolveVocabularyWord } from '../src/services/fishingVocabService.js';
 
 describe('Focus Fishing Backend & Anti-Cheat Tests', () => {
   let server;
@@ -454,5 +455,73 @@ describe('Focus Fishing Backend & Anti-Cheat Tests', () => {
       body: JSON.stringify({ durationMinutes: 5 })
     });
     assert.equal(startRes.status, 401);
+  });
+
+  it('resolves English vocabulary, auto-corrects spelling mistakes with notice, and enriches missing fields', async () => {
+    const mockFetch = async (url) => {
+      if (url.includes('/entries/en/achievement')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            {
+              word: 'achievement',
+              phonetic: '/əˈtʃiːvmənt/',
+              meanings: [
+                {
+                  partOfSpeech: 'noun',
+                  definitions: [
+                    {
+                      definition: 'A thing done successfully with effort and skill.',
+                      example: 'Winning the award was a great achievement for the team.'
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        };
+      }
+      if (url.includes('api.datamuse.com/words?sp=achivement')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ word: 'achievement', score: 100 }]
+        };
+      }
+      if (url.includes('translate.googleapis.com')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [[['thành tích']]]
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+
+    // 1. Exact spelling -> enriched cleanly without misspelling flag
+    const exact = await resolveVocabularyWord({ word: 'achievement' }, { fetchImpl: mockFetch });
+    assert.equal(exact.word, 'Achievement');
+    assert.equal(exact.wasMisspelled, false);
+    assert.equal(exact.pos, 'n');
+    assert.equal(exact.phonetic, '/əˈtʃiːvmənt/');
+    assert.equal(exact.meaning, 'Thành tích');
+    assert.equal(exact.example, 'Winning the award was a great achievement for the team.');
+
+    // 2. Misspelling -> auto-corrected with Vietnamese notification + full enrichment
+    const typo = await resolveVocabularyWord({ word: 'achivement' }, { fetchImpl: mockFetch });
+    assert.equal(typo.word, 'Achievement');
+    assert.equal(typo.wasMisspelled, true);
+    assert.ok(typo.notice.includes('sai chính tả'));
+    assert.ok(typo.notice.includes('Achievement'));
+    assert.equal(typo.meaning, 'Thành tích');
+
+    // 3. Invalid non-English / gibberish input rejected via HTTP API
+    const badRes = await fetch(`${baseUrl}/api/fishing/vocab/resolve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ word: '12345' })
+    });
+    assert.equal(badRes.status, 400);
   });
 });

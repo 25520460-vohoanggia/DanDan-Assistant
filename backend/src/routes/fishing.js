@@ -27,6 +27,7 @@ import {
   rollMinuteDrop,
   sanitizeEquippedItems
 } from '../services/fishingService.js';
+import { resolveVocabularyWord } from '../services/fishingVocabService.js';
 
 async function getUserFishingContext(store, userCtx) {
   const [profileRow, inventoryRows] = await Promise.all([
@@ -816,6 +817,17 @@ export function createFishingRouter(store, requireAuth) {
     asyncHandler(async (req, res) => {
       const deletedCount = await store.clearFishingHistory(req.user);
       return res.json({ ok: true, deletedCount });
+    })
+  );
+
+  router.post(
+    '/vocab/resolve',
+    asyncHandler(async (req, res) => {
+      const resolved = await resolveVocabularyWord(req.body || {});
+      return res.json({
+        ok: true,
+        ...resolved
+      });
     })
   );
 

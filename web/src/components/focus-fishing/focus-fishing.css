@@ -907,9 +907,16 @@
   margin-bottom: 14px;
 }
 
+.ff-vocab-quick-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
 .ff-vocab-form-grid {
   display: grid;
-  grid-template-columns: 1.4fr 0.7fr 1fr 1.2fr;
+  grid-template-columns: 0.75fr 0.95fr 1.1fr 1.3fr;
   gap: 8px;
 }
 
