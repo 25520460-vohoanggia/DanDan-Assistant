@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Calendar, Timer, AlertTriangle, ChevronDown, RefreshCw, Loader2 } from 'lucide-react';
+import { Calendar, Timer, AlertTriangle, ChevronDown, RefreshCw, Loader2, CheckCircle2, Clock } from 'lucide-react';
 import ScheduleSection from './ScheduleSection';
 import CalendarSyncSection from './CalendarSyncSection';
 import FocusSection from './FocusSection';
@@ -15,24 +15,24 @@ function findOverlappingIds(schedules = []) {
     .filter((s) => !s.isCompleted && s.startTime)
     .map((s) => {
       const start = new Date(s.startTime).getTime();
-      const end = s.endTime ? new Date(s.endTime).getTime() : start + 60 * 60 * 1000;
-      return { id: s.id, title: s.title, start, end: Math.max(end, start + 30 * 60 * 1000) };
+      const end = s.endTime ? new Date(s.endTime).getTime() : start + 45 * 60 * 1000;
+      return { ...s, start, end };
     })
-    .filter((x) => Number.isFinite(x.start));
+    .sort((a, b) => a.start - b.start);
 
-  const conflictPairs = [];
   const conflictSet = new Set();
-
+  const conflictPairs = [];
   for (let i = 0; i < active.length; i += 1) {
     for (let j = i + 1; j < active.length; j += 1) {
-      if (active[i].start < active[j].end && active[i].end > active[j].start) {
+      if (active[j].start < active[i].end) {
         conflictSet.add(active[i].id);
         conflictSet.add(active[j].id);
         conflictPairs.push(`${active[i].title} ↔ ${active[j].title}`);
+      } else {
+        break;
       }
     }
   }
-
   return { conflictSet, conflictPairs };
 }
 
@@ -43,8 +43,18 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
   const [subTab, setSubTab] = useState('schedule');
   const [showSync, setShowSync] = useState(false);
   const [syncingGoogle, setSyncingGoogle] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const googleConnected = Boolean(workspace?.googleStatus?.connected && workspace?.googleStatus?.hasCalendarScope);
+  const googleSyncedCount = useMemo(
+    () => schedules.filter((s) => s.source === 'google_calendar' || Boolean(s.externalEventId || s.externalId)).length,
+    [schedules]
+  );
+
+  const lastSyncedClock = useMemo(() => {
+    if (!lastSyncedAt) return '';
+    return new Date(lastSyncedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  }, [lastSyncedAt]);
 
   async function handleQuickGoogleSync() {
     if (syncingGoogle) return;
@@ -59,6 +69,7 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
       const res = await workspace.syncGoogleCalendarLive();
       const pulled = res?.pulledCount ?? res?.importedCount ?? 0;
       const pushed = res?.pushedCount ?? 0;
+      setLastSyncedAt(Date.now());
       playSound('success');
       showSuccess(`Đã đồng bộ Google Calendar: kéo về ${pulled}, đẩy lên ${pushed} lịch.`);
     } catch (err) {
@@ -129,64 +140,71 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
             transition={{ duration: 0.18 }}
             style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
           >
-            <ScheduleSection schedules={schedules} onReload={onReload} />
+            <div className="card schedule-sync-header-card" data-testid="schedule-sync-header-card">
+              <div className="schedule-sync-header-row">
+                <div className="schedule-sync-info">
+                  <div className="schedule-sync-title-line">
+                    <span className="schedule-sync-title">Đồng bộ Google Calendar</span>
+                    {(googleConnected || googleSyncedCount > 0) && (
+                      <span className="pill pill-personal" data-testid="google-calendar-synced-badge">
+                        <CheckCircle2 size={12} aria-hidden="true" />
+                        <span>Đã đồng bộ Google Calendar</span>
+                      </span>
+                    )}
+                    {googleSyncedCount > 0 && (
+                      <span className="pill pill-neutral mono" data-testid="google-calendar-synced-count">
+                        {googleSyncedCount} sự kiện
+                      </span>
+                    )}
+                    {lastSyncedClock && (
+                      <span className="muted mono schedule-sync-time">
+                        <Clock size={12} aria-hidden="true" />
+                        <span>{lastSyncedClock}</span>
+                      </span>
+                    )}
+                  </div>
+                  <p className="muted schedule-sync-subtitle">
+                    {googleConnected
+                      ? 'Đồng bộ 2 chiều sự kiện Google Calendar hoặc nhập xuất tệp .ics ngay trong bảng lịch.'
+                      : 'Kết nối Google Calendar để tự động kéo lịch học, lịch họp về bảng thẻ theo ngày.'}
+                  </p>
+                </div>
 
-            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  padding: '8px 14px 8px 20px',
-                  flexWrap: 'wrap'
-                }}
-              >
-                <button
-                  type="button"
-                  data-sound="none"
-                  onClick={() => {
-                    playSound(showSync ? 'toggleOff' : 'toggleOn');
-                    setShowSync((prev) => !prev);
-                  }}
-                  style={{
-                    flex: 1,
-                    minHeight: 44,
-                    padding: '6px 0',
-                    border: 'none',
-                    background: 'transparent',
-                    color: 'var(--text)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    fontSize: 14.5,
-                    textAlign: 'left'
-                  }}
-                  aria-expanded={showSync}
-                >
-                  <span>Đồng bộ Google Calendar & .ics</span>
-                  <ChevronDown
-                    size={17}
-                    style={{
-                      transform: showSync ? 'rotate(180deg)' : 'rotate(0deg)',
-                      transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
+                <div className="schedule-sync-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    data-testid="toggle-ics-sync-btn"
+                    data-sound="none"
+                    aria-expanded={showSync}
+                    onClick={() => {
+                      playSound(showSync ? 'toggleOff' : 'toggleOn');
+                      setShowSync((prev) => !prev);
                     }}
-                  />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  data-testid="sync-google-calendar-btn"
-                  data-sound="none"
-                  onClick={handleQuickGoogleSync}
-                  disabled={syncingGoogle}
-                >
-                  {syncingGoogle ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
-                  <span>{googleConnected ? 'Đồng bộ Google Calendar' : 'Kết nối Google Calendar'}</span>
-                </button>
+                  >
+                    <span>Tùy chọn .ics</span>
+                    <ChevronDown
+                      size={15}
+                      style={{
+                        transform: showSync ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
+                      }}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    data-testid="sync-google-calendar-btn"
+                    data-sound="none"
+                    onClick={handleQuickGoogleSync}
+                    disabled={syncingGoogle}
+                  >
+                    {syncingGoogle ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
+                    <span>{googleConnected ? 'Đồng bộ Google Calendar' : 'Kết nối Google Calendar'}</span>
+                  </button>
+                </div>
               </div>
+
               <AnimatePresence initial={false}>
                 {showSync && (
                   <motion.div
@@ -203,6 +221,8 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
                 )}
               </AnimatePresence>
             </div>
+
+            <ScheduleSection schedules={schedules} onReload={onReload} />
           </motion.div>
         ) : (
           <motion.div

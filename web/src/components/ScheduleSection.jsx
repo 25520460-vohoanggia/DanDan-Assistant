@@ -1,28 +1,30 @@
 import React, { useMemo, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { Calendar, Plus, Trash2, CheckCircle2, Circle, Clock, Mail, Loader2 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  Calendar,
+  Plus,
+  Trash2,
+  CheckCircle2,
+  Circle,
+  Mail,
+  Loader2,
+  Search,
+  X,
+  LayoutGrid,
+  List,
+  ChevronDown
+} from 'lucide-react';
 import { api } from '../api';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import { EmptyStateCard, SPRINGS } from './MotionPrimitives';
 
-const CATEGORY_LABELS = {
-  work: 'Công việc',
-  personal: 'Cá nhân',
-  health: 'Sức khỏe',
-  reminder: 'Nhắc nhở'
-};
-
 const PRIORITY_OPTIONS = [
-  { id: 'important_urgent', label: 'Quan trọng', rank: 1, pillClass: 'pill-important' },
-  { id: 'not_important_urgent', label: 'Khẩn cấp', rank: 2, pillClass: 'pill-invoice' },
-  { id: 'other', label: 'Thường', rank: 3, pillClass: 'pill-info' }
+  { id: 'important_urgent', label: 'Quan trọng' },
+  { id: 'not_important_urgent', label: 'Khẩn cấp' },
+  { id: 'other', label: 'Thường' }
 ];
-
-function getPriorityMeta(id) {
-  return PRIORITY_OPTIONS.find((p) => p.id === id) || PRIORITY_OPTIONS[2];
-}
 
 function defaultDateParts() {
   const d = new Date(Date.now() + 60 * 60 * 1000);
@@ -34,6 +36,39 @@ function defaultDateParts() {
   };
 }
 
+function toLocalDateKey(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function formatDayMonth(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
+}
+
+function formatClock(date) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function isGoogleItem(item) {
+  return item?.source === 'google_calendar' || Boolean(item?.externalEventId || item?.externalId);
+}
+
+function isHighPriorityItem(item) {
+  return item?.priority === 'important_urgent' || item?.priority === 'high';
+}
+
+function formatTimeBadge(item, includeDate = false) {
+  const start = item?.startTime ? new Date(item.startTime) : null;
+  if (!start || Number.isNaN(start.getTime())) return '--:--';
+  const startClock = formatClock(start);
+  const end = item?.endTime ? new Date(item.endTime) : null;
+  const hasRange = end && !Number.isNaN(end.getTime()) && end.getTime() > start.getTime();
+  const timePart = hasRange ? `${startClock}–${formatClock(end)}` : startClock;
+  return includeDate ? `${formatDayMonth(start)} · ${timePart}` : timePart;
+}
+
 export default function ScheduleSection({ schedules: propSchedules, compact = false }) {
   const workspace = useWorkspace();
   const schedules = workspace?.schedules ?? propSchedules ?? [];
@@ -41,6 +76,8 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
   const { play: playSound } = useSound();
   const reduced = useReducedMotion();
   const init = useMemo(() => defaultDateParts(), []);
+
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dateStr, setDateStr] = useState(init.dateStr);
@@ -48,10 +85,25 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
   const [priority, setPriority] = useState('important_urgent');
   const [category, setCategory] = useState('personal');
   const [reminderMinutes, setReminderMinutes] = useState(15);
-  const [filter, setFilter] = useState('all');
-  const [sortMode, setSortMode] = useState('time_priority');
   const [error, setError] = useState('');
   const [sendingEmailId, setSendingEmailId] = useState(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('all');
+  const [layoutMode, setLayoutMode] = useState('grid');
+  const [pastExpanded, setPastExpanded] = useState(false);
+
+  const { todayKey, todayLabel, tomorrowKey, tomorrowLabel } = useMemo(() => {
+    const now = new Date();
+    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const tomorrowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return {
+      todayKey: toLocalDateKey(todayDate),
+      todayLabel: formatDayMonth(todayDate),
+      tomorrowKey: toLocalDateKey(tomorrowDate),
+      tomorrowLabel: formatDayMonth(tomorrowDate)
+    };
+  }, []);
 
   async function handleSendReminderEmail(item) {
     if (!item?.id || sendingEmailId) return;
@@ -83,6 +135,7 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
 
     setTitle('');
     setDescription('');
+    setShowCreateForm(false);
     playSound('success');
     workspace?.createSchedule({
       title: cleanTitle,
@@ -104,208 +157,495 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
     workspace?.deleteSchedule(item);
   }
 
-  const visible = useMemo(() => {
-    const filtered = schedules.filter((s) => (filter === 'all' ? true : s.category === filter));
-    const sorted = [...filtered].sort((a, b) => {
-      if (Boolean(a.isCompleted) !== Boolean(b.isCompleted)) {
-        return a.isCompleted ? 1 : -1;
-      }
-      const timeA = Date.parse(a.startTime) || 0;
-      const timeB = Date.parse(b.startTime) || 0;
-      const rankA = getPriorityMeta(a.priority).rank;
-      const rankB = getPriorityMeta(b.priority).rank;
-      if (sortMode === 'priority_time') {
-        if (rankA !== rankB) return rankA - rankB;
-        return timeA - timeB;
-      }
-      if (timeA !== timeB) return timeA - timeB;
-      return rankA - rankB;
-    });
-    return sorted;
-  }, [schedules, filter, sortMode]);
+  const filterPills = useMemo(() => {
+    let todayCount = 0;
+    let googleCount = 0;
+    let importantCount = 0;
+    let pendingCount = 0;
 
-  const shown = compact ? visible.slice(0, 6) : visible;
+    for (const s of schedules) {
+      const d = s.startTime ? new Date(s.startTime) : null;
+      if (d && !Number.isNaN(d.getTime()) && toLocalDateKey(d) === todayKey) todayCount += 1;
+      if (isGoogleItem(s)) googleCount += 1;
+      if (isHighPriorityItem(s)) importantCount += 1;
+      if (!s.isCompleted) pendingCount += 1;
+    }
+
+    return [
+      { id: 'all', label: 'Tất cả', count: schedules.length },
+      { id: 'today', label: 'Hôm nay', count: todayCount },
+      { id: 'google', label: 'Google Calendar', count: googleCount },
+      { id: 'important', label: 'Quan trọng', count: importantCount },
+      { id: 'pending', label: 'Chưa xong', count: pendingCount }
+    ];
+  }, [schedules, todayKey]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return schedules.filter((item) => {
+      if (activeFilter === 'today') {
+        const d = item.startTime ? new Date(item.startTime) : null;
+        if (!d || Number.isNaN(d.getTime()) || toLocalDateKey(d) !== todayKey) return false;
+      } else if (activeFilter === 'google') {
+        if (!isGoogleItem(item)) return false;
+      } else if (activeFilter === 'important') {
+        if (!isHighPriorityItem(item)) return false;
+      } else if (activeFilter === 'pending') {
+        if (item.isCompleted) return false;
+      }
+
+      if (q) {
+        const hayTitle = String(item.title || '').toLowerCase();
+        const hayDesc = String(item.description || '').toLowerCase();
+        if (!hayTitle.includes(q) && !hayDesc.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [schedules, activeFilter, searchQuery, todayKey]);
+
+  const shownItems = compact ? filteredItems.slice(0, 6) : filteredItems;
+
+  const dayGroups = useMemo(() => {
+    const buckets = { today: [], tomorrow: [], upcoming: [], past: [] };
+    for (const item of shownItems) {
+      const d = item.startTime ? new Date(item.startTime) : null;
+      if (!d || Number.isNaN(d.getTime())) {
+        buckets.upcoming.push(item);
+        continue;
+      }
+      const key = toLocalDateKey(d);
+      if (key === todayKey) buckets.today.push(item);
+      else if (key === tomorrowKey) buckets.tomorrow.push(item);
+      else if (key > tomorrowKey) buckets.upcoming.push(item);
+      else buckets.past.push(item);
+    }
+
+    const byAsc = (a, b) => (Date.parse(a.startTime) || 0) - (Date.parse(b.startTime) || 0);
+    const byDesc = (a, b) => (Date.parse(b.startTime) || 0) - (Date.parse(a.startTime) || 0);
+    buckets.today.sort(byAsc);
+    buckets.tomorrow.sort(byAsc);
+    buckets.upcoming.sort(byAsc);
+    buckets.past.sort(byDesc);
+
+    const groups = [];
+    if (buckets.today.length > 0) {
+      groups.push({ id: 'today', label: `Hôm nay · ${todayLabel}`, items: buckets.today, showDateOnCard: false, muted: false });
+    }
+    if (buckets.tomorrow.length > 0) {
+      groups.push({ id: 'tomorrow', label: `Ngày mai · ${tomorrowLabel}`, items: buckets.tomorrow, showDateOnCard: false, muted: false });
+    }
+    if (buckets.upcoming.length > 0) {
+      groups.push({ id: 'upcoming', label: 'Sắp tới', items: buckets.upcoming, showDateOnCard: true, muted: false });
+    }
+    if (buckets.past.length > 0) {
+      const firstPastDate = buckets.past[0]?.startTime ? new Date(buckets.past[0].startTime) : null;
+      const singleDay =
+        firstPastDate &&
+        !Number.isNaN(firstPastDate.getTime()) &&
+        buckets.past.every((item) => {
+          const d = item.startTime ? new Date(item.startTime) : null;
+          return d && !Number.isNaN(d.getTime()) && toLocalDateKey(d) === toLocalDateKey(firstPastDate);
+        });
+      const pastLabel = singleDay ? `Đã qua · ${formatDayMonth(firstPastDate)}` : 'Đã qua';
+      groups.push({ id: 'past', label: pastLabel, items: buckets.past, showDateOnCard: !singleDay, muted: true });
+    }
+    return groups;
+  }, [shownItems, todayKey, todayLabel, tomorrowKey, tomorrowLabel]);
+
+  const hasNonPastItems = dayGroups.some((g) => g.id !== 'past');
+  const shouldShowPastItems = pastExpanded || Boolean(searchQuery.trim()) || !hasNonPastItems;
 
   return (
-    <div className="card">
-      <div className="card-title">
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Calendar size={18} color="var(--primary)" /> Lịch hẹn
-        </span>
-        {!compact && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select
-              className="select"
-              style={{ width: 195, padding: '6px 10px', fontSize: 13 }}
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value)}
-            >
-              <option value="time_priority">Xếp: Thời gian → Ưu tiên</option>
-              <option value="priority_time">Xếp: Ưu tiên → Thời gian</option>
-            </select>
-            <select
-              className="select"
-              aria-label="Lọc lịch hẹn theo nhóm"
-              style={{ width: 140, padding: '6px 10px', fontSize: 13 }}
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="all">Tất cả</option>
-              <option value="work">Công việc</option>
-              <option value="personal">Cá nhân</option>
-              <option value="health">Sức khỏe</option>
-              <option value="reminder">Nhắc nhở</option>
-            </select>
-          </div>
-        )}
-      </div>
-
-      {error && <div className="error-box" role="alert">{error}</div>}
-
-      <form onSubmit={handleCreate} style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
-        <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 10 }}>
-          <input
-            className="input"
-            aria-label="Tên lịch hẹn"
-            placeholder="Tên lịch hẹn (VD: Họp đồ án)"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-          <select className="select" aria-label="Nhóm lịch hẹn" value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="personal">Cá nhân</option>
-            <option value="work">Công việc</option>
-            <option value="health">Sức khỏe</option>
-            <option value="reminder">Nhắc nhở</option>
-          </select>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'center' }}>
-          <input
-            type="date"
-            aria-label="Ngày hẹn"
-            className="input mono"
-            value={dateStr}
-            onChange={(e) => setDateStr(e.target.value)}
-            required
-          />
-          <input
-            type="time"
-            aria-label="Giờ hẹn"
-            className="input mono"
-            value={timeStr}
-            onChange={(e) => setTimeStr(e.target.value)}
-            required
-          />
-          <select className="select" aria-label="Mức độ ưu tiên" value={priority} onChange={(e) => setPriority(e.target.value)}>
-            {PRIORITY_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>{opt.label}</option>
-            ))}
-          </select>
-          <button type="submit" className="btn btn-primary">
-            <Plus size={16} /> Tạo lịch
-          </button>
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="schedule-section-head">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Calendar size={18} aria-hidden="true" />
+          <span style={{ fontWeight: 700, fontSize: 16 }}>Lịch trình & Sự kiện</span>
+          <span className="muted mono" style={{ fontSize: 12.5 }}>
+            ({filteredItems.length})
+          </span>
         </div>
 
         {!compact && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 10 }}>
-            <input
-              className="input"
-              aria-label="Ghi chú thêm cho lịch hẹn"
-              placeholder="Ghi chú thêm (tùy chọn)"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-            <select
-              className="select"
-              aria-label="Thời gian nhắc trước"
-              value={reminderMinutes}
-              onChange={(e) => setReminderMinutes(Number(e.target.value))}
-            >
-              <option value={5}>Nhắc 5p</option>
-              <option value={15}>Nhắc 15p</option>
-              <option value={30}>Nhắc 30p</option>
-              <option value={60}>Nhắc 1h</option>
-            </select>
-          </div>
-        )}
-      </form>
-
-      <div className="bento-list">
-        {shown.length === 0 ? (
-          <EmptyStateCard icon={Calendar} title="Chưa có lịch hẹn nào." hint="Thêm lịch mới ở biểu mẫu phía trên hoặc nhấn Ctrl+K để AI lên lịch nhanh." />
-        ) : (
-          shown.map((item) => {
-            const pMeta = getPriorityMeta(item.priority);
-            return (
-              <motion.div
-                key={item._clientKey || item.id}
-                className="list-item"
-                initial={reduced ? false : { opacity: 0.94, y: 6 }}
-                animate={{ opacity: item.isCompleted ? 0.58 : 1, y: 0 }}
-                transition={{ ...SPRINGS.snappy }}
+          <div className="schedule-head-controls">
+            <div className="segmented" role="group" aria-label="Kiểu hiển thị lịch" data-testid="schedule-layout-switcher">
+              <button
+                type="button"
+                className={`segmented-btn ${layoutMode === 'grid' ? 'active' : ''}`}
+                data-testid="layout-grid-btn"
+                data-sound="none"
+                aria-pressed={layoutMode === 'grid'}
+                onClick={() => {
+                  if (layoutMode !== 'grid') playSound('tap');
+                  setLayoutMode('grid');
+                }}
               >
-                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flex: 1, minWidth: 0 }}>
-                  <motion.button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    data-sound="none"
-                    onClick={() => handleToggle(item)}
-                    aria-label={`Đánh dấu ${item.title}`}
-                    whileTap={{ scale: 0.88 }}
-                    style={{ minWidth: 44, padding: 0, borderColor: 'transparent', color: item.isCompleted ? 'var(--success)' : 'var(--muted)' }}
-                  >
-                    {item.isCompleted ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-                  </motion.button>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, textDecoration: item.isCompleted ? 'line-through' : 'none' }}>
-                      {item.title}
-                    </div>
-                    {item.description && <div className="muted" style={{ marginTop: 2, fontSize: 13 }}>{item.description}</div>}
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
-                      <span className="muted mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12 }}>
-                        <Clock size={12} /> {new Date(item.startTime).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                      <span className={`pill ${pMeta.pillClass}`}>{pMeta.label}</span>
-                      <span className={`pill pill-${item.category}`}>{CATEGORY_LABELS[item.category] || item.category}</span>
-                      {item.source === 'google_calendar' && (
-                        <span className="pill pill-info">Google Calendar</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                  <motion.button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    data-testid={`send-schedule-reminder-${item.id}`}
-                    data-sound="none"
-                    style={{ minWidth: 44, minHeight: 44, padding: 0 }}
-                    onClick={() => handleSendReminderEmail(item)}
-                    disabled={sendingEmailId === item.id}
-                    title="Gửi nhắc qua Email"
-                    aria-label={`Gửi nhắc qua Email cho ${item.title}`}
-                    whileTap={{ scale: 0.92 }}
-                  >
-                    {sendingEmailId === item.id ? <Loader2 size={14} className="spin" /> : <Mail size={14} />}
-                  </motion.button>
-                  <motion.button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    data-sound="none"
-                    style={{ minWidth: 44, minHeight: 44, padding: 0, flexShrink: 0 }}
-                    onClick={() => handleDelete(item)}
-                    aria-label={`Xóa lịch ${item.title}`}
-                    whileTap={{ scale: 0.92 }}
-                  >
-                    <Trash2 size={14} />
-                  </motion.button>
-                </div>
-              </motion.div>
-            );
-          })
+                <LayoutGrid size={14} aria-hidden="true" />
+                <span>Bảng Box</span>
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${layoutMode === 'compact' ? 'active' : ''}`}
+                data-testid="layout-compact-btn"
+                data-sound="none"
+                aria-pressed={layoutMode === 'compact'}
+                onClick={() => {
+                  if (layoutMode !== 'compact') playSound('tap');
+                  setLayoutMode('compact');
+                }}
+              >
+                <List size={14} aria-hidden="true" />
+                <span>Danh sách gọn</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid="toggle-schedule-form-btn"
+              data-sound="none"
+              aria-expanded={showCreateForm}
+              onClick={() => {
+                playSound(showCreateForm ? 'toggleOff' : 'toggleOn');
+                setShowCreateForm((prev) => !prev);
+              }}
+            >
+              {showCreateForm ? <X size={14} /> : <Plus size={14} />}
+              <span>{showCreateForm ? 'Đóng' : 'Thêm lịch'}</span>
+            </button>
+          </div>
         )}
       </div>
+
+      <AnimatePresence initial={false}>
+        {showCreateForm && (
+          <motion.form
+            initial={reduced ? false : { opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={reduced ? undefined : { opacity: 0, height: 0 }}
+            transition={SPRINGS.fluid}
+            onSubmit={handleCreate}
+            className="schedule-create-drawer"
+          >
+            {error && (
+              <div className="error-box" role="alert">
+                {error}
+              </div>
+            )}
+            <div className="schedule-create-row">
+              <input
+                className="input"
+                aria-label="Tên lịch hẹn"
+                placeholder="Tên lịch hẹn (VD: Họp đồ án)"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+              <select className="select" aria-label="Nhóm lịch hẹn" value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="personal">Cá nhân</option>
+                <option value="work">Công việc</option>
+                <option value="health">Sức khỏe</option>
+                <option value="reminder">Nhắc nhở</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'center' }}>
+              <input
+                type="date"
+                aria-label="Ngày hẹn"
+                className="input mono"
+                value={dateStr}
+                onChange={(e) => setDateStr(e.target.value)}
+                required
+              />
+              <input
+                type="time"
+                aria-label="Giờ hẹn"
+                className="input mono"
+                value={timeStr}
+                onChange={(e) => setTimeStr(e.target.value)}
+                required
+              />
+              <select className="select" aria-label="Mức độ ưu tiên" value={priority} onChange={(e) => setPriority(e.target.value)}>
+                {PRIORITY_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="btn btn-primary">
+                <Plus size={16} /> Tạo lịch
+              </button>
+            </div>
+
+            {!compact && (
+              <div className="schedule-create-row">
+                <input
+                  className="input"
+                  aria-label="Ghi chú thêm cho lịch hẹn"
+                  placeholder="Ghi chú thêm (tùy chọn)"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+                <select
+                  className="select"
+                  aria-label="Thời gian nhắc trước"
+                  value={reminderMinutes}
+                  onChange={(e) => setReminderMinutes(Number(e.target.value))}
+                >
+                  <option value={5}>Nhắc 5p</option>
+                  <option value={15}>Nhắc 15p</option>
+                  <option value={30}>Nhắc 30p</option>
+                  <option value={60}>Nhắc 1h</option>
+                </select>
+              </div>
+            )}
+          </motion.form>
+        )}
+      </AnimatePresence>
+
+      {!compact && (
+        <div className="schedule-filter-toolbar" data-testid="schedule-filter-toolbar">
+          <div className="schedule-search-wrap">
+            <Search size={15} className="email-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              className="input email-search-input schedule-search-input"
+              data-testid="schedule-search-input"
+              aria-label="Tìm lịch học, sự kiện, ghi chú"
+              placeholder="Tìm lịch học, sự kiện, ghi chú..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="schedule-search-clear"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => setSearchQuery('')}
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          <div className="schedule-filter-pills" role="tablist" aria-label="Bộ lọc lịch trình" data-testid="schedule-filter-pills">
+            {filterPills.map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                role="tab"
+                aria-selected={activeFilter === pill.id}
+                data-testid={`schedule-filter-${pill.id}`}
+                data-sound="none"
+                className={`schedule-filter-pill ${activeFilter === pill.id ? 'active' : ''}`}
+                onClick={() => {
+                  if (activeFilter !== pill.id) playSound('tap');
+                  setActiveFilter(pill.id);
+                }}
+              >
+                <span>{pill.label}</span>
+                <span className="schedule-filter-count mono">{pill.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {dayGroups.length === 0 ? (
+        <EmptyStateCard
+          icon={Calendar}
+          title={schedules.length === 0 ? 'Chưa có lịch hẹn nào.' : 'Không tìm thấy lịch phù hợp.'}
+          hint={
+            schedules.length === 0
+              ? 'Bấm Thêm lịch ở trên, đồng bộ Google Calendar hoặc nhấn Ctrl+K để AI lên lịch nhanh.'
+              : 'Thử xóa từ khóa tìm kiếm hoặc chọn bộ lọc Tất cả để xem toàn bộ lịch trình.'
+          }
+        />
+      ) : (
+        <div className="schedule-groups-stack" data-testid="schedule-groups-stack">
+          {dayGroups.map((group) => {
+            const isPastGroup = group.id === 'past';
+            const isExpanded = !isPastGroup || shouldShowPastItems;
+
+            return (
+              <section
+                key={group.id}
+                className={`schedule-day-group ${group.muted ? 'is-muted' : ''}`}
+                data-testid={`schedule-group-${group.id}`}
+              >
+                {isPastGroup && hasNonPastItems && !searchQuery.trim() ? (
+                  <button
+                    type="button"
+                    className="schedule-day-header is-collapsible"
+                    data-testid="toggle-past-schedules-btn"
+                    data-sound="none"
+                    aria-expanded={isExpanded}
+                    onClick={() => {
+                      playSound(isExpanded ? 'toggleOff' : 'toggleOn');
+                      setPastExpanded((prev) => !prev);
+                    }}
+                  >
+                    <span className="schedule-day-label">
+                      <span>{group.label}</span>
+                      <span className="schedule-day-count mono">({group.items.length})</span>
+                    </span>
+                    <ChevronDown
+                      size={15}
+                      style={{
+                        transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)'
+                      }}
+                    />
+                  </button>
+                ) : (
+                  <div className="schedule-day-header">
+                    <span className="schedule-day-label">
+                      <span>{group.label}</span>
+                      <span className="schedule-day-count mono">({group.items.length})</span>
+                    </span>
+                  </div>
+                )}
+
+                {isExpanded && (
+                  <div
+                    className={layoutMode === 'compact' ? 'schedule-compact-list' : 'schedule-box-grid'}
+                    data-testid={`schedule-container-${group.id}`}
+                  >
+                    {group.items.map((item) => {
+                      const fromGoogle = isGoogleItem(item);
+                      const highPriority = isHighPriorityItem(item);
+                      const timeText = formatTimeBadge(item, group.showDateOnCard);
+
+                      if (layoutMode === 'compact') {
+                        return (
+                          <div
+                            key={item._clientKey || item.id}
+                            className={`schedule-compact-row ${item.isCompleted ? 'is-completed' : ''}`}
+                            data-testid="schedule-compact-row"
+                          >
+                            <button
+                              type="button"
+                              className="schedule-check-btn"
+                              data-sound="none"
+                              onClick={() => handleToggle(item)}
+                              aria-label={`Đánh dấu ${item.title}`}
+                            >
+                              {item.isCompleted ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+                            </button>
+                            <span className="schedule-time-pill mono">{timeText}</span>
+                            <div className="schedule-compact-main">
+                              <div className="schedule-box-title">{item.title}</div>
+                              {item.description && <div className="schedule-compact-desc muted">{item.description}</div>}
+                            </div>
+                            <div className="schedule-compact-meta">
+                              <span className={`schedule-source-badge ${fromGoogle ? 'is-google' : ''}`}>
+                                {fromGoogle && <Calendar size={11} aria-hidden="true" />}
+                                <span>{fromGoogle ? 'Google Calendar' : 'DanDan'}</span>
+                              </span>
+                              {highPriority && <span className="pill pill-important">Quan trọng</span>}
+                            </div>
+                            <div className="schedule-card-actions">
+                              <button
+                                type="button"
+                                className="schedule-icon-btn"
+                                data-testid={`send-schedule-reminder-${item.id}`}
+                                data-sound="none"
+                                onClick={() => handleSendReminderEmail(item)}
+                                disabled={sendingEmailId === item.id}
+                                title="Gửi nhắc qua Email"
+                                aria-label={`Gửi nhắc qua Email cho ${item.title}`}
+                              >
+                                {sendingEmailId === item.id ? <Loader2 size={15} className="spin" /> : <Mail size={15} />}
+                              </button>
+                              <button
+                                type="button"
+                                className="schedule-icon-btn is-danger"
+                                data-sound="none"
+                                onClick={() => handleDelete(item)}
+                                title="Xóa lịch"
+                                aria-label={`Xóa lịch ${item.title}`}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <motion.article
+                          key={item._clientKey || item.id}
+                          className={`schedule-card-box ${item.isCompleted ? 'is-completed' : ''}`}
+                          data-testid="schedule-card-box"
+                          initial={reduced ? false : { opacity: 0.94, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ ...SPRINGS.snappy }}
+                        >
+                          <div className="schedule-box-top">
+                            <span className="schedule-time-pill mono">{timeText}</span>
+                            <div className="schedule-box-tags">
+                              <span className={`schedule-source-badge ${fromGoogle ? 'is-google' : ''}`}>
+                                {fromGoogle && <Calendar size={11} aria-hidden="true" />}
+                                <span>{fromGoogle ? 'Google Calendar' : 'DanDan'}</span>
+                              </span>
+                              {highPriority && <span className="pill pill-important">Quan trọng</span>}
+                            </div>
+                          </div>
+
+                          <div className="schedule-box-body">
+                            <h3 className="schedule-box-title">{item.title}</h3>
+                            {item.description && <p className="schedule-box-desc">{item.description}</p>}
+                          </div>
+
+                          <div className="schedule-box-footer">
+                            <button
+                              type="button"
+                              className={`schedule-status-toggle ${item.isCompleted ? 'is-done' : ''}`}
+                              data-testid={`toggle-schedule-${item.id}`}
+                              data-sound="none"
+                              onClick={() => handleToggle(item)}
+                              aria-label={item.isCompleted ? `Bỏ hoàn thành ${item.title}` : `Hoàn thành ${item.title}`}
+                            >
+                              {item.isCompleted ? <CheckCircle2 size={16} /> : <Circle size={16} />}
+                              <span>{item.isCompleted ? 'Đã xong' : 'Hoàn thành'}</span>
+                            </button>
+
+                            <div className="schedule-card-actions">
+                              <button
+                                type="button"
+                                className="schedule-icon-btn"
+                                data-testid={`send-schedule-reminder-${item.id}`}
+                                data-sound="none"
+                                onClick={() => handleSendReminderEmail(item)}
+                                disabled={sendingEmailId === item.id}
+                                title="Gửi nhắc qua Email"
+                                aria-label={`Gửi nhắc qua Email cho ${item.title}`}
+                              >
+                                {sendingEmailId === item.id ? <Loader2 size={15} className="spin" /> : <Mail size={15} />}
+                              </button>
+                              <button
+                                type="button"
+                                className="schedule-icon-btn is-danger"
+                                data-sound="none"
+                                onClick={() => handleDelete(item)}
+                                title="Xóa lịch"
+                                aria-label={`Xóa lịch ${item.title}`}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </div>
+                        </motion.article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

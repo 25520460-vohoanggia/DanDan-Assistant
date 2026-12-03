@@ -150,6 +150,7 @@ export default function FishingVocabModal({
               type="text"
               className="input"
               data-testid="ff-vocab-word-input"
+              aria-label="Từ vựng tiếng Anh"
               placeholder="Từ vựng * (vd: Collaboration)"
               value={word}
               onChange={(e) => setWord(e.target.value)}
@@ -158,6 +159,7 @@ export default function FishingVocabModal({
             <input
               type="text"
               className="input"
+              aria-label="Từ loại"
               placeholder="Từ loại (n, v, adj...)"
               value={pos}
               onChange={(e) => setPos(e.target.value)}
@@ -165,6 +167,7 @@ export default function FishingVocabModal({
             <input
               type="text"
               className="input"
+              aria-label="Phiên âm IPA"
               placeholder="Phiên âm (vd: /... /)"
               value={phonetic}
               onChange={(e) => setPhonetic(e.target.value)}
@@ -173,6 +176,7 @@ export default function FishingVocabModal({
               type="text"
               className="input"
               list="ff-vocab-topic-options"
+              aria-label="Chủ đề từ vựng"
               placeholder="Chủ đề"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
@@ -189,6 +193,7 @@ export default function FishingVocabModal({
               type="text"
               className="input"
               data-testid="ff-vocab-meaning-input"
+              aria-label="Nghĩa tiếng Việt"
               placeholder="Nghĩa tiếng Việt *"
               value={meaning}
               onChange={(e) => setMeaning(e.target.value)}
@@ -197,6 +202,7 @@ export default function FishingVocabModal({
             <input
               type="text"
               className="input"
+              aria-label="Ví dụ minh họa"
               placeholder="Ví dụ minh họa (tùy chọn)"
               value={example}
               onChange={(e) => setExample(e.target.value)}
@@ -215,6 +221,7 @@ export default function FishingVocabModal({
             <input
               type="text"
               className="input ff-vocab-search-input"
+              aria-label="Tìm từ tiếng Anh hoặc nghĩa tiếng Việt"
               placeholder="Tìm từ tiếng Anh, nghĩa tiếng Việt..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}

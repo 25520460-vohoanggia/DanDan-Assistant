@@ -222,7 +222,6 @@
 
 .ff-scene-fs-btn:hover {
   background: rgba(20, 22, 25, 0.98);
-  transform: scale(1.05);
 }
 
 .ff-scene-card.is-fullscreen,
