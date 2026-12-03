@@ -2150,20 +2150,6 @@ p {
 }
 
 @media (max-width: 480px) {
-  .edge-inspector-popover {
-    position: fixed;
-    top: 62px;
-    left: 12px;
-    right: 12px;
-    width: auto;
-  }
-
-  .edge-status-pill {
-    min-width: 38px;
-    height: 38px;
-    padding: 0 9px;
-  }
-
   .precision-header {
     padding: 8px 12px;
     gap: 8px;
@@ -2206,73 +2192,6 @@ p {
 }
 
 /* ==================== Hybrid Edge AI, Morning Brief, Email & Scam Shield ==================== */
-.edge-pill-wrap {
-  position: relative;
-}
-
-.edge-icon-btn {
-  position: relative;
-}
-
-.edge-inspector-popover {
-  position: absolute;
-  top: calc(100% + 10px);
-  right: 0;
-  width: min(332px, calc(100vw - 24px));
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-lg, 0 20px 50px rgba(15, 23, 42, 0.14));
-  z-index: 70;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.edge-inspector-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.edge-kv-list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-elevated);
-  overflow: hidden;
-}
-
-.edge-kv-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 10px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.edge-kv-row + .edge-kv-row {
-  border-top: 1px solid var(--divider);
-}
-
-.edge-kv-row strong {
-  font-size: 12px;
-  color: var(--text);
-}
-
-.edge-model-caption {
-  font-size: 11px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .pii-shield-pill {
   display: inline-flex;
   align-items: center;

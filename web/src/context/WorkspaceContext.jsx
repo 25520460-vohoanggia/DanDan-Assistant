@@ -72,6 +72,11 @@ export function WorkspaceProvider({ children }) {
   }, [emails]);
 
   useEffect(() => {
+    if (!token) return;
+    edgeAiEngine.scheduleWarmUp();
+  }, [token]);
+
+  useEffect(() => {
     if (!token) return undefined;
     const timer = setTimeout(() => {
       edgeAiEngine.indexCollection(

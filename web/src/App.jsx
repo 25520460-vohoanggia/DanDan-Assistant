@@ -32,7 +32,6 @@ import ScheduleFocusView from './components/ScheduleFocusView';
 import FinanceView from './components/FinanceView';
 import InboxNotesView from './components/InboxNotesView';
 import AiCommandOverlay from './components/AiCommandOverlay';
-import EdgeAiStatusPill from './components/EdgeAiStatusPill';
 
 const NAV_ITEMS = [
   { id: 'today', label: 'Hôm nay', mobileLabel: 'Hôm nay', icon: LayoutDashboard },
@@ -441,8 +440,6 @@ function AppShell() {
           </div>
 
           <div className="header-actions">
-            <EdgeAiStatusPill />
-
             <button
               type="button"
               className="orb-quick-pill desktop-only"
