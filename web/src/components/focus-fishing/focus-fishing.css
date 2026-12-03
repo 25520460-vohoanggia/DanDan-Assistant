@@ -131,6 +131,11 @@
   overflow: hidden;
 }
 
+.ff-scene-stage {
+  position: relative;
+  width: 100%;
+}
+
 .ff-scene-frame {
   position: relative;
   width: 100%;
@@ -244,15 +249,38 @@
   justify-content: center;
 }
 
+.ff-scene-card.is-fullscreen .ff-scene-stage,
+.ff-scene-card:fullscreen .ff-scene-stage,
+.ff-scene-card:-webkit-full-screen .ff-scene-stage,
+.ff-scene-card.is-pseudo-fullscreen .ff-scene-stage {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .ff-scene-card.is-fullscreen .ff-scene-frame,
 .ff-scene-card:fullscreen .ff-scene-frame,
 .ff-scene-card:-webkit-full-screen .ff-scene-frame,
 .ff-scene-card.is-pseudo-fullscreen .ff-scene-frame {
-  width: min(100vw, calc(100vh * 16 / 9));
-  height: min(100vh, calc(100vw * 9 / 16));
+  width: max(100vw, calc(100vh * 16 / 9));
+  height: max(100vh, calc(100vw * 9 / 16));
+  flex-shrink: 0;
   aspect-ratio: 16 / 9;
   border-radius: 0;
   border: none;
+}
+
+@media (max-aspect-ratio: 1 / 1) {
+  .ff-scene-card.is-fullscreen .ff-scene-frame,
+  .ff-scene-card:fullscreen .ff-scene-frame,
+  .ff-scene-card:-webkit-full-screen .ff-scene-frame,
+  .ff-scene-card.is-pseudo-fullscreen .ff-scene-frame {
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+  }
 }
 
 .ff-scene-card.is-fullscreen .ff-scene-zone-badge {
@@ -272,11 +300,12 @@
 
 .ff-fs-hud {
   position: absolute;
-  left: 16px;
-  bottom: 16px;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
   z-index: 3;
-  max-width: min(640px, calc(100% - 32px));
-  padding: 12px 14px 10px;
+  max-width: min(680px, calc(100% - 32px));
+  padding: 12px 16px 10px;
   border-radius: 18px;
   background: rgba(15, 23, 42, 0.78);
   backdrop-filter: blur(12px);
@@ -287,6 +316,21 @@
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.ff-fs-hud-minimal {
+  width: auto;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.66);
+  border-color: rgba(255, 255, 255, 0.18);
+  align-items: center;
+  justify-content: center;
+}
+
+.ff-fs-hud-minimal .ff-fs-clock {
+  font-size: clamp(28px, 3.6vw, 38px);
+  letter-spacing: 0.02em;
 }
 
 .ff-fs-hud-main {
@@ -1015,10 +1059,11 @@
     display: none;
   }
 
-  .ff-fs-hud {
+  .ff-fs-hud:not(.ff-fs-hud-minimal) {
     left: 10px;
     right: 10px;
     bottom: 10px;
+    transform: none;
     max-width: none;
     padding: 10px 12px 8px;
   }

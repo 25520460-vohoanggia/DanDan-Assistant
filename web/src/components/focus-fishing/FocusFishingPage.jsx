@@ -241,7 +241,15 @@ export default function FocusFishingPage() {
     : 1;
   const tempCatchesCount = activeSession?.tempCatches?.length || 0;
 
-  const fullscreenHud = (
+  const isMinimalRunningHud = Boolean(activeSession && isRunning && !readyToComplete);
+
+  const fullscreenHud = isMinimalRunningHud ? (
+    <div className="ff-fs-hud ff-fs-hud-minimal" data-testid="ff-fullscreen-hud">
+      <div className="ff-fs-clock" data-testid="ff-fullscreen-clock">
+        {formatClock(shownSeconds)}
+      </div>
+    </div>
+  ) : (
     <div className="ff-fs-hud" data-testid="ff-fullscreen-hud">
       <div className="ff-fs-hud-main">
         <div className="ff-fs-clock-group">
@@ -255,9 +263,7 @@ export default function FocusFishingPage() {
             <div className="ff-fs-sub">
               {!activeSession
                 ? `Sẵn sàng ${selectedMinutes} phút · Chuyển tab vẫn tiếp tục câu`
-                : isPaused
-                  ? `Đang tạm dừng · Phút ${currentMinute} · Đã câu ${tempCatchesCount} lần`
-                  : `Phút ${currentMinute} · ${sessionPct}% · Đã câu ${tempCatchesCount} lần`}
+                : `Đang tạm dừng · Phút ${currentMinute} · Đã câu ${tempCatchesCount} lần`}
             </div>
           </div>
         </div>
@@ -292,29 +298,6 @@ export default function FocusFishingPage() {
               >
                 <Play size={14} />
                 <span>Bắt đầu ({selectedMinutes}p)</span>
-              </button>
-            </>
-          )}
-
-          {activeSession && isRunning && !readyToComplete && (
-            <>
-              <button
-                type="button"
-                className="ff-fs-btn"
-                disabled={busyAction}
-                onClick={pauseSession}
-              >
-                <Pause size={14} />
-                <span>Tạm dừng</span>
-              </button>
-              <button
-                type="button"
-                className="ff-fs-btn ff-fs-btn-danger"
-                disabled={busyAction}
-                onClick={resetSession}
-              >
-                <RotateCcw size={14} />
-                <span>Đặt lại</span>
               </button>
             </>
           )}
@@ -605,6 +588,7 @@ export default function FocusFishingPage() {
               activeSession={activeSession}
               recentCatch={recentCatch}
               isFullscreen={isFullscreen}
+              hideChrome={isFullscreen && isMinimalRunningHud}
               onToggleFullscreen={toggleFullscreen}
               fullscreenControls={fullscreenOverlay}
             />

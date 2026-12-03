@@ -179,6 +179,7 @@ export default function FishingScene({
   activeSession,
   recentCatch,
   isFullscreen = false,
+  hideChrome = false,
   onToggleFullscreen,
   fullscreenControls = null
 }) {
@@ -432,34 +433,40 @@ export default function FishingScene({
   }, [zone, zoneId, gameState, equippedItems, profile?.characterGender, recentCatch]);
 
   return (
-    <div className="ff-scene-frame">
-      <img
-        src={zone.bgUrl}
-        alt={zone.label}
-        className="ff-scene-bg-img"
-        draggable={false}
-      />
-      <canvas
-        ref={canvasRef}
-        width={CANVAS_W * CANVAS_SCALE}
-        height={CANVAS_H * CANVAS_SCALE}
-        className="ff-scene-canvas ff-scene-overlay"
-        aria-label={`Khung cảnh Focus Fishing tại ${zone.label}`}
-      />
-
-      <div className="ff-scene-zone-badge">
-        <MapPin size={13} aria-hidden="true" style={{ color: zone.isSea ? '#0284c7' : '#16a34a', flexShrink: 0 }} />
-        <span>{zone.label}</span>
-        <span className="ff-scene-zone-sub">{zone.habitatLabel}</span>
+    <div className="ff-scene-stage">
+      <div className="ff-scene-frame">
+        <img
+          src={zone.bgUrl}
+          alt={zone.label}
+          className="ff-scene-bg-img"
+          draggable={false}
+        />
+        <canvas
+          ref={canvasRef}
+          width={CANVAS_W * CANVAS_SCALE}
+          height={CANVAS_H * CANVAS_SCALE}
+          className="ff-scene-canvas ff-scene-overlay"
+          aria-label={`Khung cảnh Focus Fishing tại ${zone.label}`}
+        />
       </div>
 
-      <div className="ff-scene-top-right">
-        <div className="ff-scene-state-pill" data-state={gameState}>
-          {gameState === 'fishing' && 'Đang thả câu tập trung'}
-          {gameState === 'catching' && 'Cá đang cắn câu!'}
-          {gameState === 'paused' && 'Đang tạm dừng'}
-          {gameState === 'idle' && 'Sẵn sàng thả câu'}
+      {!hideChrome && (
+        <div className="ff-scene-zone-badge">
+          <MapPin size={13} aria-hidden="true" style={{ color: zone.isSea ? '#0284c7' : '#16a34a', flexShrink: 0 }} />
+          <span>{zone.label}</span>
+          <span className="ff-scene-zone-sub">{zone.habitatLabel}</span>
         </div>
+      )}
+
+      <div className="ff-scene-top-right">
+        {!hideChrome && (
+          <div className="ff-scene-state-pill" data-state={gameState}>
+            {gameState === 'fishing' && 'Đang thả câu tập trung'}
+            {gameState === 'catching' && 'Cá đang cắn câu!'}
+            {gameState === 'paused' && 'Đang tạm dừng'}
+            {gameState === 'idle' && 'Sẵn sàng thả câu'}
+          </div>
+        )}
 
         {onToggleFullscreen && (
           <button
