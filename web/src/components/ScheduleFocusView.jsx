@@ -74,7 +74,7 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
           >
             {subTab === 'focus' && <SlidingPill layoutId="schedule-tab-pill" className="segmented-active-pill" />}
             <Timer size={15} />
-            <span>Tập trung ({timers.filter((t) => !t.completedAt).length})</span>
+            <span>Tập trung</span>
           </button>
         </div>
       </header>

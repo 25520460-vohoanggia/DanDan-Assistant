@@ -24,7 +24,13 @@ export function createAuthMiddleware(store, jwtSecret) {
       }
 
       const payload = jwt.verify(token, jwtSecret);
-      req.user = { id: payload.sub, email: payload.email };
+      const userRow = await store.getUserById({ id: payload.sub });
+      if (!userRow) {
+        return res.status(401).json({
+          error: 'Phiên đăng nhập không còn hợp lệ trong cơ sở dữ liệu, vui lòng đăng nhập lại.'
+        });
+      }
+      req.user = { id: userRow.id, email: userRow.email };
       return next();
     } catch {
       return res.status(401).json({ error: 'Phiên đăng nhập hết hạn hoặc không hợp lệ.' });

@@ -221,6 +221,101 @@ const SQLITE_SCHEMA = `
 
   CREATE INDEX IF NOT EXISTS idx_notes_user_pinned_updated
     ON personal_notes(user_id, is_pinned DESC, updated_at DESC);
+
+  CREATE TABLE IF NOT EXISTS fishing_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    auth_uid TEXT,
+    character_gender TEXT NOT NULL DEFAULT 'female',
+    fp_balance INTEGER NOT NULL DEFAULT 0 CHECK (fp_balance >= 0),
+    total_valid_minutes INTEGER NOT NULL DEFAULT 0 CHECK (total_valid_minutes >= 0),
+    completed_sessions INTEGER NOT NULL DEFAULT 0 CHECK (completed_sessions >= 0),
+    current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
+    daily_streak INTEGER NOT NULL DEFAULT 0 CHECK (daily_streak >= 0),
+    last_focus_date TEXT,
+    daily_valid_minutes INTEGER NOT NULL DEFAULT 0 CHECK (daily_valid_minutes >= 0),
+    daily_goal_date TEXT,
+    daily_goal_claimed INTEGER NOT NULL DEFAULT 0,
+    fishing_level INTEGER NOT NULL DEFAULT 1,
+    equipped_items TEXT NOT NULL DEFAULT '{}',
+    achievements TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS fishing_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    mode TEXT NOT NULL DEFAULT 'focus',
+    label TEXT NOT NULL DEFAULT 'Phiên tập trung',
+    duration_seconds INTEGER NOT NULL DEFAULT 1500,
+    status TEXT NOT NULL DEFAULT 'running',
+    accumulated_seconds INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT NOT NULL,
+    last_resumed_at TEXT NOT NULL,
+    paused_at TEXT,
+    completed_at TEXT,
+    is_interrupted INTEGER NOT NULL DEFAULT 0,
+    interrupt_reason TEXT DEFAULT '',
+    reward_eligible INTEGER NOT NULL DEFAULT 1,
+    reward_claimed INTEGER NOT NULL DEFAULT 0,
+    fp_awarded INTEGER NOT NULL DEFAULT 0,
+    last_caught_minute INTEGER NOT NULL DEFAULT 0,
+    temp_catches TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_fishing_sessions_user_status
+    ON fishing_sessions(user_id, status, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS fishing_catches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    session_id INTEGER,
+    item_key TEXT NOT NULL,
+    item_name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'item',
+    rarity TEXT NOT NULL DEFAULT 'common',
+    caught_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (session_id) REFERENCES fishing_sessions(id) ON DELETE SET NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_fishing_catches_user_time
+    ON fishing_catches(user_id, caught_at DESC);
+
+  CREATE TABLE IF NOT EXISTS fishing_inventory (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    item_id TEXT NOT NULL,
+    category TEXT NOT NULL,
+    purchased_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE(user_id, item_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS fishing_fp_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    auth_uid TEXT,
+    delta INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL CHECK (balance_after >= 0),
+    reason TEXT NOT NULL,
+    reference_key TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE(user_id, reference_key)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_fishing_ledger_user_time
+    ON fishing_fp_ledger(user_id, created_at DESC);
 `;
 
 const POSTGRES_SCHEMA = `
@@ -438,6 +533,95 @@ const POSTGRES_SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_notes_user_pinned_updated
     ON public.personal_notes(user_id, is_pinned DESC, updated_at DESC);
 
+  CREATE TABLE IF NOT EXISTS public.fishing_profiles (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    character_gender TEXT NOT NULL DEFAULT 'female',
+    fp_balance INTEGER NOT NULL DEFAULT 0 CHECK (fp_balance >= 0),
+    total_valid_minutes INTEGER NOT NULL DEFAULT 0 CHECK (total_valid_minutes >= 0),
+    completed_sessions INTEGER NOT NULL DEFAULT 0 CHECK (completed_sessions >= 0),
+    current_streak INTEGER NOT NULL DEFAULT 0 CHECK (current_streak >= 0),
+    daily_streak INTEGER NOT NULL DEFAULT 0 CHECK (daily_streak >= 0),
+    last_focus_date TEXT,
+    daily_valid_minutes INTEGER NOT NULL DEFAULT 0 CHECK (daily_valid_minutes >= 0),
+    daily_goal_date TEXT,
+    daily_goal_claimed INTEGER NOT NULL DEFAULT 0,
+    fishing_level INTEGER NOT NULL DEFAULT 1,
+    equipped_items JSONB NOT NULL DEFAULT '{}'::jsonb,
+    achievements JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS public.fishing_sessions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    mode TEXT NOT NULL DEFAULT 'focus',
+    label TEXT NOT NULL DEFAULT 'Phiên tập trung',
+    duration_seconds INTEGER NOT NULL DEFAULT 1500,
+    status TEXT NOT NULL DEFAULT 'running',
+    accumulated_seconds INTEGER NOT NULL DEFAULT 0,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_resumed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    paused_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+    is_interrupted INTEGER NOT NULL DEFAULT 0,
+    interrupt_reason TEXT DEFAULT '',
+    reward_eligible INTEGER NOT NULL DEFAULT 1,
+    reward_claimed INTEGER NOT NULL DEFAULT 0,
+    fp_awarded INTEGER NOT NULL DEFAULT 0,
+    last_caught_minute INTEGER NOT NULL DEFAULT 0,
+    temp_catches JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_fishing_sessions_user_status
+    ON public.fishing_sessions(user_id, status, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS public.fishing_catches (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    session_id BIGINT REFERENCES public.fishing_sessions(id) ON DELETE SET NULL,
+    item_key TEXT NOT NULL,
+    item_name TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'item',
+    rarity TEXT NOT NULL DEFAULT 'common',
+    caught_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_fishing_catches_user_time
+    ON public.fishing_catches(user_id, caught_at DESC);
+
+  CREATE TABLE IF NOT EXISTS public.fishing_inventory (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    item_id TEXT NOT NULL,
+    category TEXT NOT NULL,
+    purchased_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, item_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS public.fishing_fp_ledger (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    auth_uid UUID,
+    delta INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL CHECK (balance_after >= 0),
+    reason TEXT NOT NULL,
+    reference_key TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, reference_key)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_fishing_ledger_user_time
+    ON public.fishing_fp_ledger(user_id, created_at DESC);
+
   ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.timers ENABLE ROW LEVEL SECURITY;
@@ -448,6 +632,11 @@ const POSTGRES_SCHEMA = `
   ALTER TABLE public.finance_transactions ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.health_logs ENABLE ROW LEVEL SECURITY;
   ALTER TABLE public.personal_notes ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.fishing_profiles ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.fishing_sessions ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.fishing_catches ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.fishing_inventory ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.fishing_fp_ledger ENABLE ROW LEVEL SECURITY;
 `;
 
 /**
@@ -618,6 +807,14 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   }
   if (!financeColumns.some((col) => col.name === 'note')) {
     sqlite.exec("ALTER TABLE finance_transactions ADD COLUMN note TEXT DEFAULT '';");
+  }
+
+  const fishingProfileCols = sqlite.prepare('PRAGMA table_info(fishing_profiles)').all();
+  if (!fishingProfileCols.some((col) => col.name === 'daily_streak')) {
+    sqlite.exec('ALTER TABLE fishing_profiles ADD COLUMN daily_streak INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!fishingProfileCols.some((col) => col.name === 'last_focus_date')) {
+    sqlite.exec('ALTER TABLE fishing_profiles ADD COLUMN last_focus_date TEXT;');
   }
 
   return {

@@ -91,15 +91,22 @@ export default function AuthScreen({ onAuthenticated, onUseOffline }) {
 
   const titleText =
     mode === 'register'
-      ? 'Tạo tài khoản'
+      ? 'Tạo tài khoản DanDan'
       : mode === 'forgot'
         ? 'Quên mật khẩu'
-        : 'Life OS Assistant';
+        : 'DanDan Mobile';
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.glassPanel}>
+        <View style={styles.brandBadge}>
+          <View style={styles.brandDot} />
+          <Text style={styles.brandBadgeText}>DANDAN · ĐỒNG BỘ TÀI KHOẢN WEB</Text>
+        </View>
         <Text style={styles.title}>{titleText}</Text>
+        <Text style={styles.subtitleText}>
+          Đăng nhập cùng tài khoản Web để đồng bộ Focus Fishing, Lịch hẹn, Tài chính và Trợ lý AI.
+        </Text>
 
         {mode === 'forgot' ? (
           <Text style={styles.helperText}>
@@ -234,17 +241,33 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1, backgroundColor: 'transparent', padding: 20, justifyContent: 'center' },
   glassPanel: {
     ...GLASS_CARD,
-    backgroundColor: COLORS.glassStrong,
+    backgroundColor: '#FFFFFF',
     padding: 22,
-    borderRadius: 26,
+    borderRadius: 24,
     marginBottom: 0
   },
-  title: { color: COLORS.text, fontSize: 26, fontWeight: '700', marginBottom: 18 },
+  brandBadge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: COLORS.bgSoft,
+    borderWidth: 1,
+    borderColor: COLORS.violetBorder,
+    marginBottom: 10
+  },
+  brandDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primary },
+  brandBadgeText: { fontSize: 10.5, fontWeight: '700', color: COLORS.primary, letterSpacing: 0.4 },
+  title: { color: COLORS.text, fontSize: 24, fontWeight: '800', marginBottom: 6 },
+  subtitleText: { color: COLORS.muted, fontSize: 13, lineHeight: 19, marginBottom: 16 },
   helperText: { color: COLORS.muted, fontSize: 13.5, lineHeight: 20, marginBottom: 14 },
   noticeBox: {
     backgroundColor: COLORS.mintSoft,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.32)',
+    borderColor: 'rgba(22, 163, 74, 0.25)',
     borderRadius: 14,
     padding: 12,
     marginBottom: 12
@@ -257,43 +280,43 @@ const styles = StyleSheet.create({
   forgotWrap: { alignSelf: 'flex-end', minHeight: 36, justifyContent: 'center', marginBottom: 12, marginTop: -4 },
   forgotText: { color: COLORS.primary, fontSize: 13.5, fontWeight: '700' },
   button: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.obsidian,
     minHeight: 50,
-    borderRadius: 16,
+    borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4
   },
-  buttonText: { color: '#ffffff', fontWeight: '700', fontSize: 16 },
+  buttonText: { color: '#ffffff', fontWeight: '700', fontSize: 15.5 },
   switchWrap: { marginTop: 18, minHeight: 40, justifyContent: 'center', alignItems: 'center' },
   switchText: { color: COLORS.muted, fontSize: 13.5 },
   switchAction: { color: COLORS.primary, fontWeight: '700' },
   offlineBtn: {
     marginTop: 10,
     minHeight: 44,
-    borderRadius: 14,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.violetBorder,
-    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.subtleBorder,
+    backgroundColor: COLORS.bgElevated,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12
+    paddingHorizontal: 14
   },
-  offlineBtnText: { color: COLORS.primary, fontSize: 13.5, fontWeight: '700' },
-  serverToggle: { marginTop: 12, alignItems: 'center', paddingVertical: 6 },
+  offlineBtnText: { color: COLORS.text, fontSize: 13, fontWeight: '600' },
+  serverToggle: { marginTop: 14, alignItems: 'center', paddingVertical: 6 },
   serverToggleText: { color: COLORS.subtle, fontSize: 12, textDecorationLine: 'underline', textAlign: 'center' },
   serverBox: {
     marginTop: 10,
     padding: 12,
     borderRadius: 16,
-    backgroundColor: 'rgba(124, 58, 237, 0.06)',
+    backgroundColor: COLORS.bgSoft,
     borderWidth: 1,
     borderColor: COLORS.subtleBorder
   },
   serverHelp: { color: COLORS.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 },
   saveServerBtn: {
-    backgroundColor: COLORS.sky,
-    borderRadius: 12,
+    backgroundColor: COLORS.obsidian,
+    borderRadius: 999,
     minHeight: 42,
     alignItems: 'center',
     justifyContent: 'center'
