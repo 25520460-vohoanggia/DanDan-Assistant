@@ -1117,7 +1117,7 @@ p {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 999px;
+  border-radius: 9999px;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow-sm);
@@ -1125,8 +1125,8 @@ p {
 }
 
 .composer-pill:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--primary);
+  border-color: rgba(20, 22, 25, 0.28);
+  box-shadow: 0 0 0 3px rgba(20, 22, 25, 0.06);
 }
 
 .composer-pill-input {
@@ -1138,7 +1138,16 @@ p {
   font-size: 16px;
   padding: 8px 6px;
   outline: 2px solid transparent;
-  outline-offset: 2px;
+  outline-offset: 0;
+}
+
+.composer-pill-input:focus,
+.composer-pill-input:focus-visible,
+.orb-dialog .composer-pill-input:focus,
+.orb-dialog .composer-pill-input:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  box-shadow: none;
 }
 
 .pearl-inspector {
@@ -1284,7 +1293,7 @@ p {
   gap: 16px;
 }
 
-.orb-dialog :focus-visible {
+.orb-dialog :not(.composer-pill-input):focus-visible {
   outline: 2px solid #38BDF8;
   outline-offset: 2px;
 }
@@ -1426,7 +1435,7 @@ p {
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 999px;
+  border-radius: 9999px;
   background: rgba(255, 255, 255, 0.065);
   border: 1px solid rgba(255, 255, 255, 0.13);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
@@ -1434,8 +1443,8 @@ p {
 
 .orb-composer-pill:focus-within {
   background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(56, 189, 248, 0.55);
-  box-shadow: 0 0 0 3px rgba(66, 133, 244, 0.22);
+  border-color: rgba(139, 92, 246, 0.55);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
 .orb-send-btn {
@@ -2656,6 +2665,14 @@ p {
   padding-left: 32px;
   min-height: 36px;
   font-size: 13px;
+}
+
+.email-search-input:focus,
+.email-search-input:focus-visible {
+  border-color: rgba(20, 22, 25, 0.28);
+  box-shadow: 0 0 0 3px rgba(20, 22, 25, 0.06);
+  outline: 2px solid transparent;
+  outline-offset: 0;
 }
 
 .email-options-wrap {
