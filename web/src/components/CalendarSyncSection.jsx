@@ -27,7 +27,7 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
   async function handleConnectGoogle() {
     setError('');
     try {
-      const { authUrl } = await api.getGoogleAuthUrl();
+      const { authUrl } = await api.getGoogleWorkspaceConnectUrl();
       window.location.href = authUrl;
     } catch (err) {
       setError(err.message);

@@ -5,8 +5,10 @@ import jwt from 'jsonwebtoken';
 import { VIETNAM_CITIES } from '../services/weatherService.js';
 import { seedDemoWorkspace } from '../services/demoSeedService.js';
 import {
-  GOOGLE_COMBINED_SCOPES,
-  buildCombinedGoogleAuthUrl,
+  GOOGLE_LOGIN_SCOPES,
+  GOOGLE_WORKSPACE_SCOPES,
+  buildGoogleConnectAuthUrl,
+  buildGoogleLoginAuthUrl,
   disconnectGoogleAccount,
   exchangeGoogleCode,
   fetchGoogleUserInfo,
@@ -16,6 +18,7 @@ import {
   resolveAppBaseUrl,
   resolveGoogleAuthRedirectUri
 } from '../services/googleAuthService.js';
+import { resolveAuthUserFromToken } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { sanitizeUser } from '../store.js';
 
@@ -39,18 +42,73 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
     const state = jwt.sign(
       {
         nonce: crypto.randomBytes(12).toString('hex'),
-        purpose: 'google_combined_auth',
+        purpose: 'google_oauth',
+        mode: 'login',
         origin: baseUrl
       },
       jwtSecret,
       { expiresIn: '15m' }
     );
-    const authUrl = buildCombinedGoogleAuthUrl(state, baseUrl);
+    const authUrl = buildGoogleLoginAuthUrl(state, baseUrl);
     if (wantsJson) {
-      return res.json({ authUrl, scopes: GOOGLE_COMBINED_SCOPES });
+      return res.json({ authUrl, scopes: GOOGLE_LOGIN_SCOPES, mode: 'login' });
     }
     return res.redirect(authUrl);
   });
+
+  router.get(
+    '/google/connect',
+    asyncHandler(async (req, res) => {
+      const baseUrl = resolveAppBaseUrl(req);
+      const frontendUrl = String(process.env.FRONTEND_URL || baseUrl || '').replace(/\/+$/, '');
+      const wantsJson = req.query?.format === 'json' || String(req.headers.accept || '').includes('application/json');
+
+      const header = req.headers.authorization || '';
+      const bearerToken = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+      const queryToken = String(req.query?.token || '').trim();
+      const rawJwt = bearerToken || queryToken;
+
+      let authUser = null;
+      try {
+        authUser = await resolveAuthUserFromToken(store, jwtSecret, rawJwt);
+      } catch {
+        authUser = null;
+      }
+
+      if (!authUser?.id) {
+        const msg = 'Vui lòng đăng nhập lại trước khi kết nối Google Calendar & Gmail.';
+        if (wantsJson) {
+          return res.status(401).json({ error: msg });
+        }
+        return res.redirect(`${frontendUrl || ''}/?auth_error=${encodeURIComponent(msg)}`);
+      }
+
+      if (!isGoogleAuthConfigured()) {
+        const msg = 'Chưa cấu hình GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET trên máy chủ.';
+        if (wantsJson) {
+          return res.status(503).json({ error: msg });
+        }
+        return res.redirect(`${frontendUrl || ''}/?auth_error=${encodeURIComponent(msg)}`);
+      }
+
+      const state = jwt.sign(
+        {
+          nonce: crypto.randomBytes(12).toString('hex'),
+          purpose: 'google_oauth',
+          mode: 'connect',
+          userId: authUser.id,
+          origin: baseUrl
+        },
+        jwtSecret,
+        { expiresIn: '15m' }
+      );
+      const authUrl = buildGoogleConnectAuthUrl(state, baseUrl);
+      if (wantsJson) {
+        return res.json({ authUrl, scopes: GOOGLE_WORKSPACE_SCOPES, mode: 'connect' });
+      }
+      return res.redirect(authUrl);
+    })
+  );
 
   router.get(
     '/google/callback',
@@ -62,8 +120,8 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
       if (oauthError) {
         const msg =
           oauthError === 'access_denied'
-            ? 'Bạn đã hủy cấp quyền đăng nhập Google.'
-            : `Đăng nhập Google không thành công (${String(oauthError)}).`;
+            ? 'Bạn đã hủy cấp quyền Google.'
+            : `Kết nối Google không thành công (${String(oauthError)}).`;
         return res.redirect(`${frontendUrl}/?auth_error=${encodeURIComponent(msg)}`);
       }
 
@@ -75,7 +133,7 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
 
       try {
         const decodedState = jwt.verify(String(state), jwtSecret);
-        if (decodedState?.purpose !== 'google_combined_auth') {
+        if (decodedState?.purpose !== 'google_oauth' && decodedState?.purpose !== 'google_combined_auth') {
           throw new Error('CSRF state không hợp lệ.');
         }
 
@@ -84,6 +142,36 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
         const tokens = await exchangeGoogleCode(String(code), redirectUri);
         if (!tokens?.access_token) {
           throw new Error('Google không trả về access token hợp lệ.');
+        }
+
+        const expiryMs = Date.now() + Number(tokens.expires_in || 3600) * 1000;
+        const mode = decodedState?.mode === 'connect' ? 'connect' : 'login';
+
+        if (mode === 'connect') {
+          const targetUserId = decodedState?.userId || decodedState?.sub;
+          if (!targetUserId) {
+            throw new Error('Thiếu thông tin tài khoản liên kết Google Workspace.');
+          }
+          const adminSb = store.mode === 'supabase-api' ? store.getAdminClient?.() : undefined;
+          const user = await store.getUserById(
+            store.mode === 'supabase-api' ? { id: targetUserId, sb: adminSb } : { id: targetUserId }
+          );
+          if (!user) {
+            throw new Error('Không tìm thấy tài khoản người dùng để liên kết Google Workspace.');
+          }
+          const userCtx =
+            store.mode === 'supabase-api'
+              ? { id: user.id, authUid: user.auth_uid, email: user.email, sb: adminSb }
+              : { id: user.id, email: user.email };
+
+          await persistGoogleOAuthTokens(store, userCtx, {
+            accessToken: tokens.access_token,
+            refreshToken: tokens.refresh_token || '',
+            expiryMs,
+            scopes: tokens.scope || GOOGLE_WORKSPACE_SCOPES.join(' ')
+          });
+
+          return res.redirect(`${frontendUrl}/?google_workspace_connected=1`);
         }
 
         const profile = await fetchGoogleUserInfo(tokens.access_token);
@@ -104,12 +192,11 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
             ? { id: user.id, authUid: user.auth_uid, email: user.email, sb: store.getAdminClient?.() }
             : { id: user.id, email: user.email };
 
-        const expiryMs = Date.now() + Number(tokens.expires_in || 3600) * 1000;
         await persistGoogleOAuthTokens(store, userCtx, {
           accessToken: tokens.access_token,
           refreshToken: tokens.refresh_token || '',
           expiryMs,
-          scopes: tokens.scope || GOOGLE_COMBINED_SCOPES.join(' ')
+          scopes: tokens.scope || GOOGLE_LOGIN_SCOPES.join(' ')
         });
 
         const appToken = jwt.sign(

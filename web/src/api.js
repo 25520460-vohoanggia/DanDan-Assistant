@@ -4,6 +4,13 @@ export function getToken() {
   return localStorage.getItem('life_os_token');
 }
 
+export function getGoogleConnectRedirectUrl() {
+  const token = getToken();
+  return token
+    ? `${API_BASE}/api/auth/google/connect?token=${encodeURIComponent(token)}`
+    : `${API_BASE}/api/auth/google/connect`;
+}
+
 export function setToken(token) {
   if (token) {
     localStorage.setItem('life_os_token', token);
@@ -393,8 +400,9 @@ export const api = {
   equipFishingItem: (itemId) =>
     request('/api/fishing/shop/equip', { method: 'POST', body: JSON.stringify({ itemId }) }),
 
-  // --- 1-Step Google OAuth & Gmail SMTP Notifications ---
+  // --- Incremental Google OAuth & Gmail SMTP Notifications ---
   getGoogleAuthStartUrl: () => request('/api/auth/google?format=json'),
+  getGoogleWorkspaceConnectUrl: () => request('/api/auth/google/connect?format=json'),
   getGoogleAuthStatus: () => request('/api/auth/google/status'),
   disconnectGoogleAuth: () => request('/api/auth/google/disconnect', { method: 'POST' }),
   sendBriefEmail: () =>

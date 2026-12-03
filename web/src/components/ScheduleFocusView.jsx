@@ -5,6 +5,7 @@ import ScheduleSection from './ScheduleSection';
 import CalendarSyncSection from './CalendarSyncSection';
 import FocusSection from './FocusSection';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { getGoogleConnectRedirectUrl } from '../api';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import { SlidingPill, SPRINGS } from './MotionPrimitives';
@@ -49,7 +50,7 @@ export default function ScheduleFocusView({ schedules = [], timers = [], onReloa
     if (syncingGoogle) return;
     if (!googleConnected) {
       playSound('tap');
-      window.location.href = '/api/auth/google';
+      window.location.href = getGoogleConnectRedirectUrl();
       return;
     }
     setSyncingGoogle(true);

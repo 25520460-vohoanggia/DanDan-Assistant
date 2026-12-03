@@ -69,6 +69,7 @@ function AppShell() {
     syncAfterCalendarImport,
     applyAiExecution,
     handleAuthSuccess,
+    refreshGoogleStatus,
     logout,
     retrySync
   } = useWorkspace();
@@ -94,12 +95,14 @@ function AppShell() {
     const params = new URLSearchParams(window.location.search);
     const authToken = params.get('auth_token');
     const googleConnected = params.get('google_connected');
+    const googleWorkspaceConnected = params.get('google_workspace_connected');
     const authError = params.get('auth_error');
-    if (!authToken && !googleConnected && !authError) return;
+    if (!authToken && !googleConnected && !googleWorkspaceConnected && !authError) return;
 
     oauthHandledRef.current = true;
     params.delete('auth_token');
     params.delete('google_connected');
+    params.delete('google_workspace_connected');
     params.delete('auth_error');
     const qs = params.toString();
     const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
@@ -108,7 +111,14 @@ function AppShell() {
     if (authToken) {
       handleAuthSuccess({ token: authToken });
       playSound('orbOpen');
-      showSuccess('Đã đăng nhập & kết nối Google Calendar, Gmail.');
+      showSuccess('Đã đăng nhập bằng Google.');
+      return;
+    }
+
+    if (googleWorkspaceConnected) {
+      refreshGoogleStatus?.();
+      playSound('success');
+      showSuccess('Đã kết nối Google Calendar & Gmail.');
       return;
     }
 
@@ -116,7 +126,7 @@ function AppShell() {
       playSound('warning');
       showError(authError);
     }
-  }, [handleAuthSuccess, playSound, showError, showSuccess]);
+  }, [handleAuthSuccess, playSound, refreshGoogleStatus, showError, showSuccess]);
 
   useEffect(() => {
     if (!token || shortcutHandledRef.current || typeof window === 'undefined') return;

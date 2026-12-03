@@ -315,7 +315,6 @@ export function createSqlStore(db) {
                avatar_url = COALESCE(NULLIF(?, ''), avatar_url),
                full_name = CASE WHEN TRIM(COALESCE(full_name, '')) = '' THEN ? ELSE full_name END,
                auth_provider = 'google',
-               google_calendar_connected = 1,
                updated_at = CURRENT_TIMESTAMP
            WHERE id = ? RETURNING *`,
           [cleanGoogleId || null, avatarUrl || '', fullName || cleanEmail.split('@')[0], existing.id]
@@ -328,7 +327,7 @@ export function createSqlStore(db) {
            email, password_hash, full_name, google_id, avatar_url, auth_provider,
            city, latitude, longitude, google_calendar_connected
          )
-         VALUES (?, '', ?, ?, ?, 'google', ?, ?, ?, 1) RETURNING *`,
+         VALUES (?, '', ?, ?, ?, 'google', ?, ?, ?, 0) RETURNING *`,
         [
           cleanEmail,
           fullName || cleanEmail.split('@')[0],
@@ -1448,7 +1447,6 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
           google_id: existing.google_id || cleanGoogleId || null,
           avatar_url: avatarUrl || existing.avatar_url || '',
           auth_provider: 'google',
-          google_calendar_connected: 1,
           updated_at: new Date().toISOString()
         };
         if (!String(existing.full_name || '').trim() && fullName) {
@@ -1495,7 +1493,7 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
                 city: targetCity.name,
                 latitude: targetCity.latitude,
                 longitude: targetCity.longitude,
-                google_calendar_connected: 1
+                google_calendar_connected: 0
               },
               { onConflict: 'auth_uid' }
             )
@@ -1516,7 +1514,7 @@ export function createSupabaseApiStore({ supabaseUrl, supabaseKey, serviceRoleKe
             city: targetCity.name,
             latitude: targetCity.latitude,
             longitude: targetCity.longitude,
-            google_calendar_connected: 1
+            google_calendar_connected: 0
           })
           .select('*')
           .single()

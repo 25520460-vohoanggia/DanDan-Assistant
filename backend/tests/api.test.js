@@ -16,9 +16,14 @@ import { createStage2Scheduler } from '../src/services/schedulerService.js';
 import { decryptSecret, encryptSecret } from '../src/services/cryptoService.js';
 import { validateCustomRssFeed } from '../src/services/newsDigestService.js';
 import { htmlToPlainText } from '../src/services/emailTriageService.js';
+import jwt from 'jsonwebtoken';
 import {
-  GOOGLE_COMBINED_SCOPES,
-  buildCombinedGoogleAuthUrl,
+  GOOGLE_LOGIN_SCOPES,
+  GOOGLE_WORKSPACE_SCOPES,
+  GOOGLE_CALENDAR_SCOPE,
+  GOOGLE_GMAIL_READONLY_SCOPE,
+  buildGoogleConnectAuthUrl,
+  buildGoogleLoginAuthUrl,
   getValidGoogleAccessToken,
   persistGoogleOAuthTokens,
   resolveGoogleAuthRedirectUri
@@ -1225,7 +1230,7 @@ describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('constructs 1-step combined Google OAuth redirect URL and exact combined scopes', async () => {
+  it('uses Incremental Authorization: zero-warning login scopes and opt-in Workspace connect URL', async () => {
     const prevBase = process.env.APP_BASE_URL;
     const prevClient = process.env.GOOGLE_CLIENT_ID;
     const prevSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -1237,24 +1242,101 @@ describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications
       const redirectUri = resolveGoogleAuthRedirectUri();
       assert.equal(redirectUri, 'https://dandanait.vercel.app/api/auth/google/callback');
 
-      const authUrl = buildCombinedGoogleAuthUrl('csrf_state_token');
-      const parsed = new URL(authUrl);
-      assert.equal(parsed.origin, 'https://accounts.google.com');
-      assert.equal(parsed.searchParams.get('redirect_uri'), 'https://dandanait.vercel.app/api/auth/google/callback');
-      assert.equal(parsed.searchParams.get('access_type'), 'offline');
-      assert.equal(parsed.searchParams.get('prompt'), 'consent');
-      const scopes = (parsed.searchParams.get('scope') || '').split(/\s+/);
-      for (const expectedScope of GOOGLE_COMBINED_SCOPES) {
-        assert.ok(scopes.includes(expectedScope), `Missing combined scope: ${expectedScope}`);
+      // 1. Login helper & /api/auth/google must ONLY request openid email profile
+      const loginUrl = buildGoogleLoginAuthUrl('csrf_login_state');
+      const parsedLogin = new URL(loginUrl);
+      assert.equal(parsedLogin.origin, 'https://accounts.google.com');
+      assert.equal(parsedLogin.searchParams.get('redirect_uri'), 'https://dandanait.vercel.app/api/auth/google/callback');
+      const loginScopes = (parsedLogin.searchParams.get('scope') || '').split(/\s+/);
+      for (const s of GOOGLE_LOGIN_SCOPES) {
+        assert.ok(loginScopes.includes(s), `Missing login scope: ${s}`);
       }
+      assert.equal(loginScopes.includes(GOOGLE_CALENDAR_SCOPE), false);
+      assert.equal(loginScopes.includes(GOOGLE_GMAIL_READONLY_SCOPE), false);
 
-      const endpointRes = await fetch(`${baseUrl}/api/auth/google?format=json`);
-      assert.equal(endpointRes.status, 200);
-      const endpointData = await endpointRes.json();
-      assert.equal(
-        new URL(endpointData.authUrl).searchParams.get('redirect_uri'),
-        'https://dandanait.vercel.app/api/auth/google/callback'
+      const loginEndpointRes = await fetch(`${baseUrl}/api/auth/google?format=json`);
+      assert.equal(loginEndpointRes.status, 200);
+      const loginEndpointData = await loginEndpointRes.json();
+      assert.deepEqual(loginEndpointData.scopes, GOOGLE_LOGIN_SCOPES);
+      const loginEndpointUrl = new URL(loginEndpointData.authUrl);
+      assert.equal(loginEndpointUrl.searchParams.get('redirect_uri'), 'https://dandanait.vercel.app/api/auth/google/callback');
+      assert.equal((loginEndpointUrl.searchParams.get('scope') || '').includes('calendar.events'), false);
+      assert.equal((loginEndpointUrl.searchParams.get('scope') || '').includes('gmail.readonly'), false);
+      const decodedLoginState = jwt.verify(loginEndpointUrl.searchParams.get('state'), 'oauth-unit-test-secret');
+      assert.equal(decodedLoginState.mode, 'login');
+
+      // 2. Connect endpoint requires authenticated JWT
+      const unauthConnectRes = await fetch(`${baseUrl}/api/auth/google/connect?format=json`);
+      assert.equal(unauthConnectRes.status, 401);
+
+      const connectRes = await fetch(
+        `${baseUrl}/api/auth/google/connect?format=json&token=${encodeURIComponent(userToken)}`
       );
+      assert.equal(connectRes.status, 200);
+      const connectData = await connectRes.json();
+      assert.equal(connectData.mode, 'connect');
+      assert.deepEqual(connectData.scopes, GOOGLE_WORKSPACE_SCOPES);
+
+      const parsedConnect = new URL(buildGoogleConnectAuthUrl(new URL(connectData.authUrl).searchParams.get('state')));
+      const endpointConnectUrl = new URL(connectData.authUrl);
+      for (const u of [parsedConnect, endpointConnectUrl]) {
+        assert.equal(u.origin, 'https://accounts.google.com');
+        assert.equal(u.searchParams.get('redirect_uri'), 'https://dandanait.vercel.app/api/auth/google/callback');
+        assert.equal(u.searchParams.get('include_granted_scopes'), 'true');
+        assert.equal(u.searchParams.get('access_type'), 'offline');
+        assert.equal(u.searchParams.get('prompt'), 'consent');
+        const scopes = (u.searchParams.get('scope') || '').split(/\s+/);
+        for (const expectedScope of GOOGLE_WORKSPACE_SCOPES) {
+          assert.ok(scopes.includes(expectedScope), `Missing Workspace scope: ${expectedScope}`);
+        }
+      }
+      const connectStateToken = endpointConnectUrl.searchParams.get('state');
+      const decodedConnectState = jwt.verify(connectStateToken, 'oauth-unit-test-secret');
+      assert.equal(decodedConnectState.mode, 'connect');
+      assert.ok(decodedConnectState.userId);
+
+      // 3. Adversarial boundary checks on connect & callback
+      const emptyConnectRes = await fetch(`${baseUrl}/api/auth/google/connect?format=json&token=%20%20`);
+      assert.equal(emptyConnectRes.status, 401);
+      const badCbRes = await fetch(`${baseUrl}/api/auth/google/callback?code=abc&state=tampered.jwt.token`, {
+        redirect: 'manual'
+      });
+      assert.equal(badCbRes.status, 302);
+      assert.ok((badCbRes.headers.get('location') || '').includes('auth_error='));
+
+      // 4. Callback in mode='connect' saves encrypted tokens and redirects with google_workspace_connected=1
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = async (url, opts) => {
+        if (String(url).startsWith('https://oauth2.googleapis.com/token')) {
+          return new Response(
+            JSON.stringify({
+              access_token: 'ya29.connect-flow-access',
+              refresh_token: '1//connect-flow-refresh',
+              expires_in: 3600,
+              scope: GOOGLE_WORKSPACE_SCOPES.join(' ')
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return origFetch(url, opts);
+      };
+      try {
+        const cbRes = await fetch(
+          `${baseUrl}/api/auth/google/callback?code=valid_code&state=${encodeURIComponent(connectStateToken)}`,
+          { redirect: 'manual' }
+        );
+        assert.equal(cbRes.status, 302);
+        assert.equal(cbRes.headers.get('location'), 'https://dandanait.vercel.app/?google_workspace_connected=1');
+
+        const statusAfterConnect = await fetch(`${baseUrl}/api/auth/google/status`, {
+          headers: { Authorization: `Bearer ${userToken}` }
+        }).then((r) => r.json());
+        assert.equal(statusAfterConnect.connected, true);
+        assert.equal(statusAfterConnect.hasCalendarScope, true);
+        assert.equal(statusAfterConnect.hasGmailScope, true);
+      } finally {
+        globalThis.fetch = origFetch;
+      }
     } finally {
       if (prevBase === undefined) delete process.env.APP_BASE_URL;
       else process.env.APP_BASE_URL = prevBase;
@@ -1274,11 +1356,24 @@ describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications
     });
     const ctx = { id: googleUser.id, email: googleUser.email };
 
+    // Initial login-only scopes must NOT mark Calendar/Gmail scopes as granted
+    await persistGoogleOAuthTokens(store, ctx, {
+      accessToken: 'ya29.login-only-token',
+      refreshToken: '',
+      expiryMs: Date.now() + 3600_000,
+      scopes: GOOGLE_LOGIN_SCOPES.join(' ')
+    });
+    const loginState = await getValidGoogleAccessToken(store, ctx);
+    assert.equal(loginState.connected, true);
+    assert.equal(loginState.hasCalendarScope, false);
+    assert.equal(loginState.hasGmailScope, false);
+
+    // Explicit Workspace connect upgrades scopes & saves encrypted refresh token
     await persistGoogleOAuthTokens(store, ctx, {
       accessToken: 'ya29.test-access-token',
       refreshToken: '1//test-refresh-token',
       expiryMs: Date.now() + 3600_000,
-      scopes: GOOGLE_COMBINED_SCOPES.join(' ')
+      scopes: GOOGLE_WORKSPACE_SCOPES.join(' ')
     });
 
     const prefs = await store.getUserPreferences(ctx);
@@ -1291,7 +1386,7 @@ describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications
       accessToken: 'ya29.test-access-token-2',
       refreshToken: '',
       expiryMs: Date.now() + 3600_000,
-      scopes: GOOGLE_COMBINED_SCOPES.join(' ')
+      scopes: GOOGLE_WORKSPACE_SCOPES.join(' ')
     });
     const tokenState = await getValidGoogleAccessToken(store, ctx);
     assert.equal(tokenState.connected, true);

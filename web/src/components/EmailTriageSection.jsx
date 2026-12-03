@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { getGoogleConnectRedirectUrl } from '../api';
 import { useSound } from './SoundProvider';
 import { useToast } from './ToastProvider';
 import { analyzeScamHeuristic } from '../services/edgeAiHeuristics';
@@ -586,7 +587,7 @@ export default function EmailTriageSection({
                         data-testid="connect-gmail-oauth-menu-btn"
                         onClick={() => {
                           setOptionsOpen(false);
-                          window.location.href = '/api/auth/google';
+                          window.location.href = getGoogleConnectRedirectUrl();
                         }}
                       >
                         <PlugZap size={14} />
@@ -781,7 +782,7 @@ export default function EmailTriageSection({
                 className="btn btn-primary btn-sm"
                 data-testid="connect-gmail-oauth-btn"
                 onClick={() => {
-                  window.location.href = '/api/auth/google';
+                  window.location.href = getGoogleConnectRedirectUrl();
                 }}
               >
                 <PlugZap size={14} aria-hidden="true" />

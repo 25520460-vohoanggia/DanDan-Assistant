@@ -6,13 +6,17 @@ export const DEFAULT_LOCAL_BASE_URL = 'http://localhost:4000';
 export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 export const GOOGLE_GMAIL_READONLY_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 
-export const GOOGLE_COMBINED_SCOPES = [
+export const GOOGLE_LOGIN_SCOPES = ['openid', 'email', 'profile'];
+
+export const GOOGLE_WORKSPACE_SCOPES = [
   'openid',
   'email',
   'profile',
   GOOGLE_CALENDAR_SCOPE,
   GOOGLE_GMAIL_READONLY_SCOPE
 ];
+
+export const GOOGLE_COMBINED_SCOPES = GOOGLE_WORKSPACE_SCOPES;
 
 export function isGoogleAuthConfigured() {
   return Boolean(
@@ -46,7 +50,19 @@ export function resolveGoogleAuthRedirectUri(reqOrBaseUrl = null) {
   return `${base}/api/auth/google/callback`;
 }
 
-export function buildCombinedGoogleAuthUrl(stateToken, reqOrBaseUrl = null) {
+export function buildGoogleLoginAuthUrl(stateToken, reqOrBaseUrl = null) {
+  const params = new URLSearchParams({
+    client_id: String(process.env.GOOGLE_CLIENT_ID || '').trim(),
+    redirect_uri: resolveGoogleAuthRedirectUri(reqOrBaseUrl),
+    response_type: 'code',
+    prompt: 'select_account',
+    scope: GOOGLE_LOGIN_SCOPES.join(' '),
+    state: String(stateToken || '')
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+}
+
+export function buildGoogleConnectAuthUrl(stateToken, reqOrBaseUrl = null) {
   const params = new URLSearchParams({
     client_id: String(process.env.GOOGLE_CLIENT_ID || '').trim(),
     redirect_uri: resolveGoogleAuthRedirectUri(reqOrBaseUrl),
@@ -54,11 +70,13 @@ export function buildCombinedGoogleAuthUrl(stateToken, reqOrBaseUrl = null) {
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'true',
-    scope: GOOGLE_COMBINED_SCOPES.join(' '),
+    scope: GOOGLE_WORKSPACE_SCOPES.join(' '),
     state: String(stateToken || '')
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
+
+export const buildCombinedGoogleAuthUrl = buildGoogleConnectAuthUrl;
 
 export function parseScopeSet(scopeRaw = '') {
   return new Set(
@@ -147,7 +165,7 @@ export async function persistGoogleOAuthTokens(
   const nextRefreshEnc = cleanRefresh
     ? encryptSecret(cleanRefresh)
     : currentPrefs?.googleRefreshTokenEnc || '';
-  const nextScopes = String(scopes || currentPrefs?.googleScopes || GOOGLE_COMBINED_SCOPES.join(' ')).trim();
+  const nextScopes = String(scopes || currentPrefs?.googleScopes || GOOGLE_LOGIN_SCOPES.join(' ')).trim();
   const nextExpiry = Number.isFinite(Number(expiryMs)) ? Number(expiryMs) : currentPrefs?.googleTokenExpiry || null;
 
   if (typeof store.upsertUserPreferences === 'function') {
@@ -159,7 +177,7 @@ export async function persistGoogleOAuthTokens(
     });
   }
 
-  if (typeof store.saveGoogleTokens === 'function' && userCtx?.id) {
+  if (hasCalendarScope(nextScopes) && typeof store.saveGoogleTokens === 'function' && userCtx?.id) {
     await store.saveGoogleTokens(
       userCtx.id,
       {

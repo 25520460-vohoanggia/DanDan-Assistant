@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { mapSchedule } from '../store.js';
 import {
-  buildCombinedGoogleAuthUrl,
+  buildGoogleConnectAuthUrl,
   disconnectGoogleAccount,
   getValidGoogleAccessToken,
   isGoogleAuthConfigured,
@@ -37,10 +37,11 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
         // Ignore refresh error when polling passive status
       }
 
+      const hasCal = Boolean(tokenState.hasCalendarScope || user?.google_calendar_connected);
       res.json({
         googleOAuthConfigured: isGoogleOAuthConfigured() || isGoogleAuthConfigured(),
-        connected: Boolean(tokenState.connected || user?.google_calendar_connected),
-        hasCalendarScope: Boolean(tokenState.hasCalendarScope || user?.google_calendar_connected),
+        connected: Boolean((tokenState.connected && hasCal) || user?.google_calendar_connected),
+        hasCalendarScope: hasCal,
         hasGmailScope: Boolean(tokenState.hasGmailScope),
         calendarId: user?.google_calendar_id || 'primary',
         logs
@@ -57,11 +58,11 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
     }
     const baseUrl = resolveAppBaseUrl(req);
     const state = jwt.sign(
-      { sub: req.user.id, purpose: 'google_combined_auth', origin: baseUrl },
+      { userId: req.user.id, mode: 'connect', purpose: 'google_oauth', origin: baseUrl },
       jwtSecret,
       { expiresIn: '15m' }
     );
-    return res.json({ authUrl: buildCombinedGoogleAuthUrl(state, baseUrl) });
+    return res.json({ authUrl: buildGoogleConnectAuthUrl(state, baseUrl) });
   });
 
   router.get(
