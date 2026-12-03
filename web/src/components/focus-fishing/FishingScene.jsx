@@ -16,6 +16,19 @@ import PixelSprite from './PixelSprite';
 const CANVAS_W = 640;
 const CANVAS_H = 360;
 const CANVAS_SCALE = 3; // 1920x1080 backing buffer so 384x384 chibi sprites stay crisp even in fullscreen
+const CHIBI_DRAW_SIZE = 96;
+
+// Exact normalized (u, v) rod tip coordinates measured inside each 384x384 chibi sprite
+const CHIBI_ROD_TIP = {
+  male: {
+    wait: { u: 0.808, v: 0.304 },
+    catch: { u: 0.794, v: 0.08 }
+  },
+  female: {
+    wait: { u: 0.795, v: 0.415 },
+    catch: { u: 0.752, v: 0.228 }
+  }
+};
 
 const ZONE_CONFIG = {
   zone_riverbank: {
@@ -241,40 +254,56 @@ export default function FishingScene({
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       ctx.imageSmoothingEnabled = false;
 
-      // 1. Animated Waterfall Foam & Spray
+      // 1. Animated Waterfall Foam & Spray (soft rounded droplets matching illustrated scene)
       if (zone.waterfall && !reducedMotion) {
-        const wx = Math.round(zone.waterfall.x * CANVAS_W);
-        const wy = Math.round(zone.waterfall.y * CANVAS_H);
-        const ww = Math.round(zone.waterfall.w * CANVAS_W);
-        const wh = Math.round(zone.waterfall.h * CANVAS_H);
+        const wx = zone.waterfall.x * CANVAS_W;
+        const wy = zone.waterfall.y * CANVAS_H;
+        const ww = zone.waterfall.w * CANVAS_W;
+        const wh = zone.waterfall.h * CANVAS_H;
 
+        ctx.save();
         for (let i = 0; i < 6; i += 1) {
-          const dropY = wy + ((tick * 4 + i * 11) % wh);
+          const dropY = wy + ((tick * 3.5 + i * 11) % wh);
           const dropX = wx + ((i * 9) % ww);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-          ctx.fillRect(dropX, dropY, 4, 8);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(dropX + 1.5, dropY + 3, 1.6, 3.6, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
 
-        const foamY = wy + wh - 2;
-        ctx.fillStyle = 'rgba(240, 249, 255, 0.85)';
+        const foamY = wy + wh - 1;
+        ctx.fillStyle = 'rgba(240, 249, 255, 0.72)';
         for (let f = 0; f < 5; f += 1) {
-          const fx = wx - 6 + f * 12 + (tick % 4 < 2 ? 0 : 2);
-          const fy = foamY + Math.round(Math.sin(tick * 0.4 + f) * 2);
-          ctx.fillRect(fx, fy, 7, 4);
+          const fx = wx - 4 + f * 12 + (tick % 4 < 2 ? 0 : 1.5);
+          const fy = foamY + Math.sin(tick * 0.4 + f) * 1.8;
+          ctx.beginPath();
+          ctx.ellipse(fx + 3, fy + 1.5, 4.2, 2.2, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
+        ctx.restore();
       }
 
       // 2. Water Sparkles
+      ctx.save();
       zone.sparkles.forEach(([sxNorm, syNorm], idx) => {
-        const sx = Math.round(sxNorm * CANVAS_W);
-        const sy = Math.round(syNorm * CANVAS_H);
+        const sx = sxNorm * CANVAS_W;
+        const sy = syNorm * CANVAS_H;
         const phase = (tick + idx * 5) % 14;
         if (phase < 7) {
-          ctx.fillStyle = zone.id === 'zone_abyss_bay' ? 'rgba(34, 211, 238, 0.85)' : 'rgba(255, 255, 255, 0.85)';
-          ctx.fillRect(sx - 3, sy, 6, 2);
-          ctx.fillRect(sx - 1, sy - 2, 2, 6);
+          const alpha = 0.45 + 0.35 * Math.sin((phase / 6) * Math.PI);
+          ctx.fillStyle =
+            zone.id === 'zone_abyss_bay'
+              ? `rgba(34, 211, 238, ${alpha.toFixed(2)})`
+              : `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 3.2, 0.9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, 0.9, 3.2, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
       });
+      ctx.restore();
 
       // 3. Equipped Riverbank Decor & Chair
       const chairCx = Math.round(zone.chairPos.x * CANVAS_W);
@@ -330,49 +359,49 @@ export default function FishingScene({
         img: chibiImg,
         centerX,
         footY,
-        drawSize: 96,
+        drawSize: CHIBI_DRAW_SIZE,
         bobY,
         walkTilt,
         flipX: zone.flipChar
       });
 
-      // 5. Equipped Fishing Rod, Line, Bobber, Bait/Lure Effects & Catch Pop-up
+      // 5. Fishing Line from the Chibi Sprite's Real Rod Tip, Smooth Bobber & Catch Pop-up
       if ((animState === 'wait' || animState === 'catch') && walkProgressRef.current >= 1) {
         const rod = ROD_COLORS[equippedItems.rod] || ROD_COLORS.rod_bamboo;
         const dir = zone.flipChar ? -1 : 1;
-        const handX = Math.round(centerX + dir * 10);
-        const handY = Math.round(footY - 36 + bobY);
-        const rodTipX = Math.round(centerX + dir * 36);
-        const rodTipY = Math.round(footY - (animState === 'catch' ? 78 : 62) + bobY);
+        const tipSpec =
+          (CHIBI_ROD_TIP[gender] && CHIBI_ROD_TIP[gender][animState]) || CHIBI_ROD_TIP.female.wait;
+        const rodTipX = centerX + dir * (tipSpec.u - 0.5) * CHIBI_DRAW_SIZE;
+        const rodTipY = footY + bobY + (tipSpec.v - 1) * CHIBI_DRAW_SIZE;
 
-        // Draw equipped rod shaft + glowing tip
-        ctx.save();
-        ctx.strokeStyle = rod.shaft;
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(handX, handY);
-        ctx.lineTo(rodTipX, rodTipY);
-        ctx.stroke();
-        ctx.fillStyle = rod.tip;
-        ctx.beginPath();
-        ctx.arc(rodTipX, rodTipY, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        const bobberX = Math.round(zone.bobberPos.x * CANVAS_W);
+        const bobberX = zone.bobberPos.x * CANVAS_W;
         const bobberY =
-          Math.round(zone.bobberPos.y * CANVAS_H) +
-          (animState === 'catch' ? -8 : reducedMotion ? 0 : Math.round(Math.sin(tick * 0.45) * 2.5));
+          zone.bobberPos.y * CANVAS_H +
+          (animState === 'catch' ? -8 : reducedMotion ? 0 : Math.sin(tick * 0.45) * 2.5);
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 1.5;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.moveTo(rodTipX, rodTipY);
-        ctx.lineTo(bobberX, bobberY);
+        ctx.quadraticCurveTo(
+          (rodTipX + bobberX) * 0.5,
+          Math.max(rodTipY, bobberY) + 5,
+          bobberX,
+          bobberY - 2
+        );
         ctx.stroke();
 
-        // Glow aura around bobber when glowing lure is equipped
+        // Subtle rod tip lure indicator for upgraded rods
+        if (equippedItems.rod && equippedItems.rod !== 'rod_bamboo') {
+          ctx.fillStyle = rod.tip;
+          ctx.beginPath();
+          ctx.arc(rodTipX, rodTipY, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Glow aura around bobber when glowing lure/bait is equipped
         if (equippedItems?.accessory === 'acc_glow_lure') {
           const lureAlpha = 0.22 + 0.12 * Math.sin(tick * 0.35);
           ctx.fillStyle = `rgba(34, 211, 238, ${lureAlpha.toFixed(2)})`;
@@ -389,23 +418,36 @@ export default function FishingScene({
 
         const ringR = 6 + (tick % 6);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
-        ctx.ellipse(bobberX, bobberY + 4, ringR, ringR * 0.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(bobberX, bobberY + 4, ringR, ringR * 0.38, 0, 0, Math.PI * 2);
         ctx.stroke();
 
+        // Smooth rounded bobber matching chibi art style
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bobberX, bobberY, 4.2, 0, Math.PI * 2);
         ctx.fillStyle = '#1e1b18';
-        ctx.fillRect(bobberX - 4, bobberY - 4, 8, 8);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(bobberX, bobberY, 3.3, Math.PI, 0);
         ctx.fillStyle = rod.bobber;
-        ctx.fillRect(bobberX - 3, bobberY - 3, 6, 3);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(bobberX, bobberY, 3.3, 0, Math.PI);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(bobberX - 3, bobberY, 6, 3);
+        ctx.fill();
+        ctx.restore();
 
         if (animState === 'catch' && recentCatch) {
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(bobberX - 14, bobberY - 6, 4, 4);
-          ctx.fillRect(bobberX + 10, bobberY - 8, 4, 4);
-          ctx.fillRect(bobberX - 2, bobberY - 14, 4, 4);
+          ctx.beginPath();
+          ctx.arc(bobberX - 12, bobberY - 5, 2, 0, Math.PI * 2);
+          ctx.arc(bobberX + 12, bobberY - 7, 2, 0, Math.PI * 2);
+          ctx.arc(bobberX, bobberY - 13, 2, 0, Math.PI * 2);
+          ctx.fill();
 
           const spriteDef = FISH_SPRITES[recentCatch.itemKey] || ITEM_SPRITES[recentCatch.itemKey];
           if (spriteDef) {
