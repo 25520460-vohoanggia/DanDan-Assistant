@@ -230,7 +230,7 @@
 .ff-scene-card.is-pseudo-fullscreen {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 100;
   width: 100vw;
   height: 100vh;
   margin: 0;
