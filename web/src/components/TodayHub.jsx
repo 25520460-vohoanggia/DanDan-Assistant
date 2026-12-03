@@ -26,13 +26,18 @@ import {
 } from './MotionPrimitives';
 import { motion } from 'framer-motion';
 
-function formatTimeDatePill(iso) {
-  if (!iso) return 'Chưa đặt';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'Chưa đặt';
-  const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const dateStr = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-  return `${timeStr} · ${dateStr}`;
+function formatTimeDatePill(startIso, endIso = null) {
+  if (!startIso) return 'Chưa đặt';
+  const start = new Date(startIso);
+  if (Number.isNaN(start.getTime())) return 'Chưa đặt';
+  const startStr = start.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const end = endIso ? new Date(endIso) : null;
+  const hasRange = end && !Number.isNaN(end.getTime()) && end.getTime() > start.getTime();
+  const timePart = hasRange
+    ? `${startStr} – ${end.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`
+    : startStr;
+  const dateStr = start.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+  return `${timePart} · ${dateStr}`;
 }
 
 function getConflictSummary(schedules = []) {
@@ -324,7 +329,7 @@ export default function TodayHub({
                         {item.title}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
-                        <span className="time-date-pill mono">{formatTimeDatePill(item.startTime)}</span>
+                        <span className="time-date-pill mono">{formatTimeDatePill(item.startTime, item.endTime)}</span>
                         {isConflict && (
                           <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--warning)' }}>
                             Trùng khung giờ

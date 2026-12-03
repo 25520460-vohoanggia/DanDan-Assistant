@@ -26,13 +26,23 @@ const PRIORITY_OPTIONS = [
   { id: 'other', label: 'Thường' }
 ];
 
+function addHoursToClock(hhmm, deltaHours = 1) {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return '10:00';
+  const totalMins = Math.min(23 * 60 + 59, Number(m[1]) * 60 + Number(m[2]) + deltaHours * 60);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(totalMins / 60))}:${pad(totalMins % 60)}`;
+}
+
 function defaultDateParts() {
   const d = new Date(Date.now() + 60 * 60 * 1000);
   d.setMinutes(0, 0, 0);
   const pad = (n) => String(n).padStart(2, '0');
+  const startClock = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return {
     dateStr: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    timeStr: `${pad(d.getHours())}:${pad(d.getMinutes())}`
+    timeStr: startClock,
+    endTimeStr: addHoursToClock(startClock, 1)
   };
 }
 
@@ -65,7 +75,7 @@ function formatTimeBadge(item, includeDate = false) {
   const startClock = formatClock(start);
   const end = item?.endTime ? new Date(item.endTime) : null;
   const hasRange = end && !Number.isNaN(end.getTime()) && end.getTime() > start.getTime();
-  const timePart = hasRange ? `${startClock} - ${formatClock(end)}` : startClock;
+  const timePart = hasRange ? `${startClock} – ${formatClock(end)}` : startClock;
   return includeDate ? `${formatDayMonth(start)} · ${timePart}` : timePart;
 }
 
@@ -82,6 +92,8 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
   const [description, setDescription] = useState('');
   const [dateStr, setDateStr] = useState(init.dateStr);
   const [timeStr, setTimeStr] = useState(init.timeStr);
+  const [endTimeStr, setEndTimeStr] = useState(init.endTimeStr);
+  const [endTimeTouched, setEndTimeTouched] = useState(false);
   const [priority, setPriority] = useState('important_urgent');
   const [category, setCategory] = useState('personal');
   const [reminderMinutes, setReminderMinutes] = useState(15);
@@ -135,14 +147,27 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
       return;
     }
 
+    let combinedEnd = null;
+    if (endTimeStr && String(endTimeStr).trim()) {
+      combinedEnd = new Date(`${dateStr}T${endTimeStr}`);
+      if (Number.isNaN(combinedEnd.getTime()) || combinedEnd.getTime() <= combined.getTime()) {
+        playSound('warning');
+        setError('Giờ kết thúc phải sau giờ bắt đầu.');
+        return;
+      }
+    }
+
     setTitle('');
     setDescription('');
+    setEndTimeTouched(false);
+    setEndTimeStr(addHoursToClock(timeStr, 1));
     setShowCreateForm(false);
     playSound('success');
     workspace?.createSchedule({
       title: cleanTitle,
       description: description.trim(),
       startTime: combined.toISOString(),
+      endTime: combinedEnd ? combinedEnd.toISOString() : null,
       category,
       priority,
       reminderMinutes: Number(reminderMinutes)
@@ -366,23 +391,50 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
               </select>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'center' }}>
-              <input
-                type="date"
-                aria-label="Ngày hẹn"
-                className="input mono"
-                value={dateStr}
-                onChange={(e) => setDateStr(e.target.value)}
-                required
-              />
-              <input
-                type="time"
-                aria-label="Giờ hẹn"
-                className="input mono"
-                value={timeStr}
-                onChange={(e) => setTimeStr(e.target.value)}
-                required
-              />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, alignItems: 'end' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--muted)' }}>
+                <span>Ngày hẹn</span>
+                <input
+                  type="date"
+                  aria-label="Ngày hẹn"
+                  className="input mono"
+                  value={dateStr}
+                  onChange={(e) => setDateStr(e.target.value)}
+                  required
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--muted)' }}>
+                <span>Giờ bắt đầu</span>
+                <input
+                  type="time"
+                  aria-label="Giờ bắt đầu"
+                  data-testid="schedule-start-time-input"
+                  className="input mono"
+                  value={timeStr}
+                  onChange={(e) => {
+                    const nextTime = e.target.value;
+                    setTimeStr(nextTime);
+                    if (!endTimeTouched || !endTimeStr) {
+                      setEndTimeStr(addHoursToClock(nextTime, 1));
+                    }
+                  }}
+                  required
+                />
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--muted)' }}>
+                <span>Giờ kết thúc</span>
+                <input
+                  type="time"
+                  aria-label="Giờ kết thúc"
+                  data-testid="schedule-end-time-input"
+                  className="input mono"
+                  value={endTimeStr}
+                  onChange={(e) => {
+                    setEndTimeStr(e.target.value);
+                    setEndTimeTouched(Boolean(e.target.value));
+                  }}
+                />
+              </label>
               <select className="select" aria-label="Mức độ ưu tiên" value={priority} onChange={(e) => setPriority(e.target.value)}>
                 {PRIORITY_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -390,7 +442,7 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
                   </option>
                 ))}
               </select>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary" data-testid="schedule-create-submit-btn">
                 <Plus size={16} /> Tạo lịch
               </button>
             </div>

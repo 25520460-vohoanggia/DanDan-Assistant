@@ -11,7 +11,7 @@ function findOverlappingIds(schedules = []) {
     .filter((s) => !s.isCompleted && s.startTime)
     .map((s) => {
       const start = new Date(s.startTime).getTime();
-      const end = s.endTime ? new Date(s.endTime).getTime() : start + 45 * 60 * 1000;
+      const end = s.endTime ? new Date(s.endTime).getTime() : start + 60 * 60 * 1000;
       return { ...s, start, end };
     })
     .sort((a, b) => a.start - b.start);

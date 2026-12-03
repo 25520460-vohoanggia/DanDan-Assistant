@@ -114,6 +114,37 @@ export async function pushScheduleToGoogleCalendar(accessToken, schedule, calend
   return res.json();
 }
 
+export async function updateGoogleCalendarEvent(accessToken, externalEventId, schedule, calendarId = 'primary') {
+  const cleanId = String(externalEventId || '').trim();
+  if (!accessToken || !cleanId || !schedule?.start_time) return null;
+  const startIso = new Date(schedule.start_time).toISOString();
+  const endIso = schedule.end_time
+    ? new Date(schedule.end_time).toISOString()
+    : new Date(new Date(schedule.start_time).getTime() + 60 * 60 * 1000).toISOString();
+
+  const res = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(cleanId)}`,
+    {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        summary: schedule.title,
+        description: schedule.description || '',
+        start: { dateTime: startIso },
+        end: { dateTime: endIso }
+      })
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Google Calendar patch failed (${res.status}): ${errText}`);
+  }
+  return res.json();
+}
+
 export async function deleteGoogleCalendarEvent(accessToken, externalEventId, calendarId = 'primary') {
   const cleanId = String(externalEventId || '').trim();
   if (!accessToken || !cleanId) return false;

@@ -374,6 +374,8 @@ const POSTGRES_SCHEMA = `
 
   ALTER TABLE public.schedules
     ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'other';
+  ALTER TABLE public.schedules
+    ADD COLUMN IF NOT EXISTS end_time TEXT;
 
   CREATE UNIQUE INDEX IF NOT EXISTS idx_schedules_user_external
     ON public.schedules(user_id, source, external_id)
@@ -482,6 +484,8 @@ const POSTGRES_SCHEMA = `
 
   ALTER TABLE public.schedules
     ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'other';
+  ALTER TABLE public.schedules
+    ADD COLUMN IF NOT EXISTS end_time TEXT;
 
   CREATE INDEX IF NOT EXISTS idx_user_preferences_auth_uid
     ON public.user_preferences(auth_uid);
@@ -836,6 +840,13 @@ export async function initDatabase({ databaseUrl, dbPath = './data/life_os.db' }
   }
 
   const scheduleColumns = sqlite.prepare('PRAGMA table_info(schedules)').all();
+  if (!scheduleColumns.some((col) => col.name === 'end_time')) {
+    try {
+      sqlite.exec('ALTER TABLE schedules ADD COLUMN end_time TEXT;');
+    } catch {
+      // Safe no-op if column already added concurrently
+    }
+  }
   if (!scheduleColumns.some((col) => col.name === 'priority')) {
     sqlite.exec("ALTER TABLE schedules ADD COLUMN priority TEXT NOT NULL DEFAULT 'other';");
   }

@@ -15,7 +15,7 @@ export function formatProposalScheduleRange(startTime, endTime = null) {
   const datePart = `${pad2(start.getDate())}/${pad2(start.getMonth() + 1)}`;
   const end = endTime ? new Date(endTime) : null;
   const hasRange = end && !Number.isNaN(end.getTime()) && end.getTime() > start.getTime();
-  const timePart = hasRange ? `${startClock} - ${pad2(end.getHours())}:${pad2(end.getMinutes())}` : startClock;
+  const timePart = hasRange ? `${startClock} – ${pad2(end.getHours())}:${pad2(end.getMinutes())}` : startClock;
   return `${timePart} · ${datePart}`;
 }
 

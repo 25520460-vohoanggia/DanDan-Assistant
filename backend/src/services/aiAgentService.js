@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { mapEmailMessage, mapSchedule, mapTimer } from '../store.js';
 import { parseBankingNotification, calculateFinanceSummary, WEEKLY_BUDGET_VND } from './financeService.js';
 import { getValidGoogleAccessToken } from './googleAuthService.js';
-import { deleteGoogleCalendarEvent } from './googleCalendarService.js';
+import { deleteGoogleCalendarEvent, updateGoogleCalendarEvent } from './googleCalendarService.js';
 
 function normalizeScheduleRow(row) {
   if (!row) return row;
@@ -278,13 +278,13 @@ function formatScheduleRangeSummary(startTime, endTime = null) {
   const startMs = Date.parse(startTime);
   const endMs = endTime ? Date.parse(endTime) : NaN;
   const hasRange = !Number.isNaN(endMs) && endMs > startMs;
-  const timePart = hasRange ? `${startClock} - ${formatVnClock(endTime)}` : startClock;
+  const timePart = hasRange ? `${startClock} – ${formatVnClock(endTime)}` : startClock;
   return `${timePart} · ${datePart}`;
 }
 
 /**
  * Checks whether a proposed schedule overlaps any uncompleted schedule in DB
- * and finds 2 conflict-free 60-minute slots on the same local day.
+ * and finds 2 conflict-free time windows on the same local day.
  */
 export function detectScheduleConflict(proposal, existingSchedules = []) {
   const startMs = Date.parse(proposal.startTime);
@@ -310,24 +310,37 @@ export function detectScheduleConflict(proposal, existingSchedules = []) {
     return { hasConflict: false, conflictingScheduleId: null, conflictingTitle: '', conflictingTime: '', suggestedSlots: [] };
   }
 
-  // Find 2 clean 60-minute candidate slots between 08:00 and 21:00 VN on that same local day
+  // Find 2 clean conflict-free windows on that same local day (starting with slot immediately after overlap, then standard day hours)
   const vnDate = new Date(startMs + VN_OFFSET_MS);
   const year = vnDate.getUTCFullYear();
   const month = vnDate.getUTCMonth();
   const day = vnDate.getUTCDate();
+  const dayStartMs = Date.UTC(year, month, day, 0, 0, 0, 0) - VN_OFFSET_MS;
+  const dayEndLimitMs = Date.UTC(year, month, day, 21, 30, 0, 0) - VN_OFFSET_MS;
 
-  const candidateHours = [9, 10, 11, 13, 15, 16, 17, 19, 20, 8];
+  const candidateStarts = [];
+  if (overlap.sEnd >= dayStartMs && overlap.sEnd <= dayEndLimitMs) {
+    candidateStarts.push(overlap.sEnd);
+  }
+  for (const h of [9, 10, 11, 13, 14, 15, 16, 17, 19, 20, 8, 7]) {
+    candidateStarts.push(Date.UTC(year, month, day, h, 0, 0, 0) - VN_OFFSET_MS);
+  }
+
+  const seenStarts = new Set();
   const suggestedSlots = [];
-  for (const h of candidateHours) {
-    const slotStartMs = Date.UTC(year, month, day, h, 0, 0, 0) - VN_OFFSET_MS;
+  for (const slotStartMs of candidateStarts) {
+    if (seenStarts.has(slotStartMs)) continue;
+    seenStarts.add(slotStartMs);
     const slotEndMs = slotStartMs + durationMs;
-    if (slotStartMs <= Date.now()) continue;
+    if (slotStartMs <= Date.now() || slotEndMs > Date.UTC(year, month, day, 23, 0, 0, 0) - VN_OFFSET_MS) continue;
     const collides = activeSchedules.some((s) => slotStartMs < s.sEnd && slotEndMs > s.sStart);
     if (!collides) {
+      const sIso = new Date(slotStartMs).toISOString();
+      const eIso = new Date(slotEndMs).toISOString();
       suggestedSlots.push({
-        startTime: new Date(slotStartMs).toISOString(),
-        endTime: new Date(slotEndMs).toISOString(),
-        label: `${String(h).padStart(2, '0')}:00 – ${String(Math.floor((h * 60 + durationMs / 60000) / 60)).padStart(2, '0')}:${String((h * 60 + Math.round(durationMs / 60000)) % 60).padStart(2, '0')}`
+        startTime: sIso,
+        endTime: eIso,
+        label: `${formatVnClock(sIso)} – ${formatVnClock(eIso)}`
       });
       if (suggestedSlots.length >= 2) break;
     }
@@ -337,7 +350,7 @@ export function detectScheduleConflict(proposal, existingSchedules = []) {
     hasConflict: true,
     conflictingScheduleId: overlap.id,
     conflictingTitle: overlap.title,
-    conflictingTime: `${formatVnTime(overlap.startTime)}`,
+    conflictingTime: formatScheduleRangeSummary(overlap.startTime, overlap.endTime),
     suggestedSlots
   };
 }
@@ -520,7 +533,7 @@ function parseVnDateAndTimeParts(clause, { defaultHour = 9, anchorStartIso = nul
 
   const startIso = new Date(startMs).toISOString();
   const endIso = new Date(endMs).toISOString();
-  const timeRange = `${formatVnClock(startIso)} - ${formatVnClock(endIso)}`;
+  const timeRange = `${formatVnClock(startIso)} – ${formatVnClock(endIso)}`;
 
   return { hasExplicitDate, hasExplicitTime, hasTimeRange, startIso, endIso, timeRange };
 }
@@ -911,7 +924,7 @@ function buildFallbackCommandPlan(text, context) {
           title: effectiveTitle,
           startTime: effectiveStart,
           endTime: effectiveEnd,
-          timeRange: `${formatVnClock(effectiveStart)} - ${formatVnClock(effectiveEnd)}`
+          timeRange: `${formatVnClock(effectiveStart)} – ${formatVnClock(effectiveEnd)}`
         });
       } else {
         missingTargetMessages.push(`DanDan chưa tìm thấy lịch hẹn khớp “${targetQuery || rawLeft}” để sửa.`);
@@ -1171,7 +1184,7 @@ function normalizeLlmProposal(rawProp, index, { schedules, notes, transactions, 
       title: mergedPatch.title || target.title,
       startTime: startIso,
       endTime: endIso,
-      timeRange: startIso && endIso ? `${formatVnClock(startIso)} - ${formatVnClock(endIso)}` : ''
+      timeRange: startIso && endIso ? `${formatVnClock(startIso)} – ${formatVnClock(endIso)}` : ''
     });
     return candidate.success ? candidate.data : null;
   }
@@ -1612,6 +1625,20 @@ export async function executeApprovedProposals({ store, userCtx, proposals }) {
           if (!updatedRow) {
             errors.push({ kind: prop.kind, message: 'Không tìm thấy lịch hẹn để cập nhật.' });
             return;
+          }
+          const remoteEventId = updatedRow?.external_event_id || updatedRow?.external_id;
+          if (remoteEventId) {
+            try {
+              const [tokenState, user] = await Promise.all([
+                getValidGoogleAccessToken(store, userCtx),
+                store.getUserById(userCtx)
+              ]);
+              if (tokenState?.connected && tokenState.hasCalendarScope && tokenState.accessToken) {
+                await updateGoogleCalendarEvent(tokenState.accessToken, remoteEventId, updatedRow, user?.google_calendar_id || 'primary');
+              }
+            } catch {
+              // Ignore remote patch errors; local DB update already persisted
+            }
           }
           const updated = mapSchedule(updatedRow);
           results.push({

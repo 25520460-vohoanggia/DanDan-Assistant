@@ -3,10 +3,34 @@ import { getWeatherForLocation } from '../services/weatherService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { mapSchedule } from '../store.js';
 import { getValidGoogleAccessToken } from '../services/googleAuthService.js';
-import { deleteGoogleCalendarEvent } from '../services/googleCalendarService.js';
+import { deleteGoogleCalendarEvent, updateGoogleCalendarEvent } from '../services/googleCalendarService.js';
 
 const VALID_CATEGORIES = new Set(['work', 'personal', 'health', 'reminder']);
 const VALID_PRIORITIES = new Set(['important_urgent', 'not_important_urgent', 'other']);
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function resolveScheduleEndTime(rawEnd, referenceStartIso) {
+  if (rawEnd === null || rawEnd === undefined || String(rawEnd).trim() === '') return { iso: null, error: null };
+  const s = String(rawEnd).trim();
+  let endMs = NaN;
+  const hhmm = s.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  if (hhmm && referenceStartIso && !Number.isNaN(Date.parse(referenceStartIso))) {
+    const refVn = new Date(Date.parse(referenceStartIso) + VN_OFFSET_MS);
+    endMs =
+      Date.UTC(refVn.getUTCFullYear(), refVn.getUTCMonth(), refVn.getUTCDate(), Number(hhmm[1]), Number(hhmm[2]), 0, 0) -
+      VN_OFFSET_MS;
+  } else {
+    endMs = Date.parse(s);
+  }
+  if (Number.isNaN(endMs)) {
+    return { iso: null, error: 'Thời gian kết thúc không hợp lệ (ISO string hoặc HH:MM).' };
+  }
+  const startMs = Date.parse(referenceStartIso);
+  if (!Number.isNaN(startMs) && endMs <= startMs) {
+    return { iso: null, error: 'Giờ kết thúc phải sau giờ bắt đầu.' };
+  }
+  return { iso: new Date(endMs).toISOString(), error: null };
+}
 
 export function createSchedulesRouter(store, requireAuth) {
   const router = express.Router();
@@ -62,9 +86,9 @@ export function createSchedulesRouter(store, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const title = String(req.body?.title || '').trim();
-      const description = String(req.body?.description || '').trim();
+      const description = String(req.body?.description ?? req.body?.notes ?? '').trim();
       const startTime = String(req.body?.startTime || '').trim();
-      const endTime = req.body?.endTime ? String(req.body.endTime).trim() : null;
+      const rawEnd = req.body?.endTime !== undefined ? req.body.endTime : req.body?.end_time;
       const category = VALID_CATEGORIES.has(req.body?.category) ? req.body.category : 'personal';
       const priority = VALID_PRIORITIES.has(req.body?.priority) ? req.body.priority : 'other';
       const reminderMinutes = Math.max(0, Number(req.body?.reminderMinutes ?? 15));
@@ -76,11 +100,17 @@ export function createSchedulesRouter(store, requireAuth) {
         return res.status(400).json({ error: 'Thời gian bắt đầu không hợp lệ (ISO string).' });
       }
 
+      const startIso = new Date(startTime).toISOString();
+      const endResolved = resolveScheduleEndTime(rawEnd, startIso);
+      if (endResolved.error) {
+        return res.status(400).json({ error: endResolved.error });
+      }
+
       const created = await store.createSchedule(req.user, {
         title,
         description,
-        startTime: new Date(startTime).toISOString(),
-        endTime: endTime ? new Date(endTime).toISOString() : null,
+        startTime: startIso,
+        endTime: endResolved.iso,
         category,
         priority,
         reminderMinutes
@@ -97,7 +127,26 @@ export function createSchedulesRouter(store, requireAuth) {
     }
 
     const rawDesc = req.body?.description !== undefined ? req.body.description : req.body?.notes;
+    const rawEnd = req.body?.endTime !== undefined ? req.body.endTime : req.body?.end_time;
+    const existing = typeof store.getScheduleById === 'function' ? await store.getScheduleById(req.user, id) : null;
 
+    let nextStartIso = existing?.start_time || null;
+    if (req.body?.startTime !== undefined) {
+      if (Number.isNaN(Date.parse(req.body.startTime))) {
+        return res.status(400).json({ error: 'Thời gian bắt đầu không hợp lệ (ISO string).' });
+      }
+      nextStartIso = new Date(req.body.startTime).toISOString();
+    }
+
+    let nextEndResolved = { iso: undefined, error: null };
+    if (rawEnd !== undefined) {
+      nextEndResolved = resolveScheduleEndTime(rawEnd, nextStartIso || new Date().toISOString());
+      if (nextEndResolved.error) {
+        return res.status(400).json({ error: nextEndResolved.error });
+      }
+    }
+
+    let updatedRow = null;
     if (typeof store.patchSchedule === 'function') {
       const patch = {};
       if (req.body?.title !== undefined) {
@@ -106,18 +155,8 @@ export function createSchedulesRouter(store, requireAuth) {
         patch.title = nextTitle;
       }
       if (rawDesc !== undefined) patch.description = String(rawDesc).trim();
-      if (req.body?.startTime !== undefined) {
-        if (Number.isNaN(Date.parse(req.body.startTime))) {
-          return res.status(400).json({ error: 'Thời gian bắt đầu không hợp lệ (ISO string).' });
-        }
-        patch.startTime = new Date(req.body.startTime).toISOString();
-      }
-      if (req.body?.endTime !== undefined) {
-        if (req.body.endTime && Number.isNaN(Date.parse(req.body.endTime))) {
-          return res.status(400).json({ error: 'Thời gian kết thúc không hợp lệ (ISO string).' });
-        }
-        patch.endTime = req.body.endTime ? new Date(req.body.endTime).toISOString() : null;
-      }
+      if (req.body?.startTime !== undefined) patch.startTime = nextStartIso;
+      if (rawEnd !== undefined) patch.endTime = nextEndResolved.iso;
       if (req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)) {
         patch.category = req.body.category;
       }
@@ -129,45 +168,52 @@ export function createSchedulesRouter(store, requireAuth) {
         patch.reminderMinutes = Math.max(0, Number(req.body.reminderMinutes));
       }
 
-      const updated = await store.patchSchedule(req.user, id, patch);
-      if (!updated) {
+      updatedRow = await store.patchSchedule(req.user, id, patch);
+      if (!updatedRow) {
         return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
       }
-      return res.json({ schedule: mapSchedule(updated) });
+    } else {
+      if (!existing) {
+        return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
+      }
+
+      updatedRow = await store.updateSchedule(req.user, id, {
+        title: req.body?.title !== undefined ? String(req.body.title).trim() : existing.title,
+        description: rawDesc !== undefined ? String(rawDesc).trim() : existing.description,
+        startTime: nextStartIso,
+        endTime: rawEnd !== undefined ? nextEndResolved.iso : existing.end_time,
+        category:
+          req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)
+            ? req.body.category
+            : existing.category,
+        priority:
+          req.body?.priority !== undefined && VALID_PRIORITIES.has(req.body.priority)
+            ? req.body.priority
+            : existing.priority || 'other',
+        isCompleted: req.body?.isCompleted !== undefined ? (req.body.isCompleted ? 1 : 0) : existing.is_completed,
+        reminderMinutes:
+          req.body?.reminderMinutes !== undefined
+            ? Math.max(0, Number(req.body.reminderMinutes))
+            : existing.reminder_minutes
+      });
     }
 
-    const existing = await store.getScheduleById(req.user, id);
-    if (!existing) {
-      return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
+    const remoteEventId = updatedRow?.external_event_id || updatedRow?.external_id;
+    if (remoteEventId) {
+      try {
+        const [tokenState, user] = await Promise.all([
+          getValidGoogleAccessToken(store, req.user),
+          store.getUserById(req.user)
+        ]);
+        if (tokenState?.connected && tokenState.hasCalendarScope && tokenState.accessToken) {
+          await updateGoogleCalendarEvent(tokenState.accessToken, remoteEventId, updatedRow, user?.google_calendar_id || 'primary');
+        }
+      } catch {
+        // Local update succeeds even if remote Google Calendar patch fails
+      }
     }
 
-    const updated = await store.updateSchedule(req.user, id, {
-      title: req.body?.title !== undefined ? String(req.body.title).trim() : existing.title,
-      description: rawDesc !== undefined ? String(rawDesc).trim() : existing.description,
-      startTime:
-        req.body?.startTime !== undefined ? new Date(req.body.startTime).toISOString() : existing.start_time,
-      endTime:
-        req.body?.endTime !== undefined
-          ? req.body.endTime
-            ? new Date(req.body.endTime).toISOString()
-            : null
-          : existing.end_time,
-      category:
-        req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)
-          ? req.body.category
-          : existing.category,
-      priority:
-        req.body?.priority !== undefined && VALID_PRIORITIES.has(req.body.priority)
-          ? req.body.priority
-          : existing.priority || 'other',
-      isCompleted: req.body?.isCompleted !== undefined ? (req.body.isCompleted ? 1 : 0) : existing.is_completed,
-      reminderMinutes:
-        req.body?.reminderMinutes !== undefined
-          ? Math.max(0, Number(req.body.reminderMinutes))
-          : existing.reminder_minutes
-    });
-
-    return res.json({ schedule: mapSchedule(updated) });
+    return res.json({ schedule: mapSchedule(updatedRow) });
   });
 
   router.patch('/:id', requireAuth, handleUpdateSchedule);

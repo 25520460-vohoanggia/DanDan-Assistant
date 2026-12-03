@@ -1130,6 +1130,32 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
     assert.equal(vnClock(uitMatches[0].startTime), '07:00');
     assert.equal(vnClock(uitMatches[0].endTime), '09:00');
 
+    // 2b. Interval-overlap conflict: booking 08:00 - 08:30 while "Đi học ở UIT" occupies 07:00 - 09:00
+    const overlapCmd = await req('/api/ai/command', {
+      method: 'POST',
+      body: JSON.stringify({ text: 'Đặt lịch họp nhóm từ 8h tới 8h30 ngày mai' })
+    });
+    assert.equal(overlapCmd.status, 200);
+    const overlapProp = overlapCmd.data.proposals.find((p) => p.kind === 'create_schedule');
+    assert.ok(overlapProp);
+    assert.equal(vnClock(overlapProp.startTime), '08:00');
+    assert.equal(vnClock(overlapProp.endTime), '08:30');
+    assert.equal(overlapProp.conflict.hasConflict, true);
+    assert.equal(overlapProp.conflict.conflictingTitle, 'Đi học ở UIT');
+    assert.ok(Array.isArray(overlapProp.conflict.suggestedSlots) && overlapProp.conflict.suggestedSlots.length >= 1);
+    assert.ok(vnClock(overlapProp.conflict.suggestedSlots[0].startTime) >= '09:00');
+
+    // Manual POST rejects endTime <= startTime (400)
+    const badRangeRes = await req('/api/schedules', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: 'Invalid range',
+        startTime: editProp.startTime,
+        endTime: '06:30'
+      })
+    });
+    assert.equal(badRangeRes.status, 400);
+
     // 3. Follow-up coreference edit: "Đổi cái đó sang 8h tới 10h"
     const corefCmd = await req('/api/ai/command', {
       method: 'POST',

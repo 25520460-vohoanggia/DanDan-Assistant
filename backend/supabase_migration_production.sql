@@ -1,6 +1,10 @@
 -- Idempotent Production Migration for DanDan / Life OS Workspace (MoMo Tech Contest 2026)
 -- Safe to run repeatedly in Supabase SQL Editor without dropping existing data.
 
+-- Ensure schedules.end_time exists on legacy schemas
+ALTER TABLE public.schedules
+  ADD COLUMN IF NOT EXISTS end_time TEXT;
+
 -- 1. Ensure finance_transactions exists with anomaly flags & notes
 CREATE TABLE IF NOT EXISTS public.finance_transactions (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
