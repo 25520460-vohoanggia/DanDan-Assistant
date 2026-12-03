@@ -107,7 +107,7 @@ export default function DiagnosticFlowCard({
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span style={{ fontWeight: 700, fontSize: 15 }}>Rà soát bởi DanDan</span>
-          <span className="muted" style={{ fontSize: 12.5 }}>{scanning ? 'DanDan đang kiểm tra...' : 'Ổn định'}</span>
+          {scanning && <span className="muted" style={{ fontSize: 12.5 }}>DanDan đang kiểm tra...</span>}
         </div>
       )}
 

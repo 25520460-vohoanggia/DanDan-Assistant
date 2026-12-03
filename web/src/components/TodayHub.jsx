@@ -182,10 +182,12 @@ export default function TodayHub({
             </h1>
           </div>
 
-          <span className={`pill ${needsAttention ? 'pill-invoice' : 'pill-personal'}`} style={{ flexShrink: 0 }}>
-            {needsAttention ? <AlertTriangle size={13} aria-hidden="true" /> : <CheckCircle2 size={13} aria-hidden="true" />}
-            {needsAttention ? 'Cần rà soát' : 'Ổn định'}
-          </span>
+          {needsAttention && (
+            <span className="pill pill-invoice" style={{ flexShrink: 0 }}>
+              <AlertTriangle size={13} aria-hidden="true" />
+              Cần rà soát
+            </span>
+          )}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>

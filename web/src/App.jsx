@@ -444,28 +444,33 @@ function AppShell() {
                   · Chào {displayName}
                 </span>
               </div>
-              <div
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                className="muted"
-                data-testid="workspace-sync-status"
-              >
-                {syncStatus === 'error' ? (
-                  <button type="button" className="sync-retry-btn" onClick={retrySync}>
-                    <AlertTriangle size={12} aria-hidden="true" />
-                    <span>Lỗi lưu · Thử lại</span>
-                  </button>
-                ) : syncStatus === 'syncing' ? (
-                  <>
-                    <Loader2 size={12} className="spin" aria-hidden="true" />
-                    <span>Đang lưu...</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="mobile-only">Trợ lý cá nhân & Tài chính</span>
-                    <span className="desktop-only">Đã đồng bộ</span>
-                  </>
-                )}
-              </div>
+              {syncStatus === 'error' || syncStatus === 'syncing' ? (
+                <div
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  className="muted"
+                  data-testid="workspace-sync-status"
+                >
+                  {syncStatus === 'error' ? (
+                    <button type="button" className="sync-retry-btn" onClick={retrySync}>
+                      <AlertTriangle size={12} aria-hidden="true" />
+                      <span>Lỗi lưu · Thử lại</span>
+                    </button>
+                  ) : (
+                    <>
+                      <Loader2 size={12} className="spin" aria-hidden="true" />
+                      <span>Đang lưu...</span>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div
+                  style={{ fontSize: 11, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  className="muted mobile-only"
+                  data-testid="workspace-sync-status"
+                >
+                  Trợ lý cá nhân & Tài chính
+                </div>
+              )}
             </div>
           </div>
 
@@ -480,19 +485,6 @@ function AppShell() {
               <span className="orb-mini-dot" aria-hidden="true" />
               <span>Hỏi DanDan</span>
               <span className="kbd-chip">Ctrl K</span>
-            </button>
-
-            <button
-              type="button"
-              className={`circle-icon-btn sound-toggle-btn ${soundEnabled ? '' : 'is-muted'}`}
-              data-testid="sound-toggle-btn"
-              data-sound="none"
-              onClick={toggleSound}
-              aria-pressed={soundEnabled}
-              title={soundEnabled ? 'Tắt âm thanh giao diện' : 'Bật âm thanh giao diện'}
-              aria-label={soundEnabled ? 'Tắt âm thanh giao diện' : 'Bật âm thanh giao diện'}
-            >
-              {soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
             </button>
 
             <button
