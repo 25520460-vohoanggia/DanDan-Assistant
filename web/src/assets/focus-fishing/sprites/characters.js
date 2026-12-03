@@ -19,7 +19,8 @@ export const ROD_COLORS = {
 export const CHAIR_COLORS = {
   chair_wood: { main: '#92400e', highlight: '#d97706', dark: '#451a03' },
   chair_camp: { main: '#16a34a', highlight: '#4ade80', dark: '#1e293b' },
-  chair_rattan: { main: '#ea580c', highlight: '#fdba74', dark: '#431407' }
+  chair_rattan: { main: '#ea580c', highlight: '#fdba74', dark: '#431407' },
+  chair_oak_dock: { main: '#78350f', highlight: '#fbbf24', dark: '#292524' }
 };
 
 // 16x20 Chibi RPG pixel character grids (facing right; flipX=true faces left)

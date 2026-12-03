@@ -15,6 +15,7 @@ import PixelSprite from './PixelSprite';
 
 const CANVAS_W = 640;
 const CANVAS_H = 360;
+const CANVAS_SCALE = 3; // 1920x1080 backing buffer so 384x384 chibi sprites stay crisp even in fullscreen
 
 const ZONE_CONFIG = {
   zone_riverbank: {
@@ -117,30 +118,39 @@ function drawSceneDecor(ctx, equippedItems, dx, dy, tick) {
         ctx.beginPath();
         ctx.arc(dx + 16, dy + 8, 22, 0, Math.PI * 2);
         ctx.fill();
+      } else if (decor === 'decor_camp_kettle') {
+        const glowAlpha = 0.14 + 0.07 * Math.sin(tick * 0.35);
+        ctx.fillStyle = `rgba(251, 146, 60, ${glowAlpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(dx + 16, dy + 16, 16, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }
 
-  if (equippedItems?.accessory === 'acc_firefly_lamp') {
+  const acc = equippedItems?.accessory;
+  if (acc && acc !== 'acc_none') {
     const lx = dx - 28;
     const ly = dy + 4;
-    const sprite = ITEM_SPRITES.acc_firefly_lamp;
+    const sprite = ITEM_SPRITES[acc];
     if (sprite) {
       drawPixelGrid(ctx, sprite.grid, sprite.palette, Math.round(lx), Math.round(ly), 2, false);
-      const glowAlpha = 0.18 + 0.1 * Math.sin(tick * 0.3);
-      ctx.fillStyle = `rgba(250, 204, 21, ${glowAlpha.toFixed(2)})`;
-      ctx.beginPath();
-      ctx.arc(lx + 16, ly + 10, 18, 0, Math.PI * 2);
-      ctx.fill();
+      if (acc === 'acc_firefly_lamp') {
+        const glowAlpha = 0.18 + 0.1 * Math.sin(tick * 0.3);
+        ctx.fillStyle = `rgba(250, 204, 21, ${glowAlpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(lx + 16, ly + 10, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
 
 function drawChibiSprite(ctx, { img, centerX, footY, drawSize, bobY = 0, walkTilt = 0, flipX = false }) {
   ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
   ctx.beginPath();
-  ctx.ellipse(centerX, footY - 2, 18, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(centerX, footY - 2, 19, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
   if (!img || !img.complete || img.naturalWidth === 0) {
@@ -150,13 +160,16 @@ function drawChibiSprite(ctx, { img, centerX, footY, drawSize, bobY = 0, walkTil
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.translate(Math.round(centerX), Math.round(footY - drawSize / 2 + bobY));
+  ctx.translate(centerX, footY - drawSize / 2 + bobY);
   if (walkTilt !== 0) {
     ctx.rotate(walkTilt);
   }
   if (flipX) {
     ctx.scale(-1, 1);
   }
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
   ctx.drawImage(img, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
   ctx.restore();
 }
@@ -223,6 +236,7 @@ export default function FishingScene({
         walkProgressRef.current = 1;
       }
 
+      ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
       ctx.imageSmoothingEnabled = false;
 
@@ -315,18 +329,35 @@ export default function FishingScene({
         img: chibiImg,
         centerX,
         footY,
-        drawSize: 86,
+        drawSize: 96,
         bobY,
         walkTilt,
         flipX: zone.flipChar
       });
 
-      // 5. Fishing Line, Water Bobber & Catch Pop-up (same behavior as original scene)
+      // 5. Equipped Fishing Rod, Line, Bobber, Bait/Lure Effects & Catch Pop-up
       if ((animState === 'wait' || animState === 'catch') && walkProgressRef.current >= 1) {
         const rod = ROD_COLORS[equippedItems.rod] || ROD_COLORS.rod_bamboo;
         const dir = zone.flipChar ? -1 : 1;
-        const rodTipX = Math.round(centerX + dir * 34);
-        const rodTipY = Math.round(footY - (animState === 'catch' ? 76 : 60) + bobY);
+        const handX = Math.round(centerX + dir * 10);
+        const handY = Math.round(footY - 36 + bobY);
+        const rodTipX = Math.round(centerX + dir * 36);
+        const rodTipY = Math.round(footY - (animState === 'catch' ? 78 : 62) + bobY);
+
+        // Draw equipped rod shaft + glowing tip
+        ctx.save();
+        ctx.strokeStyle = rod.shaft;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(handX, handY);
+        ctx.lineTo(rodTipX, rodTipY);
+        ctx.stroke();
+        ctx.fillStyle = rod.tip;
+        ctx.beginPath();
+        ctx.arc(rodTipX, rodTipY, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
 
         const bobberX = Math.round(zone.bobberPos.x * CANVAS_W);
         const bobberY =
@@ -339,6 +370,21 @@ export default function FishingScene({
         ctx.moveTo(rodTipX, rodTipY);
         ctx.lineTo(bobberX, bobberY);
         ctx.stroke();
+
+        // Glow aura around bobber when glowing lure is equipped
+        if (equippedItems?.accessory === 'acc_glow_lure') {
+          const lureAlpha = 0.22 + 0.12 * Math.sin(tick * 0.35);
+          ctx.fillStyle = `rgba(34, 211, 238, ${lureAlpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(bobberX, bobberY + 2, 16, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (equippedItems?.accessory === 'acc_corn_bait') {
+          const baitAlpha = 0.16 + 0.08 * Math.sin(tick * 0.3);
+          ctx.fillStyle = `rgba(250, 204, 21, ${baitAlpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(bobberX, bobberY + 2, 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         const ringR = 6 + (tick % 6);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
@@ -395,8 +441,8 @@ export default function FishingScene({
       />
       <canvas
         ref={canvasRef}
-        width={CANVAS_W}
-        height={CANVAS_H}
+        width={CANVAS_W * CANVAS_SCALE}
+        height={CANVAS_H * CANVAS_SCALE}
         className="ff-scene-canvas ff-scene-overlay"
         aria-label={`Khung cảnh Focus Fishing tại ${zone.label}`}
       />

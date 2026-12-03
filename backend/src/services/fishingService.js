@@ -124,129 +124,132 @@ export const SHOP_CATALOG = [
     minLevel: 3,
     bonus: { fishRateBonus: 7, rareItemBonus: 3.5, tierBoost: 1.8 }
   },
+  {
+    id: 'chair_oak_dock',
+    category: 'chair',
+    name: 'Ghế bành gỗ sồi câu đêm',
+    description: 'Ghế câu chuyên dụng có tựa lưng êm, tối ưu cho các phiên treo máy dài.',
+    price: 200,
+    minLevel: 5,
+    bonus: { fishRateBonus: 10, rareItemBonus: 4.5, tierBoost: 2.4 }
+  },
 
-  // Outfits Male
+  // Internal Chibi Avatar Outfits (kept for profile compatibility, hidden from shop)
   {
     id: 'outfit_male_meadow',
     category: 'outfit_male',
-    name: 'Áo sơ mi đồng quê',
-    description: 'Trang phục vải lanh thoáng mát, màu xanh dịu mắt.',
+    name: 'Trang phục câu cá nam',
+    description: 'Trang phục mặc định của nhân vật câu cá nam.',
     price: 0,
     isStarter: true,
+    hiddenInShop: true,
     minLevel: 1
   },
-  {
-    id: 'outfit_male_explorer',
-    category: 'outfit_male',
-    name: 'Áo khoác thám hiểm',
-    description: 'Áo gile nhiều túi phong cách nhà nghiên cứu thiên nhiên.',
-    price: 80,
-    minLevel: 1
-  },
-  {
-    id: 'outfit_male_diver',
-    category: 'outfit_male',
-    name: 'Đồ ngư dân biển sâu',
-    description: 'Áo gió hải quân chống sương muối vùng biển san hô.',
-    price: 160,
-    minLevel: 5
-  },
-
-  // Outfits Female
   {
     id: 'outfit_female_meadow',
     category: 'outfit_female',
-    name: 'Váy yếm thảo nguyên',
-    description: 'Trang phục gọn gàng tươi tắn hòa cùng cỏ cây ven sông.',
+    name: 'Trang phục câu cá nữ',
+    description: 'Trang phục mặc định của nhân vật câu cá nữ.',
     price: 0,
     isStarter: true,
+    hiddenInShop: true,
     minLevel: 1
-  },
-  {
-    id: 'outfit_female_pastel',
-    category: 'outfit_female',
-    name: 'Áo len pastel ấm áp',
-    description: 'Sắc hồng phấn dịu nhẹ đồng điệu cùng giao diện DanDan.',
-    price: 80,
-    minLevel: 1
-  },
-  {
-    id: 'outfit_female_coral',
-    category: 'outfit_female',
-    name: 'Đồ thủy thủ san hô',
-    description: 'Trang phục hải trình xanh biếc cho những chuyến ra khơi.',
-    price: 160,
-    minLevel: 5
   },
 
-  // Accessories
+  // Fishing Bait & Lures (accessory slot)
   {
     id: 'acc_none',
     category: 'accessory',
-    name: 'Không phụ kiện',
-    description: 'Phong cách tối giản gọn gàng.',
+    name: 'Câu mộc không mồi',
+    description: 'Thả lưỡi câu trống tự nhiên, giữ nguyên tỉ lệ rơi mặc định.',
     price: 0,
     isStarter: true,
-    minLevel: 1
+    minLevel: 1,
+    bonus: { fishRateBonus: 0, rareItemBonus: 0, tierBoost: 0 }
   },
   {
-    id: 'acc_straw_hat',
+    id: 'acc_worm_bait',
     category: 'accessory',
-    name: 'Mũ cói rộng vành',
-    description: 'Che nắng nhẹ bên bờ thác nước mùa hè.',
-    price: 45,
-    minLevel: 1
+    name: 'Hộp mồi giun đất',
+    description: 'Mồi tươi quen thuộc giúp cá sông cắn câu nhanh hơn rõ rệt.',
+    price: 40,
+    minLevel: 1,
+    bonus: { fishRateBonus: 4, rareItemBonus: 0, tierBoost: 0.4 }
   },
   {
-    id: 'acc_scarf',
+    id: 'acc_corn_bait',
     category: 'accessory',
-    name: 'Khăn choàng gió',
-    description: 'Giữ ấm cổ khi ngồi thiền và câu cá chiều muộn.',
-    price: 65,
-    minLevel: 2
+    name: 'Mồi bắp ngọt dụ cá chép',
+    description: 'Hạt bắp thơm vàng thu hút cá lớn vùng sông hồ và tăng nhẹ đồ hiếm.',
+    price: 75,
+    minLevel: 2,
+    bonus: { fishRateBonus: 6, rareItemBonus: 1.5, tierBoost: 0.9 }
   },
   {
     id: 'acc_firefly_lamp',
     category: 'accessory',
-    name: 'Đèn lồng đom đóm',
-    description: 'Tỏa ánh sáng vàng ấm áp bên cạnh ghế câu.',
+    name: 'Đèn lồng dụ cá đom đóm',
+    description: 'Ánh sáng vàng dịu bên bờ nước thu hút vật phẩm quý và cá hiếm.',
     price: 110,
-    minLevel: 4
+    minLevel: 4,
+    bonus: { fishRateBonus: 2, rareItemBonus: 4, tierBoost: 1.2 }
+  },
+  {
+    id: 'acc_glow_lure',
+    category: 'accessory',
+    name: 'Mồi giả phát quang biển sâu',
+    description: 'Mồi dạ quang chuyên săn cá biển cấp cao và kho báu tầng sâu.',
+    price: 180,
+    minLevel: 7,
+    bonus: { fishRateBonus: 8, rareItemBonus: 3, tierBoost: 1.6 }
   },
 
-  // Riverbank Decor
+  // Riverbank Fishing Gear & Decor
   {
     id: 'decor_none',
     category: 'decor',
     name: 'Bờ sông nguyên bản',
-    description: 'Giữ nguyên vẻ đẹp tự nhiên của đá và cỏ dại.',
+    description: 'Giữ nguyên vẻ đẹp tự nhiên của đá và cỏ ven bờ.',
     price: 0,
     isStarter: true,
-    minLevel: 1
+    minLevel: 1,
+    bonus: { fishRateBonus: 0, rareItemBonus: 0, tierBoost: 0 }
   },
   {
     id: 'decor_daisy',
     category: 'decor',
-    name: 'Chậu hoa cúc họa mi',
-    description: 'Đặt cụm hoa cúc trắng nhỏ xinh ngay bên lối đi.',
-    price: 55,
-    minLevel: 1
+    name: 'Khóm cúc ven bờ',
+    description: 'Cụm hoa dại ven suối tạo không gian thư giãn nhẹ nhàng.',
+    price: 50,
+    minLevel: 1,
+    bonus: { fishRateBonus: 1.5, rareItemBonus: 1, tierBoost: 0 }
   },
   {
     id: 'decor_bucket',
     category: 'decor',
-    name: 'Xô cá gỗ & phao dự phòng',
-    description: 'Góc đồ nghề gọn gàng của người câu cá chuyên nghiệp.',
-    price: 75,
-    minLevel: 2
+    name: 'Xô gỗ đựng cá & phao dự phòng',
+    description: 'Bộ đồ nghề gọn gàng giúp thao tác thả câu hiệu quả hơn.',
+    price: 55,
+    minLevel: 1,
+    bonus: { fishRateBonus: 2.5, rareItemBonus: 0, tierBoost: 0.5 }
+  },
+  {
+    id: 'decor_camp_kettle',
+    category: 'decor',
+    name: 'Ấm trà nóng bên bờ suối',
+    description: 'Ấm trà nghi ngút khói sưởi ấm suốt những phiên treo máy dài.',
+    price: 90,
+    minLevel: 2,
+    bonus: { fishRateBonus: 3.5, rareItemBonus: 1.5, tierBoost: 0.8 }
   },
   {
     id: 'decor_lantern',
     category: 'decor',
     name: 'Cọc đèn lồng ven suối',
-    description: 'Ánh đèn lồng giấy ấm cúng phản chiếu xuống mặt nước.',
+    description: 'Ánh đèn lồng giấy ấm cúng phản chiếu xuống mặt nước thu hút cá quý.',
     price: 130,
-    minLevel: 4
+    minLevel: 4,
+    bonus: { fishRateBonus: 2, rareItemBonus: 2.5, tierBoost: 1.2 }
   },
 
   // Fishing Zones
@@ -257,7 +260,8 @@ export const SHOP_CATALOG = [
     description: 'Bờ sông rộng với thác nước xa xa, rừng thông và đá rêu.',
     price: 0,
     isStarter: true,
-    minLevel: 1
+    minLevel: 1,
+    bonus: { fishRateBonus: 0, rareItemBonus: 0, tierBoost: 0 }
   },
   {
     id: 'zone_lotus_pond',
@@ -265,7 +269,8 @@ export const SHOP_CATALOG = [
     name: 'Hồ Sen Hoàng Hôn',
     description: 'Mặt hồ tĩnh lặng điểm sắc sen hồng và mây chiều êm dịu.',
     price: 120,
-    minLevel: 2
+    minLevel: 2,
+    bonus: { fishRateBonus: 2.5, rareItemBonus: 0.5, tierBoost: 0.6 }
   },
   {
     id: 'zone_coral_sea',
@@ -274,7 +279,8 @@ export const SHOP_CATALOG = [
     description: 'Vùng nước biển đặc biệt — mở khóa miễn phí từ Cấp 7!',
     price: 220,
     unlockAtLevel: 7,
-    minLevel: 1
+    minLevel: 1,
+    bonus: { fishRateBonus: 4.5, rareItemBonus: 1.5, tierBoost: 1 }
   },
   {
     id: 'zone_abyss_bay',
@@ -283,7 +289,8 @@ export const SHOP_CATALOG = [
     description: 'Bầu trời sao và sóng biển phát quang — mở khóa từ Cấp 10!',
     price: 320,
     unlockAtLevel: 10,
-    minLevel: 1
+    minLevel: 1,
+    bonus: { fishRateBonus: 6.5, rareItemBonus: 3, tierBoost: 1.8 }
   }
 ];
 
@@ -347,22 +354,34 @@ export function sanitizeEquippedItems(raw, ownedSet) {
 }
 
 /**
- * Sums drop-rate & rarity bonuses from equipped fishing rod and chair.
+ * Sums drop-rate & rarity bonuses from all equipped fishing gear (rod, chair, bait/accessory, decor, zone).
  */
 export function getGearBonuses(equippedItems = {}) {
-  const rodItem = SHOP_CATALOG.find((i) => i.id === equippedItems?.rod && i.category === 'rod');
-  const chairItem = SHOP_CATALOG.find((i) => i.id === equippedItems?.chair && i.category === 'chair');
-  const rodBonus = rodItem?.bonus || { fishRateBonus: 0, rareItemBonus: 0, tierBoost: 0 };
-  const chairBonus = chairItem?.bonus || { fishRateBonus: 0, rareItemBonus: 0, tierBoost: 0 };
+  const slots = ['rod', 'chair', 'accessory', 'decor', 'zone'];
+  let fishRateBonus = 0;
+  let rareItemBonus = 0;
+  let tierBoost = 0;
+  const resolved = {};
+
+  for (const slot of slots) {
+    const itemId = equippedItems?.[slot];
+    const item = SHOP_CATALOG.find((i) => i.id === itemId && i.category === slot);
+    resolved[slot] = item;
+    if (item?.bonus) {
+      fishRateBonus += Number(item.bonus.fishRateBonus || 0);
+      rareItemBonus += Number(item.bonus.rareItemBonus || 0);
+      tierBoost += Number(item.bonus.tierBoost || 0);
+    }
+  }
 
   return {
-    fishRateBonus: Number(((rodBonus.fishRateBonus || 0) + (chairBonus.fishRateBonus || 0)).toFixed(1)),
-    rareItemBonus: Number(((rodBonus.rareItemBonus || 0) + (chairBonus.rareItemBonus || 0)).toFixed(1)),
-    tierBoost: Number(((rodBonus.tierBoost || 0) + (chairBonus.tierBoost || 0)).toFixed(1)),
-    rodId: rodItem?.id || DEFAULT_EQUIPPED_ITEMS.rod,
-    rodName: rodItem?.name || 'Cần trúc mộc',
-    chairId: chairItem?.id || DEFAULT_EQUIPPED_ITEMS.chair,
-    chairName: chairItem?.name || 'Ghế gỗ bờ sông'
+    fishRateBonus: Number(fishRateBonus.toFixed(1)),
+    rareItemBonus: Number(rareItemBonus.toFixed(1)),
+    tierBoost: Number(tierBoost.toFixed(1)),
+    rodId: resolved.rod?.id || DEFAULT_EQUIPPED_ITEMS.rod,
+    rodName: resolved.rod?.name || 'Cần trúc mộc',
+    chairId: resolved.chair?.id || DEFAULT_EQUIPPED_ITEMS.chair,
+    chairName: resolved.chair?.name || 'Ghế gỗ bờ sông'
   };
 }
 

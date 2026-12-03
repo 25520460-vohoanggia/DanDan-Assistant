@@ -6,11 +6,9 @@ const SHOP_CATEGORIES = [
   { id: 'all', label: 'Tất cả' },
   { id: 'rod', label: 'Cần câu' },
   { id: 'chair', label: 'Ghế câu' },
-  { id: 'outfit_male', label: 'Đồ Nam' },
-  { id: 'outfit_female', label: 'Đồ Nữ' },
-  { id: 'accessory', label: 'Phụ kiện' },
-  { id: 'decor', label: 'Trang trí' },
-  { id: 'zone', label: 'Khu vực' }
+  { id: 'accessory', label: 'Mồi & Dụng cụ' },
+  { id: 'decor', label: 'Đồ nghề bờ sông' },
+  { id: 'zone', label: 'Ngư trường' }
 ];
 
 export default function FishingShopModal({
@@ -25,7 +23,7 @@ export default function FishingShopModal({
   const [category, setCategory] = useState('all');
 
   const items = useMemo(() => {
-    const all = catalog?.shop || [];
+    const all = (catalog?.shop || []).filter((item) => !item.hiddenInShop);
     if (category === 'all') return all;
     return all.filter((item) => item.category === category);
   }, [catalog, category]);
@@ -59,9 +57,9 @@ export default function FishingShopModal({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <ShoppingBag size={19} style={{ color: 'var(--primary-ink)' }} />
             <div>
-              <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Cửa hàng Focus Fishing</h2>
+              <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0 }}>Cửa hàng ngư cụ</h2>
               <div className="muted" style={{ fontSize: 12 }}>
-                Trang bị cần câu, ghế, trang phục, vật trang trí và mở khóa vùng nước mới
+                Trang bị cần câu, ghế ngồi, mồi dụ cá, đồ nghề bờ sông và mở khóa ngư trường mới
               </div>
             </div>
           </div>

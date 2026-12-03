@@ -214,6 +214,23 @@ export const ITEM_SPRITES = {
       '................'
     ]
   },
+  chair_oak_dock: {
+    palette: { O: '#292524', B: '#78350f', L: '#d97706', G: '#fbbf24', C: '#991b1b' },
+    grid: [
+      '..OOOOOOOOOOOO..',
+      '..OBGGGGGGGGBO..',
+      '..OBCCCCCCCCBO..',
+      '..OBCCCCCCCCBO..',
+      '..OLLLLLLLLLLO..',
+      '.OOBBBBBBBBBBOO.',
+      '.OBCCCCCCCCCCBO.',
+      '..OO........OO..',
+      '..OBO......OBO..',
+      '..OBO......OBO..',
+      '..OO........OO..',
+      '................'
+    ]
+  },
 
   // Shop Outfits
   outfit_male_meadow: {
@@ -388,6 +405,57 @@ export const ITEM_SPRITES = {
       '................'
     ]
   },
+  acc_worm_bait: {
+    palette: { O: '#451a03', B: '#92400e', D: '#78350f', W: '#fb7185', L: '#fda4af' },
+    grid: [
+      '................',
+      '....OOOOOOOO....',
+      '...OBBBBBBBBO...',
+      '...ODDDDDDDDO...',
+      '...ODWWDDLWDO...',
+      '...ODDWLLWWDO...',
+      '...OBBBBBBBBO...',
+      '....OOOOOOOO....',
+      '................',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+  acc_corn_bait: {
+    palette: { O: '#422006', Y: '#facc15', L: '#fef08a', G: '#22c55e', B: '#a16207' },
+    grid: [
+      '.....OOOOOO.....',
+      '....OYYYYYYO....',
+      '...OYYLYYLYYO...',
+      '...OYYYYYYYYO...',
+      '...OYYLYYLYYO...',
+      '...OGGYYYYGGO...',
+      '....OGGGGGGO....',
+      '.....OOOOOO.....',
+      '................',
+      '................',
+      '................',
+      '................'
+    ]
+  },
+  acc_glow_lure: {
+    palette: { O: '#0f172a', C: '#22d3ee', W: '#ecfeff', B: '#0284c7', R: '#f43f5e' },
+    grid: [
+      '......OOOO......',
+      '....OOCWWCOO....',
+      '...OCWWCCCCBO...',
+      '..OCWCCCCCCBBO..',
+      '..OBBCCCCCCBOO..',
+      '...OOBBBBBO.RO..',
+      '.....OOOOO..OO..',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................'
+    ]
+  },
 
   // Shop Decor
   decor_none: {
@@ -454,6 +522,23 @@ export const ITEM_SPRITES = {
       '......OBBO......',
       '.....OOOOOO.....',
       '................',
+      '................',
+      '................'
+    ]
+  },
+  decor_camp_kettle: {
+    palette: { O: '#1e293b', S: '#94a3b8', L: '#e2e8f0', R: '#ef4444', F: '#f97316', Y: '#fde047' },
+    grid: [
+      '.......LL.......',
+      '......LL........',
+      '.....OOOOOO.....',
+      '....OSSSSSSO....',
+      '...OOLLLLLLOO...',
+      '....OSSSSSSO....',
+      '....OOOOOOOO....',
+      '....OYYFFYYO....',
+      '...OORRRRRROO...',
+      '....OOOOOOOO....',
       '................',
       '................'
     ]

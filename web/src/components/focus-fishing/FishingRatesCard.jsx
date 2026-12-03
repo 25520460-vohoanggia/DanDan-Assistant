@@ -14,16 +14,29 @@ function computeGearBonuses(profile, shopItems = []) {
     };
   }
   const equipped = profile?.equippedItems || {};
-  const rodItem = shopItems.find((i) => i.id === equipped.rod && i.category === 'rod');
-  const chairItem = shopItems.find((i) => i.id === equipped.chair && i.category === 'chair');
-  const rb = rodItem?.bonus || {};
-  const cb = chairItem?.bonus || {};
+  const slots = ['rod', 'chair', 'accessory', 'decor', 'zone'];
+  let fishRateBonus = 0;
+  let rareItemBonus = 0;
+  let tierBoost = 0;
+  let rodName = 'Cần trúc mộc';
+  let chairName = 'Ghế gỗ bờ sông';
+
+  for (const slot of slots) {
+    const item = shopItems.find((i) => i.id === equipped[slot] && i.category === slot);
+    if (slot === 'rod' && item?.name) rodName = item.name;
+    if (slot === 'chair' && item?.name) chairName = item.name;
+    if (item?.bonus) {
+      fishRateBonus += Number(item.bonus.fishRateBonus || 0);
+      rareItemBonus += Number(item.bonus.rareItemBonus || 0);
+      tierBoost += Number(item.bonus.tierBoost || 0);
+    }
+  }
   return {
-    fishRateBonus: Number(((rb.fishRateBonus || 0) + (cb.fishRateBonus || 0)).toFixed(1)),
-    rareItemBonus: Number(((rb.rareItemBonus || 0) + (cb.rareItemBonus || 0)).toFixed(1)),
-    tierBoost: Number(((rb.tierBoost || 0) + (cb.tierBoost || 0)).toFixed(1)),
-    rodName: rodItem?.name || 'Cần trúc mộc',
-    chairName: chairItem?.name || 'Ghế gỗ bờ sông'
+    fishRateBonus: Number(fishRateBonus.toFixed(1)),
+    rareItemBonus: Number(rareItemBonus.toFixed(1)),
+    tierBoost: Number(tierBoost.toFixed(1)),
+    rodName,
+    chairName
   };
 }
 
@@ -122,8 +135,8 @@ export default function FishingRatesCard({
       <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
         Mỗi phút chỉ câu được <strong>1 đồ ngẫu nhiên</strong> (chỉ ra 1 loài cá hoặc 1 vật phẩm).{' '}
         {hasGearBuff
-          ? `Trang bị ${gear.rodName} + ${gear.chairName} đang cộng +${dropRates.fishRateBonus}% cá, +${dropRates.rareItemBonus}% vàng và +${dropRates.tierBoost} bậc cá hiếm (ưu tiên cá hiếm: ~${dropRates.highTierSharePercent}%).`
-          : `Mua cần câu & ghế câu ở Cửa hàng hoặc ngồi lâu hơn để tăng tỉ lệ ra cá & đồ hiếm (ưu tiên cá hiếm hiện tại: ~${dropRates.highTierSharePercent}%).`}
+          ? `Bộ ngư cụ (${gear.rodName}, ${gear.chairName} & mồi/bối cảnh) đang cộng +${dropRates.fishRateBonus}% cá, +${dropRates.rareItemBonus}% vàng và +${dropRates.tierBoost} bậc cá hiếm (ưu tiên cá hiếm: ~${dropRates.highTierSharePercent}%).`
+          : `Mua cần câu, ghế, mồi dụ cá & đồ nghề ở Cửa hàng hoặc ngồi lâu hơn để tăng tỉ lệ ra cá & đồ hiếm (ưu tiên cá hiếm hiện tại: ~${dropRates.highTierSharePercent}%).`}
       </div>
 
       {tempCatches.length > 0 && (
