@@ -19,13 +19,15 @@ export function createAiRouter(store, requireAuth) {
   router.post(
     '/command',
     asyncHandler(async (req, res) => {
-      const { text, imageBase64, imageMimeType } = req.body || {};
+      const { text, imageBase64, imageMimeType, context, history } = req.body || {};
       const result = await planAssistantCommand({
         store,
         userCtx: req.user,
         text,
         imageBase64,
-        imageMimeType
+        imageMimeType,
+        clientContext: context,
+        history
       });
       return res.json(result);
     })

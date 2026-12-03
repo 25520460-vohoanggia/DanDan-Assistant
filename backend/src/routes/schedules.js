@@ -90,87 +90,88 @@ export function createSchedulesRouter(store, requireAuth) {
     })
   );
 
-  router.patch(
-    '/:id',
-    requireAuth,
-    asyncHandler(async (req, res) => {
-      const id = Number(req.params.id);
-      if (!Number.isFinite(id) || id <= 0) {
-        return res.status(400).json({ error: 'Mã lịch hẹn không hợp lệ.' });
+  const handleUpdateSchedule = asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isFinite(id) || id <= 0) {
+      return res.status(400).json({ error: 'Mã lịch hẹn không hợp lệ.' });
+    }
+
+    const rawDesc = req.body?.description !== undefined ? req.body.description : req.body?.notes;
+
+    if (typeof store.patchSchedule === 'function') {
+      const patch = {};
+      if (req.body?.title !== undefined) {
+        const nextTitle = String(req.body.title).trim();
+        if (!nextTitle) return res.status(400).json({ error: 'Tiêu đề lịch hẹn không được trống.' });
+        patch.title = nextTitle;
+      }
+      if (rawDesc !== undefined) patch.description = String(rawDesc).trim();
+      if (req.body?.startTime !== undefined) {
+        if (Number.isNaN(Date.parse(req.body.startTime))) {
+          return res.status(400).json({ error: 'Thời gian bắt đầu không hợp lệ (ISO string).' });
+        }
+        patch.startTime = new Date(req.body.startTime).toISOString();
+      }
+      if (req.body?.endTime !== undefined) {
+        if (req.body.endTime && Number.isNaN(Date.parse(req.body.endTime))) {
+          return res.status(400).json({ error: 'Thời gian kết thúc không hợp lệ (ISO string).' });
+        }
+        patch.endTime = req.body.endTime ? new Date(req.body.endTime).toISOString() : null;
+      }
+      if (req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)) {
+        patch.category = req.body.category;
+      }
+      if (req.body?.priority !== undefined && VALID_PRIORITIES.has(req.body.priority)) {
+        patch.priority = req.body.priority;
+      }
+      if (req.body?.isCompleted !== undefined) patch.isCompleted = req.body.isCompleted ? 1 : 0;
+      if (req.body?.reminderMinutes !== undefined) {
+        patch.reminderMinutes = Math.max(0, Number(req.body.reminderMinutes));
       }
 
-      if (typeof store.patchSchedule === 'function') {
-        const patch = {};
-        if (req.body?.title !== undefined) {
-          const nextTitle = String(req.body.title).trim();
-          if (!nextTitle) return res.status(400).json({ error: 'Tiêu đề lịch hẹn không được trống.' });
-          patch.title = nextTitle;
-        }
-        if (req.body?.description !== undefined) patch.description = String(req.body.description).trim();
-        if (req.body?.startTime !== undefined) {
-          if (Number.isNaN(Date.parse(req.body.startTime))) {
-            return res.status(400).json({ error: 'Thời gian bắt đầu không hợp lệ (ISO string).' });
-          }
-          patch.startTime = new Date(req.body.startTime).toISOString();
-        }
-        if (req.body?.endTime !== undefined) {
-          if (req.body.endTime && Number.isNaN(Date.parse(req.body.endTime))) {
-            return res.status(400).json({ error: 'Thời gian kết thúc không hợp lệ (ISO string).' });
-          }
-          patch.endTime = req.body.endTime ? new Date(req.body.endTime).toISOString() : null;
-        }
-        if (req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)) {
-          patch.category = req.body.category;
-        }
-        if (req.body?.priority !== undefined && VALID_PRIORITIES.has(req.body.priority)) {
-          patch.priority = req.body.priority;
-        }
-        if (req.body?.isCompleted !== undefined) patch.isCompleted = req.body.isCompleted ? 1 : 0;
-        if (req.body?.reminderMinutes !== undefined) {
-          patch.reminderMinutes = Math.max(0, Number(req.body.reminderMinutes));
-        }
-
-        const updated = await store.patchSchedule(req.user, id, patch);
-        if (!updated) {
-          return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
-        }
-        return res.json({ schedule: mapSchedule(updated) });
-      }
-
-      const existing = await store.getScheduleById(req.user, id);
-      if (!existing) {
+      const updated = await store.patchSchedule(req.user, id, patch);
+      if (!updated) {
         return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
       }
-
-      const updated = await store.updateSchedule(req.user, id, {
-        title: req.body?.title !== undefined ? String(req.body.title).trim() : existing.title,
-        description: req.body?.description !== undefined ? String(req.body.description).trim() : existing.description,
-        startTime:
-          req.body?.startTime !== undefined ? new Date(req.body.startTime).toISOString() : existing.start_time,
-        endTime:
-          req.body?.endTime !== undefined
-            ? req.body.endTime
-              ? new Date(req.body.endTime).toISOString()
-              : null
-            : existing.end_time,
-        category:
-          req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)
-            ? req.body.category
-            : existing.category,
-        priority:
-          req.body?.priority !== undefined && VALID_PRIORITIES.has(req.body.priority)
-            ? req.body.priority
-            : existing.priority || 'other',
-        isCompleted: req.body?.isCompleted !== undefined ? (req.body.isCompleted ? 1 : 0) : existing.is_completed,
-        reminderMinutes:
-          req.body?.reminderMinutes !== undefined
-            ? Math.max(0, Number(req.body.reminderMinutes))
-            : existing.reminder_minutes
-      });
-
       return res.json({ schedule: mapSchedule(updated) });
-    })
-  );
+    }
+
+    const existing = await store.getScheduleById(req.user, id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
+    }
+
+    const updated = await store.updateSchedule(req.user, id, {
+      title: req.body?.title !== undefined ? String(req.body.title).trim() : existing.title,
+      description: rawDesc !== undefined ? String(rawDesc).trim() : existing.description,
+      startTime:
+        req.body?.startTime !== undefined ? new Date(req.body.startTime).toISOString() : existing.start_time,
+      endTime:
+        req.body?.endTime !== undefined
+          ? req.body.endTime
+            ? new Date(req.body.endTime).toISOString()
+            : null
+          : existing.end_time,
+      category:
+        req.body?.category !== undefined && VALID_CATEGORIES.has(req.body.category)
+          ? req.body.category
+          : existing.category,
+      priority:
+        req.body?.priority !== undefined && VALID_PRIORITIES.has(req.body.priority)
+          ? req.body.priority
+          : existing.priority || 'other',
+      isCompleted: req.body?.isCompleted !== undefined ? (req.body.isCompleted ? 1 : 0) : existing.is_completed,
+      reminderMinutes:
+        req.body?.reminderMinutes !== undefined
+          ? Math.max(0, Number(req.body.reminderMinutes))
+          : existing.reminder_minutes
+    });
+
+    return res.json({ schedule: mapSchedule(updated) });
+  });
+
+  router.patch('/:id', requireAuth, handleUpdateSchedule);
+  router.put('/:id', requireAuth, handleUpdateSchedule);
 
   router.delete(
     '/:id',

@@ -8,6 +8,8 @@ import {
   RotateCcw,
   Copy,
   Trash2,
+  Pencil,
+  ArrowRight,
   CheckCircle2,
   AlertTriangle,
   ShieldAlert,
@@ -25,6 +27,12 @@ import { api } from '../api';
 import { formatVnd } from '../utils/labels';
 import { resizeImageFileToBase64 } from '../utils/imageResize';
 import { edgeAiEngine } from '../services/edgeAiEngine';
+import { useWorkspace } from '../context/WorkspaceContext';
+import {
+  buildAiContextPayload,
+  executeProposalsViaWorkspace,
+  formatProposalScheduleRange
+} from '../utils/aiProposalExecutor';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import { DanDanMark, SpringButton, SPRINGS } from './MotionPrimitives';
@@ -54,9 +62,11 @@ export default function AssistantStudio({
   onExecuted,
   onNavigate
 }) {
+  const workspace = useWorkspace();
   const { showSuccess, showError, showInfo } = useToast();
   const { play: playSound } = useSound();
   const fileInputRef = useRef(null);
+  const lastReferencedRef = useRef({});
 
   const [inputText, setInputText] = useState('');
   const [imagePayload, setImagePayload] = useState(null);
@@ -105,10 +115,17 @@ export default function AssistantStudio({
     const t0 = performance.now();
 
     try {
+      const ctxPayload = buildAiContextPayload({
+        schedules: workspace?.schedules || schedules,
+        notes: workspace?.notes || notes,
+        history: messages,
+        lastReferenced: lastReferencedRef.current
+      });
       const res = await api.aiCommand({
         text: piiResult.redactedText || rawTrimmed,
         imageBase64: imagePayload?.base64 || undefined,
-        imageMimeType: imagePayload?.mimeType || undefined
+        imageMimeType: imagePayload?.mimeType || undefined,
+        ...ctxPayload
       });
       const elapsedSec = ((performance.now() - t0) / 1000).toFixed(1);
       const nextProps = Array.isArray(res.proposals) ? res.proposals : [];
@@ -124,12 +141,21 @@ export default function AssistantStudio({
       });
       setSelectedMap(initSelected);
 
+      const proposedRefs = nextProps
+        .filter((p) => p.targetId)
+        .map((p) => ({
+          entityType: p.entityType || 'schedule',
+          id: p.targetId,
+          title: p.targetTitle || p.title || ''
+        }));
+
       setMessages((prev) => [
         ...prev,
         {
           id: `a_${Date.now()}`,
           role: 'assistant',
           summary: res.assistantSummary,
+          entities: proposedRefs,
           blocked: Boolean(res.blocked),
           intent: res.intent || null,
           toolTrace: traceList,
@@ -258,6 +284,7 @@ export default function AssistantStudio({
       ...item,
       startTime: slot.startTime,
       endTime: slot.endTime,
+      ...(item.patch ? { patch: { ...item.patch, startTime: slot.startTime, endTime: slot.endTime } } : {}),
       conflict: {
         ...item.conflict,
         hasConflict: false,
@@ -277,14 +304,40 @@ export default function AssistantStudio({
 
     setExecutingProposals(true);
     try {
-      const res = await api.aiExecute(approved);
+      const res = workspace?.createSchedule
+        ? await executeProposalsViaWorkspace(approved, workspace)
+        : await api.aiExecute(approved);
+
+      if (Array.isArray(res?.entityRefs) && res.entityRefs.length > 0) {
+        const nextRefs = { ...lastReferencedRef.current };
+        res.entityRefs.forEach((ref) => {
+          if (ref.entityType === 'schedule') nextRefs.schedule = ref;
+          else if (ref.entityType === 'note') nextRefs.note = ref;
+          else if (ref.entityType === 'transaction') nextRefs.transaction = ref;
+        });
+        lastReferencedRef.current = nextRefs;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `exec_${Date.now()}`,
+            role: 'assistant',
+            summary: `Đã thực thi ${res.executedCount || approved.length} tác vụ.`,
+            entities: res.entityRefs,
+            time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+          }
+        ]);
+      }
+
       setExecutionReceipt(res);
       playSound('success');
-      showSuccess(`Đã lưu ${res.executedCount || approved.length} tác vụ.`);
+      const allDelete = approved.every((p) => p.operation === 'delete' || String(p.kind || '').startsWith('delete_'));
+      const allUpdate = approved.every((p) => p.operation === 'update' || String(p.kind || '').startsWith('update_'));
+      const verb = allDelete ? 'Đã xóa' : allUpdate ? 'Đã cập nhật' : 'Đã lưu';
+      showSuccess(`${verb} ${res.executedCount || approved.length} tác vụ.`);
       setActiveProposals([]);
       setInputText('');
       setImagePayload(null);
-      if (onExecuted) {
+      if (!workspace?.createSchedule && onExecuted) {
         await onExecuted(res);
       }
     } catch (err) {
@@ -481,15 +534,30 @@ export default function AssistantStudio({
                           style={{ width: 16, height: 16 }}
                         />
                         {prop.kind === 'create_schedule' && <CalendarClock size={15} style={{ color: 'var(--primary-ink)' }} />}
+                        {prop.kind === 'update_schedule' && <Pencil size={15} style={{ color: 'var(--primary-ink)' }} />}
+                        {prop.kind === 'delete_schedule' && <Trash2 size={15} style={{ color: 'var(--danger)' }} />}
                         {prop.kind === 'create_note' && <StickyNote size={15} style={{ color: 'var(--success)' }} />}
+                        {prop.kind === 'update_note' && <Pencil size={15} style={{ color: 'var(--success)' }} />}
+                        {prop.kind === 'delete_note' && <Trash2 size={15} style={{ color: 'var(--danger)' }} />}
                         {prop.kind === 'log_finance' && <Wallet size={15} style={{ color: 'var(--warning-strong)' }} />}
+                        {prop.kind === 'delete_transaction' && <Trash2 size={15} style={{ color: 'var(--danger)' }} />}
                         <span>
                           {prop.kind === 'create_schedule'
                             ? 'Lịch hẹn'
+                            : prop.kind === 'update_schedule'
+                            ? 'Cập nhật lịch'
+                            : prop.kind === 'delete_schedule'
+                            ? 'Xóa lịch'
                             : prop.kind === 'create_note'
                             ? 'Ghi chú'
+                            : prop.kind === 'update_note'
+                            ? 'Cập nhật ghi chú'
+                            : prop.kind === 'delete_note'
+                            ? 'Xóa ghi chú'
                             : prop.kind === 'log_finance'
                             ? 'Giao dịch'
+                            : prop.kind === 'delete_transaction'
+                            ? 'Xóa giao dịch'
                             : 'Tập trung'}
                         </span>
                       </label>
@@ -505,8 +573,33 @@ export default function AssistantStudio({
                       </button>
                     </div>
 
-                    {prop.kind === 'create_schedule' && (
+                    {(prop.kind === 'create_schedule' || prop.kind === 'update_schedule') && (
                       <>
+                        {prop.kind === 'update_schedule' && (
+                          <div
+                            className="alert"
+                            style={{
+                              background: 'var(--primary-soft)',
+                              borderColor: 'var(--primary-border)',
+                              color: 'var(--text)',
+                              justifyContent: 'space-between',
+                              flexWrap: 'wrap',
+                              gap: 8
+                            }}
+                          >
+                            <span style={{ fontWeight: 600 }}>{prop.targetTitle || prop.title}</span>
+                            <span className="mono" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
+                              {prop.beforeSummary && <span className="muted">{prop.beforeSummary}</span>}
+                              {prop.beforeSummary && <ArrowRight size={13} />}
+                              <strong>
+                                {formatProposalScheduleRange(
+                                  prop.patch?.startTime || prop.startTime,
+                                  prop.patch?.endTime !== undefined ? prop.patch.endTime : prop.endTime
+                                )}
+                              </strong>
+                            </span>
+                          </div>
+                        )}
                         {prop.conflict?.hasConflict && (
                           <div className="alert alert-warning" data-testid="schedule-conflict-banner">
                             <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -544,40 +637,76 @@ export default function AssistantStudio({
                             type="text"
                             className="input"
                             aria-label="Tiêu đề lịch"
-                            value={prop.title || ''}
-                            onChange={(e) => updateProposal(idx, (item) => ({ ...item, title: e.target.value }))}
+                            value={prop.title || prop.patch?.title || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              updateProposal(idx, (item) => ({
+                                ...item,
+                                title: val,
+                                ...(item.patch ? { patch: { ...item.patch, title: val } } : {})
+                              }));
+                            }}
                           />
                           <input
                             type="datetime-local"
                             className="input mono"
                             aria-label="Thời gian bắt đầu"
-                            value={toLocalDateTimeInput(prop.startTime)}
-                            onChange={(e) =>
+                            value={toLocalDateTimeInput(prop.startTime || prop.patch?.startTime)}
+                            onChange={(e) => {
+                              const nextStart = localInputToIso(e.target.value, prop.startTime || prop.patch?.startTime);
                               updateProposal(idx, (item) => ({
                                 ...item,
-                                startTime: localInputToIso(e.target.value, item.startTime)
-                              }))
-                            }
+                                startTime: nextStart,
+                                ...(item.patch ? { patch: { ...item.patch, startTime: nextStart } } : {})
+                              }));
+                            }}
                           />
                         </div>
                       </>
                     )}
 
-                    {prop.kind === 'create_note' && (
+                    {(prop.kind === 'delete_schedule' || prop.kind === 'delete_note' || prop.kind === 'delete_transaction') && (
+                      <div className="alert alert-danger" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                        <span style={{ fontWeight: 600 }}>
+                          Xác nhận xóa: “{prop.targetTitle || prop.title || prop.description}”
+                        </span>
+                        {prop.beforeSummary && (
+                          <span className="mono" style={{ fontSize: 12.5 }}>
+                            {prop.beforeSummary}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {(prop.kind === 'create_note' || prop.kind === 'update_note') && (
                       <div className="grid-2" style={{ gap: 10 }}>
                         <input
                           type="text"
                           className="input"
                           aria-label="Tiêu đề ghi chú"
-                          value={prop.title || ''}
-                          onChange={(e) => updateProposal(idx, (item) => ({ ...item, title: e.target.value }))}
+                          value={prop.title || prop.patch?.title || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateProposal(idx, (item) => ({
+                              ...item,
+                              title: val,
+                              ...(item.patch ? { patch: { ...item.patch, title: val } } : {})
+                            }));
+                          }}
                         />
                         <input
                           type="text"
                           className="input"
                           aria-label="Nội dung ghi chú"
-                          value={prop.content || ''}
-                          onChange={(e) => updateProposal(idx, (item) => ({ ...item, content: e.target.value }))}
+                          value={prop.content || prop.patch?.content || ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            updateProposal(idx, (item) => ({
+                              ...item,
+                              content: val,
+                              ...(item.patch ? { patch: { ...item.patch, content: val } } : {})
+                            }));
+                          }}
                         />
                       </div>
                     )}

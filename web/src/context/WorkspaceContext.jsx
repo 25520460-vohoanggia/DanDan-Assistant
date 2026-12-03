@@ -443,6 +443,85 @@ export function WorkspaceProvider({ children }) {
     [beginMutation, endMutation, playSound, showError]
   );
 
+  const updateSchedule = useCallback(
+    async (itemOrId, patch = {}) => {
+      const targetId = typeof itemOrId === 'object' ? itemOrId.id : itemOrId;
+      const existing = schedulesRef.current.find((row) => matchesKey(row, targetId));
+      const key = existing?._clientKey || targetId;
+      const opVer = nextItemOp(`sched:${key}`);
+      const syncVer = syncVersionRef.current;
+
+      const cleanPatch = {};
+      if (patch.title !== undefined) cleanPatch.title = String(patch.title).trim();
+      if (patch.description !== undefined || patch.notes !== undefined) {
+        cleanPatch.description = String(patch.description ?? patch.notes ?? '').trim();
+      }
+      if (patch.startTime !== undefined) cleanPatch.startTime = patch.startTime;
+      if (patch.endTime !== undefined) cleanPatch.endTime = patch.endTime;
+      if (patch.category !== undefined) cleanPatch.category = patch.category;
+      if (patch.priority !== undefined) cleanPatch.priority = patch.priority;
+      if (patch.isCompleted !== undefined) cleanPatch.isCompleted = Boolean(patch.isCompleted);
+      if (patch.reminderMinutes !== undefined) cleanPatch.reminderMinutes = Number(patch.reminderMinutes);
+
+      if (existing) {
+        setSchedules((prev) =>
+          prev.map((row) =>
+            matchesKey(row, targetId) || matchesKey(row, key)
+              ? { ...row, ...cleanPatch, updatedAt: new Date().toISOString() }
+              : row
+          )
+        );
+      }
+
+      beginMutation();
+      try {
+        const realId = await resolveRealId(targetId);
+        if (!realId || cancelledTempsRef.current.has(targetId)) {
+          endMutation();
+          return null;
+        }
+        const res = await api.updateSchedule(realId, cleanPatch);
+        const updated = res?.schedule;
+        if (syncVer === syncVersionRef.current && updated && isLatestItemOp(`sched:${key}`, opVer)) {
+          setSchedules((prev) =>
+            prev.map((row) =>
+              matchesKey(row, realId) || matchesKey(row, key)
+                ? { ...updated, _clientKey: row._clientKey }
+                : row
+            )
+          );
+        }
+        lastSyncedAtRef.current = Date.now();
+        endMutation();
+        if (googleStatusRef.current?.connected && googleStatusRef.current?.hasCalendarScope) {
+          api
+            .syncGoogleCalendar()
+            .then((syncRes) => {
+              if (Array.isArray(syncRes?.schedules) && pendingMutationsRef.current === 0) {
+                setSchedules(syncRes.schedules);
+              }
+            })
+            .catch(() => {});
+        }
+        return updated || null;
+      } catch (err) {
+        if (syncVer === syncVersionRef.current && existing && isLatestItemOp(`sched:${key}`, opVer)) {
+          setSchedules((prev) =>
+            prev.map((row) => (matchesKey(row, targetId) || matchesKey(row, key) ? existing : row))
+          );
+          playSound('warning');
+          const msg = err?.message || 'Không thể cập nhật lịch hẹn.';
+          showError(msg);
+          endMutation(msg);
+        } else {
+          endMutation();
+        }
+        return null;
+      }
+    },
+    [beginMutation, endMutation, isLatestItemOp, nextItemOp, playSound, resolveRealId, showError]
+  );
+
   const toggleSchedule = useCallback(
     async (item) => {
       const key = item._clientKey || item.id;
@@ -785,6 +864,71 @@ export function WorkspaceProvider({ children }) {
     [beginMutation, endMutation, isLatestItemOp, nextItemOp, playSound, resolveRealId, showError]
   );
 
+  const updateNote = useCallback(
+    async (noteOrId, patch = {}) => {
+      const targetId = typeof noteOrId === 'object' ? noteOrId.id : noteOrId;
+      const existing = notesRef.current.find((row) => matchesKey(row, targetId));
+      const key = existing?._clientKey || targetId;
+      const opVer = nextItemOp(`note:edit:${key}`);
+      const syncVer = syncVersionRef.current;
+
+      const cleanPatch = {};
+      if (patch.title !== undefined) cleanPatch.title = String(patch.title).trim();
+      if (patch.content !== undefined) cleanPatch.content = String(patch.content);
+      if (patch.category !== undefined) cleanPatch.category = patch.category;
+      if (patch.dueAt !== undefined) cleanPatch.dueAt = patch.dueAt;
+      if (patch.isPinned !== undefined) cleanPatch.isPinned = Boolean(patch.isPinned);
+      if (patch.isDone !== undefined) cleanPatch.isDone = Boolean(patch.isDone);
+
+      if (existing) {
+        setNotes((prev) =>
+          prev.map((row) =>
+            matchesKey(row, targetId) || matchesKey(row, key)
+              ? { ...row, ...cleanPatch, updatedAt: new Date().toISOString() }
+              : row
+          )
+        );
+      }
+
+      beginMutation();
+      try {
+        const realId = await resolveRealId(targetId);
+        if (!realId || cancelledTempsRef.current.has(targetId)) {
+          endMutation();
+          return null;
+        }
+        const res = await api.updateNote(realId, cleanPatch);
+        const updated = res?.note;
+        if (syncVer === syncVersionRef.current && updated && isLatestItemOp(`note:edit:${key}`, opVer)) {
+          setNotes((prev) =>
+            prev.map((row) =>
+              matchesKey(row, realId) || matchesKey(row, key)
+                ? { ...updated, _clientKey: row._clientKey }
+                : row
+            )
+          );
+        }
+        lastSyncedAtRef.current = Date.now();
+        endMutation();
+        return updated || null;
+      } catch (err) {
+        if (syncVer === syncVersionRef.current && existing && isLatestItemOp(`note:edit:${key}`, opVer)) {
+          setNotes((prev) =>
+            prev.map((row) => (matchesKey(row, targetId) || matchesKey(row, key) ? existing : row))
+          );
+          playSound('warning');
+          const msg = err?.message || 'Không thể cập nhật ghi chú.';
+          showError(msg);
+          endMutation(msg);
+        } else {
+          endMutation();
+        }
+        return null;
+      }
+    },
+    [beginMutation, endMutation, isLatestItemOp, nextItemOp, playSound, resolveRealId, showError]
+  );
+
   const toggleNotePin = useCallback((note) => patchNoteField(note, 'isPinned'), [patchNoteField]);
   const toggleNoteDone = useCallback((note) => patchNoteField(note, 'isDone'), [patchNoteField]);
 
@@ -963,26 +1107,49 @@ export function WorkspaceProvider({ children }) {
   const applyAiExecution = useCallback((execRes) => {
     const items = Array.isArray(execRes?.results) ? execRes.results : [];
     const newSchedules = [];
+    const updatedSchedules = [];
+    const deletedScheduleIds = new Set();
     const newTx = [];
+    const deletedTxIds = new Set();
     const newNotes = [];
+    const updatedNotes = [];
+    const deletedNoteIds = new Set();
     const newTimers = [];
 
     items.forEach((entry) => {
-      if (!entry?.item) return;
-      if (entry.kind === 'create_schedule') newSchedules.push(entry.item);
-      else if (entry.kind === 'log_finance') newTx.push(entry.item);
-      else if (entry.kind === 'create_note') newNotes.push(entry.item);
-      else if (entry.kind === 'start_focus') newTimers.push(entry.item);
+      if (!entry) return;
+      if (entry.kind === 'create_schedule' && entry.item) newSchedules.push(entry.item);
+      else if (entry.kind === 'update_schedule' && entry.item) updatedSchedules.push(entry.item);
+      else if (entry.kind === 'delete_schedule' && entry.id !== undefined) deletedScheduleIds.add(String(entry.id));
+      else if (entry.kind === 'log_finance' && entry.item) newTx.push(entry.item);
+      else if (entry.kind === 'delete_transaction' && entry.id !== undefined) deletedTxIds.add(String(entry.id));
+      else if (entry.kind === 'create_note' && entry.item) newNotes.push(entry.item);
+      else if (entry.kind === 'update_note' && entry.item) updatedNotes.push(entry.item);
+      else if (entry.kind === 'delete_note' && entry.id !== undefined) deletedNoteIds.add(String(entry.id));
+      else if (entry.kind === 'start_focus' && entry.item) newTimers.push(entry.item);
     });
 
-    if (newSchedules.length > 0) {
-      setSchedules((prev) => [...newSchedules, ...prev.filter((p) => !newSchedules.some((n) => n.id === p.id))]);
+    if (newSchedules.length > 0 || updatedSchedules.length > 0 || deletedScheduleIds.size > 0) {
+      setSchedules((prev) => {
+        const filtered = prev
+          .filter((p) => !deletedScheduleIds.has(String(p.id)) && !newSchedules.some((n) => n.id === p.id))
+          .map((p) => updatedSchedules.find((u) => String(u.id) === String(p.id)) || p);
+        return [...newSchedules, ...filtered];
+      });
     }
-    if (newTx.length > 0) {
-      setTransactions((prev) => [...newTx, ...prev.filter((p) => !newTx.some((n) => n.id === p.id))]);
+    if (newTx.length > 0 || deletedTxIds.size > 0) {
+      setTransactions((prev) => [
+        ...newTx,
+        ...prev.filter((p) => !deletedTxIds.has(String(p.id)) && !newTx.some((n) => n.id === p.id))
+      ]);
     }
-    if (newNotes.length > 0) {
-      setNotes((prev) => [...newNotes, ...prev.filter((p) => !newNotes.some((n) => n.id === p.id))]);
+    if (newNotes.length > 0 || updatedNotes.length > 0 || deletedNoteIds.size > 0) {
+      setNotes((prev) => {
+        const filtered = prev
+          .filter((p) => !deletedNoteIds.has(String(p.id)) && !newNotes.some((n) => n.id === p.id))
+          .map((p) => updatedNotes.find((u) => String(u.id) === String(p.id)) || p);
+        return [...newNotes, ...filtered];
+      });
     }
     if (newTimers.length > 0) {
       setTimers((prev) => [...newTimers, ...prev.filter((p) => !newTimers.some((n) => n.id === p.id))]);
@@ -1230,12 +1397,14 @@ export function WorkspaceProvider({ children }) {
       handleAuthSuccess,
       logout,
       createSchedule,
+      updateSchedule,
       toggleSchedule,
       deleteSchedule,
       createTransaction,
       parseAndSaveFinanceNotification,
       deleteTransaction,
       createNote,
+      updateNote,
       toggleNotePin,
       toggleNoteDone,
       deleteNote,
@@ -1278,12 +1447,14 @@ export function WorkspaceProvider({ children }) {
       handleAuthSuccess,
       logout,
       createSchedule,
+      updateSchedule,
       toggleSchedule,
       deleteSchedule,
       createTransaction,
       parseAndSaveFinanceNotification,
       deleteTransaction,
       createNote,
+      updateNote,
       toggleNotePin,
       toggleNoteDone,
       deleteNote,

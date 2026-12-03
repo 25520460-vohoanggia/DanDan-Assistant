@@ -1069,6 +1069,116 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
     assert.ok(scamScan.data.summary);
   });
 
+  it('supports AI CRUD schedule create, Vietnamese time-range update, coreference update, and delete without duplicates', async () => {
+    const vnClock = (iso) => {
+      const d = new Date(Date.parse(iso) + 7 * 60 * 60 * 1000);
+      return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    };
+
+    // 1. Create schedule cleanly: "Đặt lịch đi học ở UIT lúc 7h ngày mai" -> "Đi học ở UIT" at 07:00
+    const createCmd = await req('/api/ai/command', {
+      method: 'POST',
+      body: JSON.stringify({ text: 'Đặt lịch đi học ở UIT lúc 7h ngày mai' })
+    });
+    assert.equal(createCmd.status, 200);
+    assert.equal(createCmd.data.proposals.length, 1);
+    const createProp = createCmd.data.proposals[0];
+    assert.equal(createProp.kind, 'create_schedule');
+    assert.equal(createProp.operation, 'create');
+    assert.equal(createProp.title, 'Đi học ở UIT');
+    assert.equal(vnClock(createProp.startTime), '07:00');
+
+    const execCreate = await req('/api/ai/execute', {
+      method: 'POST',
+      body: JSON.stringify({ proposals: [createProp] })
+    });
+    assert.equal(execCreate.status, 200);
+    assert.equal(execCreate.data.executedCount, 1);
+    const createdSchedule = execCreate.data.results[0].item;
+    assert.ok(createdSchedule?.id);
+
+    // 2. Edit existing schedule with Vietnamese range: "Sửa cái đi học ở UIT thành 7h tới 9h"
+    const editCmd = await req('/api/ai/command', {
+      method: 'POST',
+      body: JSON.stringify({
+        text: 'Sửa cái đi học ở UIT thành 7h tới 9h',
+        history: [{ role: 'assistant', text: 'Đã tạo Đi học ở UIT', entities: [{ entityType: 'schedule', id: createdSchedule.id, title: createdSchedule.title }] }]
+      })
+    });
+    assert.equal(editCmd.status, 200);
+    assert.equal(editCmd.data.proposals.length, 1);
+    const editProp = editCmd.data.proposals[0];
+    assert.equal(editProp.kind, 'update_schedule');
+    assert.equal(editProp.operation, 'update');
+    assert.equal(String(editProp.targetId), String(createdSchedule.id));
+    assert.equal(editProp.title, 'Đi học ở UIT');
+    assert.equal(vnClock(editProp.startTime), '07:00');
+    assert.equal(vnClock(editProp.endTime), '09:00');
+
+    const execEdit = await req('/api/ai/execute', {
+      method: 'POST',
+      body: JSON.stringify({ proposals: [editProp] })
+    });
+    assert.equal(execEdit.status, 200);
+    assert.equal(execEdit.data.results[0].operation, 'update');
+
+    // Verify zero duplicates created
+    const listAfterEdit = await req('/api/schedules');
+    assert.equal(listAfterEdit.status, 200);
+    const uitMatches = listAfterEdit.data.schedules.filter((s) => s.title === 'Đi học ở UIT');
+    assert.equal(uitMatches.length, 1);
+    assert.equal(vnClock(uitMatches[0].startTime), '07:00');
+    assert.equal(vnClock(uitMatches[0].endTime), '09:00');
+
+    // 3. Follow-up coreference edit: "Đổi cái đó sang 8h tới 10h"
+    const corefCmd = await req('/api/ai/command', {
+      method: 'POST',
+      body: JSON.stringify({
+        text: 'Đổi cái đó sang 8h tới 10h',
+        context: { lastReferencedScheduleId: createdSchedule.id }
+      })
+    });
+    assert.equal(corefCmd.status, 200);
+    assert.equal(corefCmd.data.proposals.length, 1);
+    const corefProp = corefCmd.data.proposals[0];
+    assert.equal(corefProp.kind, 'update_schedule');
+    assert.equal(corefProp.operation, 'update');
+    assert.equal(String(corefProp.targetId), String(createdSchedule.id));
+    assert.equal(vnClock(corefProp.startTime), '08:00');
+    assert.equal(vnClock(corefProp.endTime), '10:00');
+
+    // Verify PUT /api/schedules/:id also works
+    const putRes = await req(`/api/schedules/${createdSchedule.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ startTime: corefProp.startTime, endTime: corefProp.endTime })
+    });
+    assert.equal(putRes.status, 200);
+    assert.equal(vnClock(putRes.data.schedule.startTime), '08:00');
+    assert.equal(vnClock(putRes.data.schedule.endTime), '10:00');
+
+    // 4. Delete existing schedule via AI: "Xóa lịch đi học ở UIT"
+    const delCmd = await req('/api/ai/command', {
+      method: 'POST',
+      body: JSON.stringify({ text: 'Xóa lịch đi học ở UIT' })
+    });
+    assert.equal(delCmd.status, 200);
+    assert.equal(delCmd.data.proposals.length, 1);
+    const delProp = delCmd.data.proposals[0];
+    assert.equal(delProp.kind, 'delete_schedule');
+    assert.equal(delProp.operation, 'delete');
+    assert.equal(String(delProp.targetId), String(createdSchedule.id));
+
+    const execDel = await req('/api/ai/execute', {
+      method: 'POST',
+      body: JSON.stringify({ proposals: [delProp] })
+    });
+    assert.equal(execDel.status, 200);
+    assert.equal(execDel.data.executedCount, 1);
+
+    const listAfterDel = await req('/api/schedules');
+    assert.equal(listAfterDel.data.schedules.filter((s) => s.id === createdSchedule.id).length, 0);
+  });
+
   it('generates daily AI briefing and resets demo workspace cleanly', async () => {
     const bootRes = await fetch(`${baseUrl}/api/workspace/bootstrap`, {
       headers: { Authorization: `Bearer ${guestToken}` }

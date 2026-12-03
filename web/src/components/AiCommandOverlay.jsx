@@ -2,12 +2,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowUp,
+  ArrowRight,
   Paperclip,
   CheckCircle2,
   AlertTriangle,
   Ban,
   RotateCcw,
   Maximize2,
+  Pencil,
+  Trash2,
+  CalendarClock,
   X,
   Loader2,
   ShieldCheck
@@ -15,6 +19,12 @@ import {
 import { api } from '../api';
 import { cleanDisplayName, formatVnd } from '../utils/labels';
 import { edgeAiEngine } from '../services/edgeAiEngine';
+import { useWorkspace } from '../context/WorkspaceContext';
+import {
+  buildAiContextPayload,
+  executeProposalsViaWorkspace,
+  formatProposalScheduleRange
+} from '../utils/aiProposalExecutor';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import AiOrb from './AiOrb';
@@ -37,6 +47,7 @@ export default function AiCommandOverlay({
   onExecuted,
   onOpenFullChat
 }) {
+  const workspace = useWorkspace();
   const { showSuccess, showError } = useToast();
   const { play: playSound } = useSound();
   const reduced = useReducedMotion();
@@ -56,6 +67,8 @@ export default function AiCommandOverlay({
   const [closing, setClosing] = useState(false);
   const prevOpenRef = useRef(false);
   const suppressCloseSoundRef = useRef(false);
+  const historyRef = useRef([]);
+  const lastReferencedRef = useRef({});
   const inputRef = useRef(null);
   const closeTimerRef = useRef(null);
   const spawnTimerRef = useRef(null);
@@ -169,15 +182,32 @@ export default function AiCommandOverlay({
     setActiveBarIdx(0);
 
     try {
+      const ctxPayload = buildAiContextPayload({
+        schedules: workspace?.schedules || [],
+        notes: workspace?.notes || [],
+        history: historyRef.current,
+        lastReferenced: lastReferencedRef.current
+      });
       const [ragRes, res] = await Promise.all([
         edgeAiEngine.semanticSearch(clean, 'notes', 2).catch(() => ({ matches: [] })),
-        api.aiCommand({ text: piiResult.redactedText || clean })
+        api.aiCommand({
+          text: piiResult.redactedText || clean,
+          ...ctxPayload
+        })
       ]);
       const topMatches = (ragRes?.matches || [])
         .filter((m) => m.score >= 0.34)
         .map((m) => ({ ...m, elapsedMs: ragRes.elapsedMs || 2 }));
       setEdgeRagMatches(topMatches);
       setPlan(res);
+      const proposedRefs = (Array.isArray(res?.proposals) ? res.proposals : [])
+        .filter((p) => p.targetId)
+        .map((p) => ({ entityType: p.entityType || 'schedule', id: p.targetId, title: p.targetTitle || p.title || '' }));
+      historyRef.current = [
+        ...historyRef.current,
+        { role: 'user', text: piiResult.redactedText || clean },
+        { role: 'assistant', text: res?.assistantSummary || '', entities: proposedRefs }
+      ].slice(-6);
       const hasAlert =
         Boolean(res?.blocked) ||
         (Array.isArray(res?.proposals) &&
@@ -203,6 +233,7 @@ export default function AiCommandOverlay({
               ...p,
               startTime: slot.startTime,
               endTime: slot.endTime,
+              ...(p.patch ? { patch: { ...p.patch, startTime: slot.startTime, endTime: slot.endTime } } : {}),
               conflict: { ...p.conflict, hasConflict: false, resolvedWithSlot: slot.label }
             }
           : p
@@ -215,11 +246,31 @@ export default function AiCommandOverlay({
     if (!plan?.proposals?.length || executing) return;
     setExecuting(true);
     try {
-      const res = await api.aiExecute(plan.proposals);
+      const res = workspace?.createSchedule
+        ? await executeProposalsViaWorkspace(plan.proposals, workspace)
+        : await api.aiExecute(plan.proposals);
+
+      if (Array.isArray(res?.entityRefs) && res.entityRefs.length > 0) {
+        const nextRefs = { ...lastReferencedRef.current };
+        res.entityRefs.forEach((ref) => {
+          if (ref.entityType === 'schedule') nextRefs.schedule = ref;
+          else if (ref.entityType === 'note') nextRefs.note = ref;
+          else if (ref.entityType === 'transaction') nextRefs.transaction = ref;
+        });
+        lastReferencedRef.current = nextRefs;
+        historyRef.current = [
+          ...historyRef.current,
+          { role: 'assistant', text: `Đã thực thi ${res.executedCount} tác vụ.`, entities: res.entityRefs }
+        ].slice(-6);
+      }
+
       suppressCloseSoundRef.current = true;
       playSound('success');
-      showSuccess(`Đã lưu ${res.executedCount || plan.proposals.length} tác vụ.`);
-      if (onExecuted) await onExecuted(res);
+      const allDelete = plan.proposals.every((p) => p.operation === 'delete' || String(p.kind || '').startsWith('delete_'));
+      const allUpdate = plan.proposals.every((p) => p.operation === 'update' || String(p.kind || '').startsWith('update_'));
+      const verb = allDelete ? 'Đã xóa' : allUpdate ? 'Đã cập nhật' : 'Đã lưu';
+      showSuccess(`${verb} ${res.executedCount || plan.proposals.length} tác vụ.`);
+      if (!workspace?.createSchedule && onExecuted) await onExecuted(res);
       onClose();
     } catch (err) {
       playSound('warning');
@@ -612,54 +663,143 @@ export default function AiCommandOverlay({
 
                         {proposals.length > 0 && (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                            {proposals.map((prop, idx) => (
-                              <motion.div
-                                key={prop.id || idx}
-                                initial={reduced ? false : { opacity: 0, y: 12, scale: 0.97 }}
-                                animate={{ opacity: 1, y: 0, scale: 1 }}
-                                transition={
-                                  reduced
-                                    ? { duration: 0.01 }
-                                    : { type: 'spring', stiffness: 360, damping: 28, delay: idx * 0.05 }
-                                }
-                                style={{
-                                  padding: '10px 12px',
-                                  borderRadius: 14,
-                                  background: 'rgba(255,255,255,0.05)',
-                                  border: '1px solid rgba(255,255,255,0.10)',
-                                  fontSize: 13
-                                }}
-                              >
-                                <div style={{ fontWeight: 600, color: '#F8FAFC' }}>
-                                  {prop.title || prop.description || prop.taskTitle}
-                                </div>
-                                {prop.conflict?.hasConflict && (
-                                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6, color: '#FBBF24' }}>
-                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                                      <AlertTriangle size={14} /> Trùng “{prop.conflict.conflictingTitle}”
+                            {proposals.map((prop, idx) => {
+                              const isUpdate = prop.operation === 'update' || String(prop.kind || '').startsWith('update_');
+                              const isDelete = prop.operation === 'delete' || String(prop.kind || '').startsWith('delete_');
+                              const badgeLabel =
+                                prop.kind === 'update_schedule'
+                                  ? 'Cập nhật lịch'
+                                  : prop.kind === 'delete_schedule'
+                                  ? 'Xóa lịch'
+                                  : prop.kind === 'update_note'
+                                  ? 'Cập nhật ghi chú'
+                                  : prop.kind === 'delete_note'
+                                  ? 'Xóa ghi chú'
+                                  : prop.kind === 'delete_transaction'
+                                  ? 'Xóa giao dịch'
+                                  : prop.kind === 'create_schedule'
+                                  ? 'Lịch hẹn mới'
+                                  : prop.kind === 'create_note'
+                                  ? 'Ghi chú mới'
+                                  : prop.kind === 'log_finance'
+                                  ? 'Giao dịch'
+                                  : 'Tập trung';
+                              const afterRange =
+                                prop.kind === 'update_schedule' || prop.kind === 'create_schedule'
+                                  ? formatProposalScheduleRange(
+                                      prop.patch?.startTime || prop.startTime,
+                                      prop.patch?.endTime !== undefined ? prop.patch.endTime : prop.endTime
+                                    )
+                                  : '';
+
+                              return (
+                                <motion.div
+                                  key={prop.id || idx}
+                                  data-testid={`orb-proposal-${prop.kind}`}
+                                  initial={reduced ? false : { opacity: 0, y: 12, scale: 0.97 }}
+                                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                                  transition={
+                                    reduced
+                                      ? { duration: 0.01 }
+                                      : { type: 'spring', stiffness: 360, damping: 28, delay: idx * 0.05 }
+                                  }
+                                  style={{
+                                    padding: '10px 12px',
+                                    borderRadius: 14,
+                                    background: isDelete
+                                      ? 'rgba(244,63,94,0.12)'
+                                      : isUpdate
+                                      ? 'rgba(79,70,229,0.16)'
+                                      : 'rgba(255,255,255,0.05)',
+                                    border: isDelete
+                                      ? '1px solid rgba(251,113,133,0.34)'
+                                      : isUpdate
+                                      ? '1px solid rgba(129,140,248,0.38)'
+                                      : '1px solid rgba(255,255,255,0.10)',
+                                    fontSize: 13
+                                  }}
+                                >
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                                    <span
+                                      style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 4,
+                                        fontSize: 11,
+                                        fontWeight: 600,
+                                        color: isDelete ? '#FDA4AF' : isUpdate ? '#A5B4FC' : '#94A3B8'
+                                      }}
+                                    >
+                                      {isDelete ? (
+                                        <Trash2 size={12} />
+                                      ) : isUpdate ? (
+                                        <Pencil size={12} />
+                                      ) : (
+                                        <CalendarClock size={12} />
+                                      )}
+                                      {badgeLabel}
                                     </span>
-                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                                      {(prop.conflict.suggestedSlots || []).map((slot, sIdx) => (
-                                        <button
-                                          key={sIdx}
-                                          type="button"
-                                          className="btn btn-sm"
-                                          data-sound="none"
-                                          onClick={() => applyFreeSlot(idx, slot)}
-                                          style={{ background: '#4F46E5', color: '#FFFFFF', border: 'none', minHeight: 34 }}
-                                        >
-                                          Đổi {slot.label}
-                                        </button>
-                                      ))}
-                                    </div>
                                   </div>
-                                )}
-                              </motion.div>
-                            ))}
+
+                                  <div style={{ fontWeight: 600, color: '#F8FAFC' }}>
+                                    {prop.targetTitle || prop.title || prop.description || prop.taskTitle}
+                                  </div>
+
+                                  {isUpdate && (prop.beforeSummary || afterRange) && (
+                                    <div
+                                      className="mono"
+                                      style={{
+                                        marginTop: 5,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 6,
+                                        flexWrap: 'wrap',
+                                        fontSize: 11.5,
+                                        color: '#CBD5E1'
+                                      }}
+                                    >
+                                      {prop.beforeSummary && <span style={{ opacity: 0.75 }}>{prop.beforeSummary}</span>}
+                                      {prop.beforeSummary && afterRange && <ArrowRight size={12} style={{ color: '#A5B4FC' }} />}
+                                      {afterRange && <strong style={{ color: '#E0E7FF' }}>{afterRange}</strong>}
+                                    </div>
+                                  )}
+
+                                  {!isUpdate && (afterRange || (isDelete && prop.beforeSummary)) && (
+                                    <div className="mono" style={{ marginTop: 4, fontSize: 11.5, color: isDelete ? '#FECDD3' : '#CBD5E1' }}>
+                                      {isDelete ? prop.beforeSummary : afterRange}
+                                    </div>
+                                  )}
+
+                                  {prop.conflict?.hasConflict && (
+                                    <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6, color: '#FBBF24' }}>
+                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                        <AlertTriangle size={14} /> Trùng “{prop.conflict.conflictingTitle}”
+                                      </span>
+                                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                                        {(prop.conflict.suggestedSlots || []).map((slot, sIdx) => (
+                                          <button
+                                            key={sIdx}
+                                            type="button"
+                                            className="btn btn-sm"
+                                            data-sound="none"
+                                            onClick={() => applyFreeSlot(idx, slot)}
+                                            style={{ background: '#4F46E5', color: '#FFFFFF', border: 'none', minHeight: 34 }}
+                                          >
+                                            Đổi {slot.label}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </motion.div>
+                              );
+                            })}
 
                             <motion.button
                               type="button"
-                              className="btn btn-success btn-sm"
+                              className={`btn btn-sm ${
+                                proposals.every((p) => p.operation === 'delete') ? 'btn-danger' : 'btn-success'
+                              }`}
                               data-sound="none"
                               onClick={handleExecute}
                               disabled={executing}
@@ -667,7 +807,9 @@ export default function AiCommandOverlay({
                               style={{ alignSelf: 'flex-end' }}
                             >
                               {executing ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />}
-                              Xác nhận & Lưu ({proposals.length})
+                              {proposals.every((p) => p.operation === 'delete')
+                                ? `Xác nhận xóa (${proposals.length})`
+                                : `Xác nhận & Lưu (${proposals.length})`}
                             </motion.button>
                           </div>
                         )}

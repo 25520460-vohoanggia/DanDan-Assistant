@@ -65,7 +65,7 @@ function formatTimeBadge(item, includeDate = false) {
   const startClock = formatClock(start);
   const end = item?.endTime ? new Date(item.endTime) : null;
   const hasRange = end && !Number.isNaN(end.getTime()) && end.getTime() > start.getTime();
-  const timePart = hasRange ? `${startClock}–${formatClock(end)}` : startClock;
+  const timePart = hasRange ? `${startClock} - ${formatClock(end)}` : startClock;
   return includeDate ? `${formatDayMonth(start)} · ${timePart}` : timePart;
 }
 
