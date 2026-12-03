@@ -1,5 +1,5 @@
-import React from 'react';
-import { Award, CheckCircle2, AlertTriangle, X, Sparkles } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Award, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 import PixelSprite from './PixelSprite';
 
 export default function FishingResultModal({
@@ -7,6 +7,15 @@ export default function FishingResultModal({
   profile,
   onClose
 }) {
+  useEffect(() => {
+    if (!summary) return undefined;
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose?.();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [summary, onClose]);
+
   if (!summary) return null;
 
   const isInterrupted = Boolean(summary.interrupted);
@@ -16,6 +25,12 @@ export default function FishingResultModal({
 
   return (
     <div className="modal-center-overlay" role="dialog" aria-modal="true" aria-label="Tổng kết phiên">
+      <button
+        type="button"
+        className="modal-backdrop-btn"
+        aria-label="Đóng tổng kết phiên"
+        onClick={onClose}
+      />
       <div className="modal-card ff-modal-wide" data-testid="fishing-result-modal">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -30,7 +45,7 @@ export default function FishingResultModal({
                 : `Hoàn thành phiên tập trung ${summary.focusMinutesAdded || 0} phút!`}
             </h2>
           </div>
-          <button type="button" className="circle-icon-btn" style={{ width: 34, height: 34 }} onClick={onClose} aria-label="Đóng">
+          <button type="button" className="circle-icon-btn" onClick={onClose} aria-label="Đóng">
             <X size={16} />
           </button>
         </div>
@@ -83,7 +98,7 @@ export default function FishingResultModal({
           {/* Level Up / Sea Unlock Notice */}
           {summary.leveledUp && (
             <div className="alert alert-success">
-              <Sparkles size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <Award size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
                 Lên <strong>Cấp {summary.newLevel}: {profile?.levelName}</strong>!
                 {summary.seaJustUnlocked && ' Đã mở khóa khu vực Vịnh San Hô Biển Xanh!'}

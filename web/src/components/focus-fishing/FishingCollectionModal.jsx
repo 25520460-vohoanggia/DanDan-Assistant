@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, BookOpen, Award, History } from 'lucide-react';
 import PixelSprite from './PixelSprite';
 
@@ -44,12 +44,27 @@ export default function FishingCollectionModal({
     return map;
   }, [profile]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose?.();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const pct = collection?.completionPercent ?? 0;
 
   return (
     <div className="modal-center-overlay" role="dialog" aria-modal="true" aria-label="Bộ sưu tập Focus Fishing">
+      <button
+        type="button"
+        className="modal-backdrop-btn"
+        aria-label="Đóng"
+        onClick={onClose}
+      />
       <div className="modal-card ff-modal-xl" data-testid="fishing-collection-modal">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -61,7 +76,7 @@ export default function FishingCollectionModal({
               </div>
             </div>
           </div>
-          <button type="button" className="circle-icon-btn" style={{ width: 34, height: 34 }} onClick={onClose} aria-label="Đóng">
+          <button type="button" className="circle-icon-btn" onClick={onClose} aria-label="Đóng">
             <X size={16} />
           </button>
         </div>

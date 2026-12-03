@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Sparkles } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
 import PixelSprite from './PixelSprite';
 
 function computeGearBonuses(profile, shopItems = []) {
@@ -83,7 +83,7 @@ export default function FishingRatesCard({
     <div className="card ff-rates-card" data-testid="fishing-drop-rates">
       <div className="card-title" style={{ marginBottom: 8 }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14.5 }}>
-          <Sparkles size={15} style={{ color: 'var(--primary-ink)' }} />
+          <BarChart3 size={15} aria-hidden="true" style={{ color: 'var(--primary-ink)' }} />
           Tỉ lệ câu theo phút (Phút {dropRates.minute})
         </span>
         <span className="pill pill-personal" style={{ fontFamily: 'var(--font-mono)' }}>

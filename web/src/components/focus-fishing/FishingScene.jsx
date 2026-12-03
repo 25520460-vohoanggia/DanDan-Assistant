@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { MapPin } from 'lucide-react';
 import {
   CHAIR_COLORS,
   ROD_COLORS
@@ -398,7 +399,7 @@ export default function FishingScene({
       />
 
       <div className="ff-scene-zone-badge">
-        <span className="ff-scene-zone-dot" data-sea={zone.isSea ? 'true' : 'false'} />
+        <MapPin size={13} aria-hidden="true" style={{ color: zone.isSea ? '#0284c7' : '#16a34a', flexShrink: 0 }} />
         <span>{zone.label}</span>
         <span className="ff-scene-zone-sub">{zone.habitatLabel}</span>
       </div>

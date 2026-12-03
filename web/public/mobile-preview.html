@@ -42,7 +42,6 @@
       font-size: 11.5px;
       font-weight: 700;
     }
-    .dot { width: 7px; height: 7px; border-radius: 999px; background: #16A34A; }
     h1 { margin: 10px 0 4px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
     .sub { color: #685760; font-size: 13px; margin: 0 0 12px; }
     .top-switch {
@@ -106,13 +105,22 @@
     .menu-overlay {
       position: absolute;
       inset: 90px 0 0 0;
-      background: rgba(24, 22, 26, 0.35);
       z-index: 25;
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
     }
+    .menu-backdrop-btn {
+      position: absolute;
+      inset: 0;
+      border: none;
+      background: rgba(24, 22, 26, 0.35);
+      padding: 0;
+      cursor: pointer;
+    }
     .menu-panel {
+      position: relative;
+      z-index: 1;
       background: #FFFFFF;
       border-bottom-left-radius: 22px;
       border-bottom-right-radius: 22px;
@@ -273,6 +281,9 @@
       filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.25));
       animation: floatBob 2.2s ease-in-out infinite;
     }
+    @media (prefers-reduced-motion: reduce) {
+      .angler-chibi { animation: none; }
+    }
     .scene-tag-left {
       position: absolute;
       top: 8px;
@@ -331,7 +342,7 @@
 </head>
 <body>
   <div class="page-head">
-    <div class="badge"><span class="dot"></span> DanDan Android APK · Native Ceramic &amp; Blush UI</div>
+    <div class="badge">DanDan Android APK · Native Ceramic &amp; Blush UI</div>
     <h1>Xem trước Giao diện Ứng dụng Android (APK)</h1>
     <p class="sub">
       Ứng dụng React Native riêng (không dùng WebView), đồng bộ chung tài khoản &amp; dữ liệu Focus Fishing, Lịch hẹn, Tài chính với Web.
@@ -363,10 +374,11 @@
             <div style="font-size: 10.5px; color: #685760;">Chạm ☰ để mở thanh công cụ</div>
           </div>
         </div>
-        <div class="sync-pill"><span class="dot"></span> Cloud</div>
+        <div class="sync-pill">Cloud</div>
       </div>
 
-      <div id="toolsDropdown" class="menu-overlay hidden" onclick="if (event.target === this) toggleMenu(false);">
+      <div id="toolsDropdown" class="menu-overlay hidden">
+        <button type="button" class="menu-backdrop-btn" aria-label="Đóng menu công cụ" onclick="toggleMenu(false)"></button>
         <div class="menu-panel">
           <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid rgba(24,22,26,0.08);">
             <div>
@@ -417,7 +429,7 @@
           <div class="card" style="padding: 10px;">
             <div class="scene-box">
               <img class="scene-bg" src="/assets/focus-fishing/scenes/zone_riverbank.jpg" alt="Bờ sông Thác Bạc" />
-              <div class="scene-tag-left"><span class="dot"></span> Bờ sông Thác Bạc</div>
+              <div class="scene-tag-left">Bờ sông Thác Bạc</div>
               <div class="scene-tag-right" id="previewStateTag">Đang thả câu</div>
               <img id="previewAnglerImg" class="angler-chibi" src="/assets/focus-fishing/characters/female/wait.png" alt="Nhân vật Chibi 2D" />
             </div>

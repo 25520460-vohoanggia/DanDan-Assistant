@@ -56,7 +56,7 @@ export default function FocusFishingPage() {
   if (error && !profile) {
     return (
       <div className="card" style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
-        <div className="alert alert-danger" style={{ width: '100%' }}>
+        <div className="alert alert-danger" role="alert" style={{ width: '100%' }}>
           <AlertCircle size={17} style={{ flexShrink: 0, marginTop: 2 }} />
           <span>{error}</span>
         </div>

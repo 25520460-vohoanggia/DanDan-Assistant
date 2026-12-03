@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, ShoppingBag, Check, Lock } from 'lucide-react';
 import PixelSprite from './PixelSprite';
 
@@ -30,6 +30,15 @@ export default function FishingShopModal({
     return all.filter((item) => item.category === category);
   }, [catalog, category]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    function onKeyDown(e) {
+      if (e.key === 'Escape') onClose?.();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const ownedSet = new Set(profile?.ownedItemIds || []);
@@ -39,6 +48,12 @@ export default function FishingShopModal({
 
   return (
     <div className="modal-center-overlay" role="dialog" aria-modal="true" aria-label="Cửa hàng Focus Fishing">
+      <button
+        type="button"
+        className="modal-backdrop-btn"
+        aria-label="Đóng"
+        onClick={onClose}
+      />
       <div className="modal-card ff-modal-xl" data-testid="fishing-shop-modal">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -55,7 +70,7 @@ export default function FishingShopModal({
             <span className="pill pill-info" style={{ fontFamily: 'var(--font-mono)', fontSize: 12.5 }}>
               {fpBalance} FP
             </span>
-            <button type="button" className="circle-icon-btn" style={{ width: 34, height: 34 }} onClick={onClose} aria-label="Đóng">
+            <button type="button" className="circle-icon-btn" onClick={onClose} aria-label="Đóng">
               <X size={16} />
             </button>
           </div>
