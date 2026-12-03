@@ -1,0 +1,1216 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DanDan — Pitch Deck MoMo Tech Contest 2026 (Team NoPainNoGain)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=JetBrains+Mono:wght@500;600&family=Lora:ital,wght@0,600;0,700;1,600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    @page {
+      size: 1920px 1080px;
+      margin: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-ceramic: #F5F6F5;
+      --surface: #FFFFFF;
+      --surface-soft: #F9FAFB;
+      --ink: #141619;
+      --muted: #525B66;
+      --border: #E2E5E9;
+      --border-strong: #CBD2D9;
+      --accent: #4F46E5;
+      --accent-soft: #EEF2FF;
+      --emerald: #047857;
+      --emerald-soft: #ECFDF5;
+      --rose: #BE123C;
+      --rose-soft: #FFF1F2;
+      --obsidian: #070A14;
+      --obsidian-surface: rgba(255, 255, 255, 0.055);
+      --obsidian-border: rgba(255, 255, 255, 0.14);
+      --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-serif: 'Lora', Georgia, serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-ceramic);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .deck {
+      width: 1920px;
+      margin: 0 auto;
+    }
+
+    .slide {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      padding: 84px 108px 78px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--bg-ceramic);
+      color: var(--ink);
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .slide:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    .slide-obsidian {
+      background:
+        radial-gradient(circle at 78% 42%, rgba(99, 102, 241, 0.22), transparent 46%),
+        radial-gradient(circle at 62% 78%, rgba(236, 72, 153, 0.14), transparent 42%),
+        radial-gradient(circle at 18% 20%, rgba(56, 189, 248, 0.14), transparent 45%),
+        var(--obsidian);
+      color: #F8FAFC;
+    }
+
+    /* Header & Footer */
+    .slide-top {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .slide-obsidian .eyebrow {
+      color: #7DD3FC;
+    }
+
+    .h1-hero {
+      font-size: 74px;
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+    }
+
+    .h1-slide {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+    }
+
+    .subtitle {
+      font-size: 24px;
+      line-height: 1.45;
+      color: var(--muted);
+      font-weight: 400;
+      max-width: 1120px;
+    }
+
+    .slide-obsidian .subtitle {
+      color: #94A3B8;
+    }
+
+    .serif-accent {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 600;
+    }
+
+    .slide-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 15px;
+      color: var(--muted);
+    }
+
+    .slide-obsidian .slide-footer {
+      border-top-color: rgba(255, 255, 255, 0.12);
+      color: #94A3B8;
+    }
+
+    .page-num {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
+    /* Common Card & Grid Primitives */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 36px;
+      box-shadow: 0 12px 32px rgba(20, 22, 25, 0.04);
+    }
+
+    .card-obsidian {
+      background: var(--obsidian-surface);
+      border: 1px solid var(--obsidian-border);
+      border-radius: 22px;
+      padding: 26px 28px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 32px;
+      align-items: stretch;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      align-items: stretch;
+    }
+
+    .num-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 22px;
+    }
+
+    .card-h {
+      font-size: 27px;
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.015em;
+      margin-bottom: 12px;
+    }
+
+    .card-p {
+      font-size: 20px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .slide-obsidian .card-h {
+      color: #F8FAFC;
+      font-size: 23px;
+      margin-bottom: 8px;
+    }
+
+    .slide-obsidian .card-p {
+      color: #CBD5E1;
+      font-size: 18px;
+      line-height: 1.5;
+    }
+
+    .shot-frame {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 56px rgba(20, 22, 25, 0.09);
+    }
+
+    .shot-frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .shot-chrome {
+      height: 30px;
+      background: #F8FAFC;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 14px;
+    }
+
+    .chrome-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #CBD5E1;
+    }
+
+    .chrome-url {
+      margin-left: 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .url-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 22px;
+      border-radius: 9999px;
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    /* Slide 1 Specific */
+    .cover-grid {
+      display: grid;
+      grid-template-columns: 1.04fr 0.96fr;
+      gap: 64px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .cover-brand {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 36px;
+    }
+
+    .cover-orb-card {
+      position: relative;
+      border-radius: 30px;
+      border: 1px solid rgba(139, 92, 246, 0.34);
+      overflow: hidden;
+      height: 500px;
+      box-shadow:
+        0 34px 80px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(139, 92, 246, 0.22);
+      background: #060813;
+    }
+
+    .cover-orb-card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 50%;
+      transform: scale(2.38);
+      transform-origin: 50% 50%;
+    }
+
+    /* Slide 3 Dual Device */
+    .solution-grid {
+      display: grid;
+      grid-template-columns: 1.28fr 0.72fr;
+      gap: 44px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .device-stage {
+      position: relative;
+      height: 620px;
+      padding-right: 92px;
+    }
+
+    .desktop-shot {
+      width: 100%;
+      height: 575px;
+    }
+
+    .mobile-shot {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      width: 248px;
+      height: 518px;
+      border-radius: 34px;
+      border: 6px solid #141619;
+      background: #FFFFFF;
+      overflow: hidden;
+      box-shadow: 0 28px 60px rgba(20, 22, 25, 0.22);
+    }
+
+    .mobile-shot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .pillar-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .pillar-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 24px 26px;
+    }
+
+    .pillar-tag {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* Slide 4 Hybrid Architecture Diagram */
+    .arch-wrap {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 224px 1fr;
+      gap: 0;
+      align-items: center;
+      padding: 16px 0;
+    }
+
+    .arch-tier {
+      background: var(--surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 26px;
+      padding: 28px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: 100%;
+      box-shadow: 0 14px 36px rgba(20, 22, 25, 0.05);
+    }
+
+    .arch-pill {
+      display: inline-flex;
+      width: fit-content;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
+    .arch-subbox {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+
+    .arch-subbox h4 {
+      font-size: 19px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: var(--ink);
+    }
+
+    .arch-subbox p {
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .arch-bridge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      position: relative;
+    }
+
+    /* Slide 5 Obsidian Showcase */
+    .orb-showcase {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 48px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .orb-cards-2x2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    /* Slide 6 & 7 Visual Pair */
+    .pair-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 34px;
+      flex: 1;
+      align-items: stretch;
+    }
+
+    .pair-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .pair-shot {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      height: auto;
+    }
+
+    .pair-caption {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 24px;
+      flex: 1;
+    }
+
+    /* Slide 8 2x2 Metrics */
+    .proof-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 28px;
+      flex: 1;
+      align-items: stretch;
+      padding: 18px 0;
+    }
+
+    .proof-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 40px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .proof-metric {
+      font-family: var(--font-mono);
+      font-size: 46px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+
+    /* Slide 9 Roadmap */
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: 0.78fr 1.22fr;
+      gap: 36px;
+      flex: 1;
+      align-items: stretch;
+      padding: 14px 0;
+    }
+
+    .roadmap-list {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      height: 100%;
+    }
+
+    .roadmap-step {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 26px 30px;
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .step-phase {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--accent);
+      padding: 10px 14px;
+      background: var(--accent-soft);
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    /* Slide 10 Team & QR */
+    .closing-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 38px;
+      flex: 1;
+      align-items: stretch;
+      padding: 14px 0;
+    }
+
+    .member-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 18px 22px;
+      background: var(--bg-ceramic);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    .qr-panel {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 34px;
+      align-items: center;
+      height: 100%;
+    }
+
+    .qr-box {
+      width: 270px;
+      height: 270px;
+      padding: 14px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-guide {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 20px;
+    }
+
+    .step-guide-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      font-size: 19px;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+
+    .step-dot {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      background: var(--ink);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <main class="deck">
+    <!-- SLIDE 01: COVER (OBSIDIAN GLASS) -->
+    <section class="slide slide-obsidian">
+      <div class="cover-grid">
+        <div>
+          <div class="cover-brand">
+            <svg width="72" height="72" viewBox="0 0 512 512" fill="none" aria-label="Biểu tượng DanDan">
+              <defs>
+                <radialGradient id="s1ObsidianBase" cx="35%" cy="25%" r="85%">
+                  <stop offset="0%" stop-color="#141B33" />
+                  <stop offset="55%" stop-color="#0A0D18" />
+                  <stop offset="100%" stop-color="#060811" />
+                </radialGradient>
+                <linearGradient id="s1CrystalArc" x1="112" y1="392" x2="404" y2="124" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#38BDF8" />
+                  <stop offset="48%" stop-color="#6366F1" />
+                  <stop offset="100%" stop-color="#EC4899" />
+                </linearGradient>
+                <linearGradient id="s1SpecularRim" x1="88" y1="64" x2="424" y2="448" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+                  <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.14" />
+                  <stop offset="100%" stop-color="#EC4899" stop-opacity="0.18" />
+                </linearGradient>
+              </defs>
+              <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#s1ObsidianBase)" />
+              <rect x="6" y="6" width="500" height="500" rx="110" stroke="url(#s1SpecularRim)" stroke-width="4" />
+              <path d="M138 354C186 408 290 420 358 360C424 302 426 196 362 142" stroke="url(#s1CrystalArc)" stroke-width="24" stroke-linecap="round" />
+              <path d="M148 158C188 108 264 96 328 124" stroke="#38BDF8" stroke-opacity="0.52" stroke-width="14" stroke-linecap="round" />
+              <path d="M156 138H254C327 138 374 185 374 256C374 327 327 374 254 374H156V138Z" stroke="#F8FAFC" stroke-width="38" stroke-linejoin="round" />
+              <circle cx="252" cy="256" r="24" fill="url(#s1CrystalArc)" />
+            </svg>
+            <div>
+              <div class="eyebrow" style="margin-bottom: 6px;">MoMo Tech Contest 2026</div>
+              <div style="font-size: 20px; font-weight: 600; color: #E2E8F0;">Team NoPainNoGain</div>
+            </div>
+          </div>
+
+          <h1 class="h1-hero" style="margin-bottom: 24px;">
+            DanDan — Trợ lý Cá nhân AI Toàn diện
+          </h1>
+
+          <p class="subtitle" style="margin-bottom: 38px;">
+            <span class="serif-accent" style="color: #E2E8F0;">Human Centered. AI Powered</span>
+            · Hệ điều hành cá nhân Hybrid Edge + Cloud AI bảo vệ riêng tư và an toàn giao dịch.
+          </p>
+
+          <div
+            class="url-pill"
+            style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(125, 211, 252, 0.35); color: #F8FAFC;"
+          >
+            https://dandanait.vercel.app
+          </div>
+        </div>
+
+        <div class="cover-orb-card">
+          <img src="../screenshots/slide-orb.png" alt="DanDan 3D Crystal-Liquid WebGL Orb" />
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>AI Assistant · Cybersecurity &amp; Privacy · Anti-Scam</span>
+        <span class="page-num">01 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 02: THE PROBLEM -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">02 · Vấn đề thực tế</div>
+        <h2 class="h1-slide">Quá tải tác vụ rời rạc và rủi ro lừa đảo số</h2>
+        <p class="subtitle">
+          Sinh viên và người đi làm trẻ tại Việt Nam đang xử lý thông tin cá nhân qua quá nhiều công cụ tách biệt.
+        </p>
+      </header>
+
+      <div class="grid-3" style="padding: 26px 0;">
+        <article class="card">
+          <div class="num-badge">01</div>
+          <h3 class="card-h">Dữ liệu bị phân mảnh</h3>
+          <p class="card-p">
+            Lịch học, email thông báo, ghi chú hạn chót và giao dịch MoMo hay ngân hàng nằm rải rác trên nhiều ứng dụng khác nhau.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="num-badge">02</div>
+          <h3 class="card-h">Trùng lịch &amp; vượt ngân sách</h3>
+          <p class="card-p">
+            Thủ công tổng hợp dễ dẫn đến quên deadline đóng tiền phòng, trùng lịch họp đột xuất và mất kiểm soát chi tiêu hằng tuần.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="num-badge" style="background: var(--rose-soft); color: var(--rose);">03</div>
+          <h3 class="card-h">Lừa đảo &amp; lo ngại lộ PII</h3>
+          <p class="card-p">
+            Tin nhắn giả mạo xác thực sinh trắc học tăng mạnh, nhưng người dùng e ngại gửi trực tiếp số CCCD hoặc OTP lên AI đám mây.
+          </p>
+        </article>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">02 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 03: THE SOLUTION -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">03 · Giải pháp hợp nhất</div>
+        <h2 class="h1-slide">Không gian làm việc cá nhân AI trên Desktop &amp; Mobile PWA</h2>
+      </header>
+
+      <div class="solution-grid">
+        <div class="device-stage">
+          <div class="shot-frame desktop-shot">
+            <div class="shot-chrome">
+              <span class="chrome-dot"></span>
+              <span class="chrome-dot"></span>
+              <span class="chrome-dot"></span>
+              <span class="chrome-url">https://dandanait.vercel.app</span>
+            </div>
+            <img src="../screenshots/slide-today.png" alt="Giao diện TodayHub trên Desktop" style="height: calc(100% - 30px);" />
+          </div>
+
+          <div class="mobile-shot">
+            <img src="../screenshots/slide-mobile-pwa.png" alt="Giao diện DanDan Mobile PWA" />
+          </div>
+        </div>
+
+        <div class="pillar-stack">
+          <div class="pillar-item">
+            <div class="pillar-tag">Trụ cột 01 · Thời gian</div>
+            <h3 class="card-h" style="font-size: 23px;">Công việc &amp; Lịch trình</h3>
+            <p class="card-p" style="font-size: 18px;">
+              Tự động cảnh báo trùng giờ, sắp xếp theo mức ưu tiên và giữ nhịp tập trung.
+            </p>
+          </div>
+
+          <div class="pillar-item">
+            <div class="pillar-tag">Trụ cột 02 · Tri thức</div>
+            <h3 class="card-h" style="font-size: 23px;">Hộp thư &amp; Thông tin</h3>
+            <p class="card-p" style="font-size: 18px;">
+              Phân loại email thành lịch hoặc hóa đơn, đọc bản tin sáng và hỏi đáp kho ghi chú.
+            </p>
+          </div>
+
+          <div class="pillar-item">
+            <div class="pillar-tag" style="color: var(--emerald);">Trụ cột 03 · Bảo vệ</div>
+            <h3 class="card-h" style="font-size: 23px;">Tài chính &amp; Khiên an toàn</h3>
+            <p class="card-p" style="font-size: 18px;">
+              Theo dõi hạn mức tuần đa ví và phát hiện tin nhắn lừa đảo ngay tại thiết bị.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">03 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 04: HYBRID EDGE + CLOUD ARCHITECTURE -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">04 · Điểm khác biệt kỹ thuật</div>
+        <h2 class="h1-slide">Kiến trúc Hybrid Edge + Cloud AI bảo vệ dữ liệu từ gốc</h2>
+      </header>
+
+      <div class="arch-wrap">
+        <article class="arch-tier">
+          <div class="arch-pill" style="background: var(--emerald-soft); color: var(--emerald);">
+            TẦNG 1 · EDGE TẠI TRÌNH DUYỆT
+          </div>
+          <div>
+            <h3 style="font-size: 27px; font-weight: 700; margin-bottom: 4px;">Web Worker ONNX (WebGPU / WASM)</h3>
+            <div style="font-family: var(--font-mono); font-size: 14px; color: var(--muted);">
+              paraphrase-multilingual-MiniLM-L12-v2 + Fast Engine
+            </div>
+          </div>
+
+          <div class="arch-subbox">
+            <h4>1. Ẩn danh PII tại máy (Zero Trust Gate)</h4>
+            <p>Che CCCD, OTP, số điện thoại và số thẻ ngay trên trình duyệt trước khi gọi API.</p>
+          </div>
+          <div class="arch-subbox">
+            <h4>2. Tìm kiếm ngữ nghĩa cục bộ (Local RAG)</h4>
+            <p>Vector hóa ghi chú và tin tức trong IndexedDB, truy xuất trực tiếp tại máy.</p>
+          </div>
+          <div class="arch-subbox" style="background: var(--rose-soft); border-color: #FECDD3;">
+            <h4 style="color: var(--rose);">3. Khiên quét lừa đảo Việt Nam (&lt;30ms)</h4>
+            <p style="color: #881337;">Chấm điểm domain giả mạo ngân hàng/MoMo với 0 bytes lộ ra ngoài.</p>
+          </div>
+        </article>
+
+        <div class="arch-bridge">
+          <svg viewBox="0 0 224 260" width="224" height="260" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Luồng dữ liệu đã ẩn danh qua TLS">
+            <line x1="0" y1="130" x2="214" y2="130" stroke="#4F46E5" stroke-width="3" stroke-dasharray="8 6" />
+            <polygon points="222,130 204,120 204,140" fill="#4F46E5" />
+            <rect x="14" y="60" width="196" height="140" rx="20" fill="#141619" />
+            <text x="112" y="96" text-anchor="middle" fill="#7DD3FC" font-family="JetBrains Mono, monospace" font-size="12" font-weight="600">
+              DỮ LIỆU ĐÃ LÀM SẠCH
+            </text>
+            <text x="112" y="134" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="15" font-weight="600">
+              [CCCD_1] · [OTP_1]
+            </text>
+            <text x="112" y="170" text-anchor="middle" fill="#CBD5E1" font-family="Be Vietnam Pro, sans-serif" font-size="13">
+              Ẩn danh trước khi qua TLS
+            </text>
+          </svg>
+        </div>
+
+        <article class="arch-tier">
+          <div class="arch-pill" style="background: var(--accent-soft); color: var(--accent);">
+            TẦNG 2 · CLOUD &amp; TÍCH HỢP THẬT
+          </div>
+          <div>
+            <h3 style="font-size: 27px; font-weight: 700; margin-bottom: 4px;">Vercel sin1 + Gemini 2.5 Flash + Supabase</h3>
+            <div style="font-family: var(--font-mono); font-size: 14px; color: var(--muted);">
+              PostgreSQL RLS · AES-256-GCM · Gmail SMTP
+            </div>
+          </div>
+
+          <div class="arch-subbox">
+            <h4>1. Gemini 2.5 Flash &amp; Vision OCR</h4>
+            <p>Tách đa ý định, chống trùng lịch, đọc ảnh biên lai và tổng hợp bản tin sáng.</p>
+          </div>
+          <div class="arch-subbox">
+            <h4>2. Google OAuth 2.0 Một bước</h4>
+            <p>Đăng nhập đồng thời kết nối Google Calendar 2 chiều và Gmail API chỉ đọc.</p>
+          </div>
+          <div class="arch-subbox" style="background: var(--accent-soft); border-color: #C7D2FE;">
+            <h4 style="color: #3730A3;">3. Lưu trữ RLS &amp; Gửi Email SMTP thật</h4>
+            <p style="color: #4338CA;">Mã hóa token bằng AES-256-GCM và gửi nhắc lịch, báo cáo về Gmail.</p>
+          </div>
+        </article>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">04 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 05: 3D WEBGL ORB & HUMAN-IN-THE-LOOP (OBSIDIAN GLASS) -->
+    <section class="slide slide-obsidian">
+      <header class="slide-top">
+        <div class="eyebrow">05 · Trải nghiệm AI Nhân bản</div>
+        <h2 class="h1-slide">Quả cầu 3D WebGL &amp; Nguyên tắc Human-in-the-Loop</h2>
+      </header>
+
+      <div class="orb-showcase">
+        <div class="cover-orb-card" style="height: 550px;">
+          <img src="../screenshots/slide-orb.png" alt="DanDan 3D Crystal-Liquid WebGL Orb" />
+        </div>
+
+        <div class="orb-cards-2x2">
+          <div class="card-obsidian">
+            <h3 class="card-h">Shader GLSL ES 1.0 &amp; Web Audio</h3>
+            <p class="card-p">
+              Triệu hồi bằng Ctrl+K với chuyển động pha lê lỏng 60fps và 12 phản hồi âm thanh tinh tế.
+            </p>
+          </div>
+
+          <div class="card-obsidian">
+            <h3 class="card-h">Hiểu đa ý định trong một câu lệnh</h3>
+            <p class="card-p">
+              Tự động tách lịch họp, ghi chú cần làm và khoản chi ví thành từng thẻ xem trước rõ ràng.
+            </p>
+          </div>
+
+          <div class="card-obsidian">
+            <h3 class="card-h">Phát hiện trùng giờ &amp; gợi ý rảnh</h3>
+            <p class="card-p">
+              Cảnh báo va chạm khung giờ với lịch cũ và đề xuất khung trống đổi giờ chỉ bằng 1 chạm.
+            </p>
+          </div>
+
+          <div class="card-obsidian">
+            <h3 class="card-h">Domain Guardrail &amp; Quyền duyệt</h3>
+            <p class="card-p">
+              AI chỉ chuẩn bị đề xuất; không ghi vào hệ thống nếu thiếu xác nhận của người dùng.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">05 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 06: FINANCE & ON-DEVICE SCAM SHIELD -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">06 · Tài chính &amp; Khiên an toàn</div>
+        <h2 class="h1-slide">Quản lý ngân sách tuần &amp; Chặn bẫy lừa đảo tại máy</h2>
+      </header>
+
+      <div class="pair-grid" style="padding: 12px 0;">
+        <div class="pair-col">
+          <div class="shot-frame pair-shot">
+            <img src="../screenshots/slide-finance.png" alt="Quản lý dòng tiền và ngân sách tuần trên DanDan" />
+          </div>
+          <div class="pair-caption">
+            <h3 class="card-h" style="font-size: 24px; margin-bottom: 8px;">Dòng tiền đa ví &amp; Vision OCR biên lai</h3>
+            <p class="card-p" style="font-size: 18px;">
+              Tự chỉnh hạn mức tuần, theo dõi bằng thước đo 14 phân đoạn và tải ảnh hóa đơn để Gemini Vision bóc tách giao dịch.
+            </p>
+          </div>
+        </div>
+
+        <div class="pair-col">
+          <div class="shot-frame pair-shot">
+            <img src="../screenshots/slide-finance-scam.png" alt="Khiên chống lừa đảo phát hiện link giả MoMo 100% rủi ro" />
+          </div>
+          <div class="pair-caption">
+            <h3 class="card-h" style="font-size: 24px; margin-bottom: 8px;">Khiên chống lừa đảo &amp; Ẩn danh PII</h3>
+            <p class="card-p" style="font-size: 18px;">
+              Phát hiện kịch bản giả mạo MoMo/sinh trắc học, ẩn danh CCCD và OTP tại chỗ trước khi gửi báo cáo an toàn về Email.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">06 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 07: DAILY AUTOMATION -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">07 · Tự động hóa hằng ngày</div>
+        <h2 class="h1-slide">Google OAuth 1-Bước, Email Autopilot &amp; Bản tin Sáng</h2>
+      </header>
+
+      <div class="pair-grid" style="padding: 12px 0;">
+        <div class="pair-col">
+          <div class="shot-frame pair-shot">
+            <img src="../screenshots/slide-email.png" alt="Email Autopilot phân loại hộp thư tự động" />
+          </div>
+          <div class="pair-caption">
+            <h3 class="card-h" style="font-size: 24px; margin-bottom: 8px;">Gmail API / IMAP &amp; Calendar 2 chiều</h3>
+            <p class="card-p" style="font-size: 18px;">
+              Đăng nhập Google một lần để kéo lịch và đọc Gmail chỉ đọc, tự gom lịch hẹn, hóa đơn và cách ly thư giả mạo.
+            </p>
+          </div>
+        </div>
+
+        <div class="pair-col">
+          <div class="shot-frame pair-shot">
+            <img src="../screenshots/slide-email-brief.png" alt="Bản tin sáng tổng hợp RSS và phát giọng đọc Việt" />
+          </div>
+          <div class="pair-caption">
+            <h3 class="card-h" style="font-size: 24px; margin-bottom: 8px;">Bản tin sáng RSS, Audio Việt &amp; SMTP</h3>
+            <p class="card-p" style="font-size: 18px;">
+              Tổng hợp tin công nghệ, chứng khoán theo Watchlist, phát giọng đọc trên iOS/Desktop và gửi bản tin về Email cá nhân.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">07 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 08: PRODUCTION CRAFT -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">08 · Độ hoàn thiện chuẩn Production</div>
+        <h2 class="h1-slide">Hiệu năng tức thì, bảo mật nhiều lớp và kiểm chứng tự động</h2>
+      </header>
+
+      <div class="proof-grid">
+        <div class="proof-card">
+          <div>
+            <div class="proof-metric">&lt; 16ms</div>
+            <h3 class="card-h">Optimistic UI mượt mà</h3>
+          </div>
+          <p class="card-p">
+            Thao tác lịch, ghi chú và chi tiêu phản hồi ngay lập tức qua WorkspaceContext và tự động rollback an toàn khi mất kết nối.
+          </p>
+        </div>
+
+        <div class="proof-card">
+          <div>
+            <div class="proof-metric">AES-256-GCM</div>
+            <h3 class="card-h">Vercel sin1 &amp; Supabase RLS</h3>
+          </div>
+          <p class="card-p">
+            Cô lập dữ liệu từng tài khoản bằng PostgreSQL Row-Level Security và mã hóa toàn bộ token Google OAuth lẫn mật khẩu ứng dụng.
+          </p>
+        </div>
+
+        <div class="proof-card">
+          <div>
+            <div class="proof-metric">&lt; 1s Boot</div>
+            <h3 class="card-h">WebGL GLSL &amp; Web Audio thuần</h3>
+          </div>
+          <p class="card-p">
+            Không phụ thuộc thư viện 3D nặng; mô hình Edge AI nạp lười trong Web Worker để màn hình khởi động gần như tức thì.
+          </p>
+        </div>
+
+        <div class="proof-card">
+          <div>
+            <div class="proof-metric">0px Overflow</div>
+            <h3 class="card-h">Android &amp; iOS PWA chuẩn xác</h3>
+          </div>
+          <p class="card-p">
+            Bộ icon SVG/PNG đặc 180×180px cho màn hình chính iPhone, bố cục responsive 390×844px cùng 28/28 unit test vượt chuẩn.
+          </p>
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">08 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 09: IMPACT & ROADMAP -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">09 · Tiềm năng &amp; Lộ trình phát triển</div>
+        <h2 class="h1-slide">Từ trợ lý sinh viên đến hạ tầng tài chính cá nhân tin cậy</h2>
+      </header>
+
+      <div class="roadmap-grid">
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <div class="arch-pill" style="background: var(--emerald-soft); color: var(--emerald); margin-bottom: 22px;">
+              ĐỐI TƯỢNG MỤC TIÊU
+            </div>
+            <h3 class="card-h" style="font-size: 29px;">Thiết kế cho nhịp sống người trẻ Việt</h3>
+            <p class="card-p" style="margin-top: 14px;">
+              Phục vụ trực tiếp sinh viên đại học, freelancer đa dự án và nhân sự trẻ cần một không gian gọn gàng kết hợp lịch trình, chi tiêu ví điện tử và lớp phòng vệ lừa đảo.
+            </p>
+          </div>
+          <div style="padding-top: 24px; border-top: 1px solid var(--border); font-size: 18px; color: var(--muted);">
+            Chạy tức thì trên trình duyệt hoặc cài đặt như ứng dụng iOS/Android PWA.
+          </div>
+        </div>
+
+        <div class="roadmap-list">
+          <div class="roadmap-step">
+            <div class="step-phase">HIỆN TẠI</div>
+            <div>
+              <h3 class="card-h" style="font-size: 23px;">Hybrid Edge + Cloud AI OS</h3>
+              <p class="card-p" style="font-size: 18px;">
+                Hoàn chỉnh 3D Orb, ẩn danh PII tại máy, Google OAuth 1 bước, đồng bộ Calendar/Gmail và gửi thông báo SMTP thật.
+              </p>
+            </div>
+          </div>
+
+          <div class="roadmap-step">
+            <div class="step-phase">NGẮN HẠN</div>
+            <div>
+              <h3 class="card-h" style="font-size: 23px;">Kết nối sâu Hệ sinh thái Ví &amp; Ngân hàng</h3>
+              <p class="card-p" style="font-size: 18px;">
+                Tự động hóa phân tích thói quen chi tiêu định kỳ, cảnh báo vượt hạn mức chủ động và gợi ý tiết kiệm thông minh.
+              </p>
+            </div>
+          </div>
+
+          <div class="roadmap-step">
+            <div class="step-phase">MỞ RỘNG</div>
+            <div>
+              <h3 class="card-h" style="font-size: 23px;">Không gian Nhóm &amp; Doanh nghiệp nhỏ</h3>
+              <p class="card-p" style="font-size: 18px;">
+                Mở rộng chia sẻ lịch đồ án, quỹ nhóm minh bạch và kiểm tra rủi ro hóa đơn/liên kết thanh toán dùng chung.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>DanDan · Team NoPainNoGain</span>
+        <span class="page-num">09 / 10</span>
+      </footer>
+    </section>
+
+    <!-- SLIDE 10: TEAM & LIVE TRY-OUT QR -->
+    <section class="slide">
+      <header class="slide-top">
+        <div class="eyebrow">10 · Thông tin đội &amp; Trải nghiệm trực tiếp</div>
+        <h2 class="h1-slide">Team NoPainNoGain · Thử ngay DanDan</h2>
+      </header>
+
+      <div class="closing-grid">
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 18px;">
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px;">
+              Đội thi MoMo Tech Contest 2026
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 14px;">
+              <div class="member-row">
+                <strong style="font-size: 22px;">Đặng Hoàng Anh Duy</strong>
+                <span style="font-size: 17px; color: var(--muted);">
+                  ĐH Công nghệ Thông tin (UIT – ĐHQG TP.HCM) · Kiến trúc Hybrid AI &amp; Frontend OS
+                </span>
+              </div>
+
+              <div class="member-row">
+                <strong style="font-size: 22px;">Võ Hoàng Gia · MSSV 25520460</strong>
+                <span style="font-size: 17px; color: var(--muted);">
+                  ĐH Công nghệ Thông tin (UIT – ĐHQG TP.HCM) · Backend API, Google OAuth &amp; Database
+                </span>
+              </div>
+
+              <div class="member-row" style="border-style: dashed; background: var(--surface-soft);">
+                <strong style="font-size: 18px; color: var(--muted);">Bổ sung thành viên khác (nếu có)</strong>
+                <span style="font-size: 16px; color: var(--muted);">
+                  Kiểm tra lại họ tên / MSSV đầy đủ trên form dự thi trước khi nộp.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div style="font-size: 16px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 14px;">
+            Mã nguồn mở giấy phép MIT · Tự động kiểm định bởi Playwright &amp; node --test.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="qr-panel">
+            <div class="qr-box">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31 31" width="240" height="240" shape-rendering="crispEdges" aria-label="Mã QR truy cập DanDan">
+                <path fill="#FFFFFF" d="M0 0h31v31H0z"/>
+                <path stroke="#141619" d="M1 1.5h7m2 0h5m2 0h1m1 0h2m2 0h7M1 2.5h1m5 0h1m1 0h5m1 0h7m1 0h1m5 0h1M1 3.5h1m1 0h3m1 0h1m2 0h1m2 0h3m1 0h1m2 0h2m1 0h1m1 0h3m1 0h1M1 4.5h1m1 0h3m1 0h1m3 0h1m2 0h3m2 0h2m2 0h1m1 0h3m1 0h1M1 5.5h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h1m2 0h3m2 0h1m1 0h3m1 0h1M1 6.5h1m5 0h1m2 0h3m1 0h1m3 0h3m2 0h1m5 0h1M1 7.5h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7M10 8.5h3m1 0h2m1 0h2M1 9.5h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h1m1 0h2m1 0h2m5 0h1m2 0h1M4 10.5h1m1 0h1m3 0h1m2 0h1m1 0h2m4 0h3m2 0h1m2 0h1M3 11.5h3m1 0h3m1 0h2m1 0h1m3 0h1m4 0h1m1 0h1m1 0h3M1 12.5h1m7 0h1m2 0h2m2 0h1m1 0h1m1 0h2m6 0h1M2 13.5h1m3 0h4m1 0h1m1 0h1m3 0h2m2 0h3m2 0h1m1 0h2M5 14.5h2m3 0h1m3 0h1m1 0h3m2 0h3m2 0h1m2 0h1M4 15.5h1m2 0h1m4 0h2m1 0h3m1 0h1m1 0h2m3 0h1m1 0h2M1 16.5h2m2 0h2m3 0h3m1 0h2m1 0h3m1 0h3m1 0h2m1 0h1M3 17.5h1m1 0h1m1 0h3m5 0h2m1 0h1m3 0h2m2 0h1m1 0h2M4 18.5h2m5 0h3m1 0h2m1 0h2m1 0h3m2 0h2m1 0h1M1 19.5h1m1 0h5m2 0h1m1 0h1m1 0h1m4 0h1m1 0h1m1 0h3m2 0h2M2 20.5h2m1 0h2m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m2 0h1m2 0h1m1 0h1m1 0h1M1 21.5h1m3 0h1m1 0h1m2 0h4m3 0h2m1 0h6M9 22.5h1m4 0h1m1 0h6m3 0h1m1 0h3M1 23.5h7m2 0h2m3 0h3m1 0h3m1 0h1m1 0h2m1 0h2M1 24.5h1m5 0h1m2 0h1m3 0h2m1 0h2m1 0h2m3 0h2m1 0h1M1 25.5h1m1 0h3m1 0h1m1 0h2m1 0h2m1 0h2m2 0h1m1 0h5m2 0h1M1 26.5h1m1 0h3m1 0h1m3 0h3m1 0h2m3 0h1m3 0h2m1 0h1M1 27.5h1m1 0h3m1 0h1m1 0h1m2 0h1m2 0h1m2 0h1m1 0h2m2 0h3m2 0h1M1 28.5h1m5 0h1m5 0h4m4 0h4m3 0h1M1 29.5h7m1 0h2m3 0h1m2 0h1m2 0h6m2 0h2"/>
+              </svg>
+            </div>
+
+            <div>
+              <div
+                class="url-pill"
+                style="background: var(--accent-soft); color: var(--accent); border: 1px solid #C7D2FE; font-size: 16px; padding: 10px 18px;"
+              >
+                https://dandanait.vercel.app
+              </div>
+
+              <h3 class="card-h" style="margin-top: 18px; font-size: 25px;">3 bước trải nghiệm nhanh</h3>
+
+              <div class="step-guide">
+                <div class="step-guide-row">
+                  <span class="step-dot">1</span>
+                  <span>Chọn <strong>Tiếp tục với Google</strong> hoặc tạo tài khoản email.</span>
+                </div>
+                <div class="step-guide-row">
+                  <span class="step-dot">2</span>
+                  <span>Nhấn <strong>Ctrl + K</strong> để gọi DanDan 3D Orb tách đa ý định.</span>
+                </div>
+                <div class="step-guide-row">
+                  <span class="step-dot">3</span>
+                  <span>Thử <strong>Đồng bộ Lịch/Gmail</strong>, <strong>Bản tin sáng</strong> &amp; <strong>Khiên bảo vệ</strong>.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="slide-footer">
+        <span>Cảm ơn Ban Giám khảo · MoMo Tech Contest 2026</span>
+        <span class="page-num">10 / 10</span>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>
