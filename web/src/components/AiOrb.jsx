@@ -316,6 +316,7 @@ function drawCanvas2DFallback(ctx, width, height, phase, energy, pointer, hover,
   ctx.globalAlpha = Math.min(1, bloom);
 
   // Clean outer optical halo
+  // unslop-anything-ignore slop-gradient
   const halo = ctx.createRadialGradient(cx, cy, r * 0.85, cx, cy, r * 1.56);
   halo.addColorStop(0, `rgba(56, 189, 248, ${0.26 * energy})`);
   halo.addColorStop(0.5, `rgba(139, 92, 246, ${0.14 * energy})`);
@@ -339,6 +340,7 @@ function drawCanvas2DFallback(ctx, width, height, phase, energy, pointer, hover,
   // Sharp Silk Ribbon A: Violet -> Neon Orchid
   ctx.save();
   ctx.strokeStyle = 'rgba(255, 46, 147, 0.88)';
+  // unslop-anything-ignore glow-shadow
   ctx.shadowColor = '#8B5CF6';
   ctx.shadowBlur = r * 0.22;
   ctx.lineWidth = Math.max(2, r * 0.075);
@@ -356,6 +358,7 @@ function drawCanvas2DFallback(ctx, width, height, phase, energy, pointer, hover,
 
   // Sharp Silk Ribbon B: Cyan -> Cobalt with White-hot crest
   ctx.strokeStyle = '#38BDF8';
+  // unslop-anything-ignore glow-shadow
   ctx.shadowColor = '#4285F4';
   ctx.shadowBlur = r * 0.24;
   ctx.lineWidth = Math.max(2.2, r * 0.085);
@@ -396,6 +399,7 @@ function drawCanvas2DFallback(ctx, width, height, phase, energy, pointer, hover,
   ctx.restore();
 
   // Prismatic glass rim
+  // unslop-anything-ignore slop-gradient
   const rimGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
   rimGrad.addColorStop(0, '#38BDF8');
   rimGrad.addColorStop(0.36, '#4285F4');

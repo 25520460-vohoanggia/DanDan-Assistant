@@ -205,7 +205,7 @@ export default function TodayHub({
           </div>
 
           <span className={`pill ${needsAttention ? 'pill-invoice' : 'pill-personal'}`} style={{ flexShrink: 0 }}>
-            <span className="status-dot" style={needsAttention ? { background: 'var(--warning-strong)' } : undefined} />
+            {needsAttention ? <AlertTriangle size={13} aria-hidden="true" /> : <CheckCircle2 size={13} aria-hidden="true" />}
             {needsAttention ? 'Cần rà soát' : 'Ổn định'}
           </span>
         </div>
@@ -311,7 +311,7 @@ export default function TodayHub({
                       onClick={() => toggleScheduleDone(item)}
                       aria-label={`Hoàn thành ${item.title}`}
                       whileTap={{ scale: 0.88 }}
-                      style={{ minWidth: 36, minHeight: 36, padding: 0, borderColor: 'transparent', background: 'transparent' }}
+                      style={{ minWidth: 44, minHeight: 44, padding: 0, borderColor: 'transparent', background: 'transparent' }}
                     >
                       {item.isCompleted ? <CheckCircle2 size={18} style={{ color: 'var(--success-fill)' }} /> : <Circle size={18} />}
                     </motion.button>

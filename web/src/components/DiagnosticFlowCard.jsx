@@ -86,7 +86,7 @@ export default function DiagnosticFlowCard({
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
         <div className="diag-progress-track" aria-hidden="true">
           <div
-            className="diag-progress-bar"
+            className={`diag-progress-bar ${scanning ? 'is-scanning' : ''}`}
             style={{ transform: `scaleX(${progressPct / 100})` }}
           >
             <span className="diag-progress-shimmer" />
@@ -125,9 +125,7 @@ export default function DiagnosticFlowCard({
               animate={{ opacity: 1, x: 0 }}
               transition={reduced ? { duration: 0.01 } : { ...SPRINGS.snappy, delay: idx * 0.06 }}
             >
-              <div className="diag-icon-box">
-                <Icon size={16} style={{ color: isWarn ? 'var(--warning-strong)' : 'var(--muted)' }} />
-              </div>
+              <Icon size={16} style={{ color: isWarn ? 'var(--warning-strong)' : 'var(--muted)', flexShrink: 0 }} aria-hidden="true" />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600, fontSize: 13.5 }}>{row.title}</div>
                 <div className="muted" style={{ fontSize: 12.5 }}>{row.detail}</div>

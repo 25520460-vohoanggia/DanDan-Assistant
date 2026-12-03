@@ -92,6 +92,7 @@ export default function AssistantStudio({
   const [selectedMap, setSelectedMap] = useState({});
   const [executionReceipt, setExecutionReceipt] = useState(null);
   const [lastPromptText, setLastPromptText] = useState('');
+  const [streamError, setStreamError] = useState('');
 
   async function runCommand(overrideText, opts = {}) {
     const rawText = typeof overrideText === 'string' ? overrideText : inputText;
@@ -116,6 +117,7 @@ export default function AssistantStudio({
     };
 
     setLastPromptText(promptText);
+    setStreamError('');
     setMessages((prev) => [...prev, userMsg]);
     setRunningCommand(true);
     setExecutionReceipt(null);
@@ -163,7 +165,9 @@ export default function AssistantStudio({
       }
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể phân tích yêu cầu.');
+      const msg = err.message || 'Không thể phân tích yêu cầu.';
+      setStreamError(msg);
+      showError(msg);
     } finally {
       setRunningCommand(false);
     }
@@ -357,18 +361,15 @@ export default function AssistantStudio({
           ) : (
             messages.map((msg) =>
               msg.role === 'user' ? (
-                <motion.div
+                <div
                   key={msg.id}
-                  initial={{ opacity: 0, scale: 0.96, y: 10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={SPRINGS.snappy}
                   style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}
                 >
                   <div className="chat-bubble-user">
                     {msg.imageUrl && (
                       <img
                         src={msg.imageUrl}
-                        alt="Ảnh đính kèm"
+                        alt="Ảnh biên lai đính kèm"
                         style={{ maxWidth: 180, borderRadius: 12, marginBottom: 6, display: 'block' }}
                       />
                     )}
@@ -399,14 +400,11 @@ export default function AssistantStudio({
                     </div>
                   )}
                   <span className="muted mono" style={{ fontSize: 11 }}>{msg.time}</span>
-                </motion.div>
+                </div>
               ) : (
-                <motion.div
+                <div
                   key={msg.id}
                   className="chat-bubble-ai-wrap"
-                  initial={{ opacity: 0, scale: 0.96, y: 10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={SPRINGS.snappy}
                 >
                   <div className="ai-monogram" aria-hidden="true">
                     <DanDanMark size={14} />
@@ -428,9 +426,28 @@ export default function AssistantStudio({
                     </div>
                     <span className="muted mono" style={{ fontSize: 11 }}>{msg.time}</span>
                   </div>
-                </motion.div>
+                </div>
               )
             )
+          )}
+
+          {streamError && (
+            <div
+              className="alert alert-danger"
+              role="alert"
+              data-testid="assistant-stream-error"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
+            >
+              <span>{streamError}</span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => lastPromptText && runCommand(lastPromptText)}
+                disabled={runningCommand || !lastPromptText}
+              >
+                <RotateCcw size={13} /> Thử lại
+              </button>
+            </div>
           )}
 
           {runningCommand && (
@@ -729,6 +746,7 @@ export default function AssistantStudio({
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              aria-label="Chọn ảnh biên lai đính kèm"
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0];

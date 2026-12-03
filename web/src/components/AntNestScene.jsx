@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Sparkles, Shirt } from 'lucide-react';
+import { CheckCircle2, Shirt } from 'lucide-react';
 import { 
   getFoodByMinutes, 
   getAntInventory, 
@@ -118,12 +118,12 @@ export default function AntNestScene({
   // Trạng thái hành trình
   let statusText = 'Sẵn sàng khởi hành tại Tổ kiến...';
   if (isCompleted) {
-    statusText = `🎉 Đã tha thành công ${activeFood.name} (${activeFood.weightRange}) về tổ an toàn!`;
+    statusText = `Đã tha thành công ${activeFood.name} (${activeFood.weightRange}) về tổ an toàn!`;
   } else if (isRunning) {
     if (clampedProgress < 0.5) {
-      statusText = `🏃 Đang từ tổ tiến về kho thức ăn (${Math.round(clampedProgress * 100)}%)...`;
+      statusText = `Đang từ tổ tiến về kho thức ăn (${Math.round(clampedProgress * 100)}%)...`;
     } else {
-      statusText = `🐜 Đã lấy ${activeFood.name}, đang hối hả tha mồi về tổ (${Math.round(clampedProgress * 100)}%)...`;
+      statusText = `Đã lấy ${activeFood.name}, đang hối hả tha mồi về tổ (${Math.round(clampedProgress * 100)}%)...`;
     }
   }
 
@@ -154,7 +154,7 @@ export default function AntNestScene({
             </linearGradient>
 
             <linearGradient id="walkedGlow" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#6366f1" />
+              <stop offset="0%" stopColor="#d97706" />
               <stop offset="50%" stopColor="#eab308" />
               <stop offset="100%" stopColor="#10b981" />
             </linearGradient>
@@ -249,7 +249,7 @@ export default function AntNestScene({
             <g transform="translate(140, 75)">
               <rect x="-65" y="-12" width="130" height="22" rx="11" fill="rgba(255,255,255,0.85)" stroke="#d97706" strokeWidth="1" />
               <text x="0" y="3" textAnchor="middle" fontSize="11" fontWeight="800" fill="#92400e" letterSpacing="0.03em">
-                🧺 KHO THỨC ĂN
+                KHO THỨC ĂN
               </text>
             </g>
           </g>
@@ -361,7 +361,7 @@ export default function AntNestScene({
             <g transform="translate(865, 528)">
               <rect x="-55" y="-12" width="110" height="22" rx="11" fill="rgba(255,255,255,0.85)" stroke="#78350f" strokeWidth="1" />
               <text x="0" y="3" textAnchor="middle" fontSize="11" fontWeight="800" fill="#451a03" letterSpacing="0.03em">
-                🏡 TỔ KIẾN
+                TỔ KIẾN
               </text>
             </g>
           </g>
@@ -409,7 +409,6 @@ export default function AntNestScene({
                   stroke="#fbbf24"
                   strokeWidth="1.2"
                   opacity="0.5"
-                  className="animate-pulse"
                 />
                 {/* Chấm tròn ngọc phong cách hiện đại */}
                 <circle
@@ -447,8 +446,8 @@ export default function AntNestScene({
             {/* Giày phản lực lửa mini nếu trang bị rocket */}
             {currentShoes.id === 'shoes_rocket' && isRunning && (
               <g>
-                <circle cx="-19" cy="-19" r="3" fill="#f97316" className="animate-ping" />
-                <circle cx="-19" cy="19" r="3" fill="#f97316" className="animate-ping" />
+                <circle cx="-19" cy="-19" r="3" fill="#f97316" />
+                <circle cx="-19" cy="19" r="3" fill="#f97316" />
               </g>
             )}
 

@@ -121,6 +121,7 @@
   5. `Tài chính` (`FinanceView.jsx`, `ScamShieldPanel.jsx`): Theo dõi đa ví (`MoMo`, `VCB`, `MB`), bóc tách SMS biến động số dư (`parseBankingNotification`), chuyển tab mượt sang **Khiên chống lừa đảo**.
   6. `Hộp thư & Ghi chú` (`InboxNotesView.jsx`, `EmailTriageSection.jsx`): Kho ghi chú ngữ nghĩa Local Vector RAG + Email Autopilot (hỗ trợ IMAP thực và hộp thư mẫu chuẩn hóa 4 nhóm).
 - **Hiệu năng & Cảm giác chạm:** Bootstrap 1 lần qua `GET /api/workspace/bootstrap`, `<16ms` Optimistic UI (`WorkspaceContext.jsx`), 2 giao diện sáng tinh gọn (**Sứ** mặc định & **Phấn**), và 12 hiệu ứng âm thanh vật lý Web Audio API (`soundEngine.js`).
+- **PWA Độc lập (Android & iOS Standalone):** Bộ nhận diện vector riêng (`web/public/icons/dandan-icon.svg`, maskable 512px, `apple-touch-icon.png` 180px), `manifest.webmanifest` với 3 lối tắt nhanh, và `sw.js` cache giao diện shell đồng thời bỏ qua hoàn toàn `/api/*` (`NetworkOnly`) cùng hướng dẫn cài đặt gọn nhẹ `PwaInstallSheet.jsx`.
 
 ---
 

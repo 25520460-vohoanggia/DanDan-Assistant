@@ -10,7 +10,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 5,
     avgMg: 3,
     minutesThreshold: 10,
-    icon: '🍞',
+    icon: 'Lv.1',
     color: '#d97706',
     desc: 'Những vụn bánh mì giòn xốp rải rác bên bãi cỏ.'
   },
@@ -22,7 +22,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 10,
     avgMg: 6,
     minutesThreshold: 20,
-    icon: '🍬',
+    icon: 'Lv.2',
     color: '#ec4899',
     desc: 'Hạt tinh thể đường lấp lánh ngọt ngào đầy năng lượng.'
   },
@@ -34,7 +34,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 20,
     avgMg: 12,
     minutesThreshold: 30,
-    icon: '🍪',
+    icon: 'Lv.3',
     color: '#b45309',
     desc: 'Bánh quy bơ sô-cô-la bùi béo thơm phức.'
   },
@@ -46,7 +46,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 5,
     avgMg: 4,
     minutesThreshold: 40,
-    icon: '🌱',
+    icon: 'Lv.4',
     color: '#15803d',
     desc: 'Hạt mè thơm ngon giàu dưỡng chất cho đàn kiến.'
   },
@@ -58,7 +58,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 15,
     avgMg: 10,
     minutesThreshold: 50,
-    icon: '🌾',
+    icon: 'Lv.5',
     color: '#ca8a04',
     desc: 'Hạt gạo vỡ trắng ngà từ cánh đồng lúa chín.'
   },
@@ -70,7 +70,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 10,
     avgMg: 8,
     minutesThreshold: 60,
-    icon: '✨',
+    icon: 'Lv.6',
     color: '#eab308',
     desc: 'Hạt kê tròn mẩy màu vàng ánh óng ả.'
   },
@@ -82,7 +82,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 30,
     avgMg: 20,
     minutesThreshold: 70,
-    icon: '🥣',
+    icon: 'Lv.7',
     color: '#ea580c',
     desc: 'Mảnh yến mạch ngũ cốc giòn tan kích thích vị giác.'
   },
@@ -94,7 +94,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 50,
     avgMg: 30,
     minutesThreshold: 80,
-    icon: '🍟',
+    icon: 'Lv.8',
     color: '#f59e0b',
     desc: 'Miếng khoai tây chiên vàng ươm đậm đà.'
   },
@@ -106,7 +106,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 30,
     avgMg: 25,
     minutesThreshold: 90,
-    icon: '🍚',
+    icon: 'Lv.9',
     color: '#f8fafc',
     desc: 'Hạt gạo tròn nguyên vẹn, phần thưởng xứng đáng.'
   },
@@ -118,7 +118,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 100,
     avgMg: 55,
     minutesThreshold: 100,
-    icon: '🦗',
+    icon: 'Lv.10',
     color: '#475569',
     desc: 'Chiến lợi phẩm giàu đạm thượng hạng cho cả đàn kiến.'
   },
@@ -130,7 +130,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 200,
     avgMg: 150,
     minutesThreshold: 110,
-    icon: '🫘',
+    icon: 'Lv.11',
     color: '#16a34a',
     desc: 'Hạt đậu xanh béo múp, cần nhiều sức mạnh để tha về.'
   },
@@ -142,7 +142,7 @@ export const ANT_FOOD_TIERS = [
     maxMg: 500,
     avgMg: 275,
     minutesThreshold: 120,
-    icon: '🍓',
+    icon: 'Lv.12',
     color: '#e11d48',
     desc: 'Mảnh dâu tây ngọt mát mọng nước – món quà cực phẩm.'
   }
@@ -228,7 +228,7 @@ export const WARDROBE_CATALOG = {
       name: 'Không đội mũ',
       category: 'hat',
       cost: 0,
-      icon: '❌',
+      icon: 'M0',
       desc: 'Để đầu trần tự nhiên thoáng mát.'
     },
     {
@@ -236,7 +236,7 @@ export const WARDROBE_CATALOG = {
       name: 'Mũ Lá Tươi Mát',
       category: 'hat',
       cost: 15,
-      icon: '🍃',
+      icon: 'M1',
       color: '#22c55e',
       desc: 'Chiếc lá xanh che mát trên chặng đường tha mồi.'
     },
@@ -245,7 +245,7 @@ export const WARDROBE_CATALOG = {
       name: 'Mũ Rơm Đồng Quê',
       category: 'hat',
       cost: 45,
-      icon: '👒',
+      icon: 'M2',
       color: '#eab308',
       desc: 'Phong cách thợ gặt chăm chỉ, mộc mạc và gần gũi.'
     },
@@ -254,7 +254,7 @@ export const WARDROBE_CATALOG = {
       name: 'Mũ Cao Bồi Viễn Tây',
       category: 'hat',
       cost: 100,
-      icon: '🤠',
+      icon: 'M3',
       color: '#92400e',
       desc: 'Dáng vẻ phong trần của tay cao bồi xa lộ.'
     },
@@ -263,7 +263,7 @@ export const WARDROBE_CATALOG = {
       name: 'Mũ Cử Nhân Học Giả',
       category: 'hat',
       cost: 220,
-      icon: '🎓',
+      icon: 'M4',
       color: '#3b82f6',
       desc: 'Biểu tượng của kiến thức và sự tập trung cao độ.'
     },
@@ -272,7 +272,7 @@ export const WARDROBE_CATALOG = {
       name: 'Vương Miện Hoàng Đế',
       category: 'hat',
       cost: 500,
-      icon: '👑',
+      icon: 'M5',
       color: '#f59e0b',
       desc: 'Vương miện vàng nạm ngọc dành cho chúa tể tổ kiến.'
     }
@@ -283,7 +283,7 @@ export const WARDROBE_CATALOG = {
       name: 'Mặc định',
       category: 'outfit',
       cost: 0,
-      icon: '🐜',
+      icon: 'A0',
       desc: 'Không mặc trang phục phụ.'
     },
     {
@@ -291,7 +291,7 @@ export const WARDROBE_CATALOG = {
       name: 'Balo Du Lịch Mini',
       category: 'outfit',
       cost: 25,
-      icon: '🎒',
+      icon: 'A1',
       color: '#f97316',
       desc: 'Balo nhỏ xinh tiện lợi đựng nước và hạt giống.'
     },
@@ -300,7 +300,7 @@ export const WARDROBE_CATALOG = {
       name: 'Quần Yếm Công Trình',
       category: 'outfit',
       cost: 70,
-      icon: '🦺',
+      icon: 'A2',
       color: '#3b82f6',
       desc: 'Bộ đồ yếm thợ đào đất siêu bền bỉ.'
     },
@@ -309,7 +309,7 @@ export const WARDROBE_CATALOG = {
       name: 'Áo Choàng Siêu Anh Hùng',
       category: 'outfit',
       cost: 180,
-      icon: '🦸',
+      icon: 'A3',
       color: '#ef4444',
       desc: 'Tung bay kiêu hãnh trong gió khi tha mồi về tổ.'
     },
@@ -318,7 +318,7 @@ export const WARDROBE_CATALOG = {
       name: 'Giáp Hiệp Sĩ Hộ Vệ',
       category: 'outfit',
       cost: 450,
-      icon: '🛡️',
+      icon: 'A4',
       color: '#64748b',
       desc: 'Bộ giáp hợp kim sáng loáng chống lại mọi kẻ thù.'
     }
@@ -329,7 +329,7 @@ export const WARDROBE_CATALOG = {
       name: 'Chân trần',
       category: 'shoes',
       cost: 0,
-      icon: '🐾',
+      icon: 'G0',
       desc: '6 bàn chân thoăn thoắt tiếp đất tự nhiên.'
     },
     {
@@ -337,7 +337,7 @@ export const WARDROBE_CATALOG = {
       name: 'Ủng Da Leo Rừng',
       category: 'shoes',
       cost: 20,
-      icon: '🥾',
+      icon: 'G1',
       color: '#78350f',
       desc: 'Chống gai nhọn và bám chắc trên sườn dốc đất.'
     },
@@ -346,7 +346,7 @@ export const WARDROBE_CATALOG = {
       name: 'Giày Thể Thao Tốc Độ',
       category: 'shoes',
       cost: 80,
-      icon: '👟',
+      icon: 'G2',
       color: '#ec4899',
       desc: 'Êm ái trợ lực, giúp kiến sải bước nhanh gấp đôi.'
     },
@@ -355,7 +355,7 @@ export const WARDROBE_CATALOG = {
       name: 'Giày Phản Lực Mini',
       category: 'shoes',
       cost: 320,
-      icon: '🚀',
+      icon: 'G3',
       color: '#8b5cf6',
       desc: 'Lướt trên không trung với luồng phản lực mini rực rỡ.'
     }

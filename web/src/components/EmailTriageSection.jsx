@@ -564,6 +564,7 @@ export default function EmailTriageSection({
               <Search size={14} className="email-search-icon" aria-hidden="true" />
               <input
                 className="input email-search-input"
+                aria-label="Tìm kiếm email"
                 placeholder="Tìm thư..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
@@ -675,6 +676,7 @@ export default function EmailTriageSection({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
             <select
               className="select"
+              aria-label="Nhà cung cấp email IMAP"
               value={imapProvider}
               onChange={(e) => handleProviderChange(e.target.value)}
             >
@@ -686,6 +688,7 @@ export default function EmailTriageSection({
             </select>
             <input
               className="input"
+              aria-label="Máy chủ IMAP"
               placeholder="Máy chủ IMAP (vd: imap.gmail.com)"
               value={imapHost}
               onChange={(e) => setImapHost(e.target.value)}
@@ -693,6 +696,7 @@ export default function EmailTriageSection({
             />
             <input
               type="number"
+              aria-label="Cổng IMAP"
               className="input"
               placeholder="Port"
               value={imapPort}
@@ -704,6 +708,7 @@ export default function EmailTriageSection({
           <div className="grid-2">
             <input
               type="email"
+              aria-label="Địa chỉ email IMAP"
               className="input"
               placeholder="Email của bạn"
               value={imapEmail}
@@ -713,6 +718,7 @@ export default function EmailTriageSection({
             <div style={{ position: 'relative' }}>
               <input
                 type={showPassword ? 'text' : 'password'}
+                aria-label="Mật khẩu ứng dụng IMAP"
                 className="input"
                 style={{ paddingRight: 38 }}
                 placeholder={imapStatus?.hasPassword ? 'Đã lưu App Password' : 'Mật khẩu ứng dụng 16 ký tự'}
@@ -776,12 +782,14 @@ export default function EmailTriageSection({
           <div className="grid-2">
             <input
               className="input"
+              aria-label="Người gửi email"
               placeholder="Người gửi (vd: hr@congty.vn)"
               value={sender}
               onChange={(e) => setSender(e.target.value)}
             />
             <input
               className="input"
+              aria-label="Tiêu đề email"
               placeholder="Tiêu đề email"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -790,6 +798,7 @@ export default function EmailTriageSection({
           </div>
           <textarea
             className="textarea"
+            aria-label="Nội dung email"
             rows={3}
             placeholder="Nội dung email..."
             value={body}
@@ -807,8 +816,15 @@ export default function EmailTriageSection({
         </form>
       )}
 
-      {error && <div className="error-box">{error}</div>}
-      {message && <div className="success-box">{message}</div>}
+      {error && (
+        <div className="error-box" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <span>{error}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleSync} disabled={syncing}>
+            <RefreshCw size={13} className={syncing ? 'spin' : ''} /> Thử lại
+          </button>
+        </div>
+      )}
+      {message && <div className="success-box" role="status">{message}</div>}
 
       {shownEmails.length === 0 ? (
         <div className="card muted" style={{ textAlign: 'center', padding: '26px 16px' }}>
@@ -950,18 +966,21 @@ export default function EmailTriageSection({
                         <div className="email-edit-grid">
                           <input
                             className="input"
+                            aria-label="Tên lịch hẹn"
                             value={draft.title ?? email.extractedEvent.title ?? ''}
                             onChange={(e) => updateDraft(email.id, 'title', e.target.value)}
                             placeholder="Tên lịch hẹn"
                           />
                           <input
                             type="datetime-local"
+                            aria-label="Thời gian lịch hẹn"
                             className="input"
                             value={draft.startTime ?? toDateTimeLocalValue(email.extractedEvent.startTime)}
                             onChange={(e) => updateDraft(email.id, 'startTime', e.target.value)}
                           />
                           <select
                             className="select"
+                            aria-label="Nhóm lịch hẹn"
                             value={draft.category ?? email.extractedEvent.category ?? 'work'}
                             onChange={(e) => updateDraft(email.id, 'category', e.target.value)}
                           >
@@ -972,6 +991,7 @@ export default function EmailTriageSection({
                           </select>
                           <select
                             className="select"
+                            aria-label="Thời gian nhắc trước"
                             value={draft.reminderMinutes ?? email.extractedEvent.reminderMinutes ?? 15}
                             onChange={(e) => updateDraft(email.id, 'reminderMinutes', Number(e.target.value))}
                           >

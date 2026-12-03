@@ -1,16 +1,7 @@
 
 /* ══════════════════════════════════════════════════════
-   Focus / Ant Nest / Standby / Vocabulary / Theme CSS
-   Appended below existing styles
+   Focus / Ant Nest / Standby / Wardrobe / Vocabulary CSS
    ══════════════════════════════════════════════════════ */
-
-/* ── CSS variable additions (patch :root inline via JS; fallbacks here) ── */
-:root {
-  --primary-ink:    #7c3aed;
-  --primary-on-fill: #ffffff;
-  --primary-soft:   rgba(124, 58, 237, 0.12);
-  --orb-1:          rgba(124, 58, 237, 0.36);
-}
 
 /* ── Ant Map Journey Scene (Storybook Map) ── */
 .ant-map-container {
@@ -24,7 +15,7 @@
   aspect-ratio: 1000 / 560;
   border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 12px 36px rgba(120, 53, 15, 0.16), 0 2px 10px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-md);
   border: 2px solid rgba(217, 119, 6, 0.28);
   background: #fbf5eb;
 }
@@ -88,13 +79,11 @@
 }
 
 .ant-hud-card {
-  background: rgba(254, 252, 232, 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1.5px solid rgba(180, 83, 9, 0.35);
+  background: #fefce8;
+  border: 1.5px solid rgba(180, 83, 9, 0.32);
   border-radius: 16px;
   padding: 8px 18px;
-  box-shadow: 0 8px 24px rgba(120, 53, 15, 0.18);
+  box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -135,17 +124,17 @@
 /* ── Standby overlay ── */
 .standby-backdrop {
   position: fixed; inset: 0; z-index: 100;
-  background: rgba(30, 27, 75, 0.35);
-  backdrop-filter: blur(8px);
+  background: rgba(10, 12, 18, 0.48);
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .standby-panel {
-  background: rgba(255,255,255,0.94);
-  backdrop-filter: blur(24px);
-  border: 1.5px solid rgba(255,255,255,0.98);
+  position: relative;
+  z-index: 1;
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-strong);
   border-radius: 28px; padding: 24px; max-width: 580px; width: 100%;
   display: flex; flex-direction: column; gap: 16px;
-  box-shadow: 0 24px 56px rgba(76,29,149,0.16);
+  box-shadow: var(--shadow-lg);
 }
 .standby-top   { display: flex; align-items: center; justify-content: space-between; }
 .standby-timer-box { text-align: center; padding: 16px 0 8px; }
@@ -156,8 +145,8 @@
 
 /* ── Vocabulary flashcard ── */
 .vocab-flashcard {
-  background: rgba(237,233,254,0.72);
-  border: 1px solid rgba(124,58,237,0.24);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
   border-radius: 18px; padding: 16px;
 }
 .vocab-word-row  { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -170,22 +159,22 @@
 .swatch-grid { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .swatch-btn  {
   display: flex; align-items: center; gap: 7px; padding: 7px 12px;
-  border-radius: 999px; border: 1.5px solid rgba(167,139,250,0.3);
-  background: rgba(255,255,255,0.86); font-size: 13px; cursor: pointer; transition: 0.15s ease;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--bg-surface); font-size: 13px; cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .swatch-btn.active  { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
 .swatch-dot         { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
 .custom-color-row   { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
 .color-wheel-input  {
   width: 44px; height: 44px; border-radius: 50%;
-  border: 2px solid rgba(255,255,255,0.9); cursor: pointer; padding: 2px; background: none;
+  border: 2px solid var(--bg-surface); cursor: pointer; padding: 2px; background: none;
 }
-.pill-info { background: rgba(56,189,248,0.14); color: #0369a1; }
 
 /* ── Vocabulary modal ── */
-.vocab-modal-panel   { max-width: 680px; max-height: 86vh; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
-.vocab-form-box      { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: rgba(245,243,255,0.75); border: 1px solid rgba(124,58,237,0.16); }
-.vocab-bulk-box      { padding: 14px; border-radius: 14px; background: rgba(240,249,255,0.8); border: 1px solid rgba(56,189,248,0.24); }
+.vocab-modal-panel   { position: relative; z-index: 1; max-width: 680px; max-height: 86vh; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.vocab-form-box      { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 18px; background: var(--bg-elevated); border: 1px solid var(--border); }
+.vocab-bulk-box      { padding: 14px; border-radius: 14px; background: var(--bg-elevated); border: 1px solid var(--border); }
 .vocab-list-scroll   { overflow-y: auto; max-height: 36vh; display: flex; flex-direction: column; gap: 4px; }
 
 /* ── Focus H:M:S drum picker ── */
@@ -220,25 +209,13 @@
 .food-mode-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .food-mode-btn {
   padding: 6px 14px; border-radius: 999px;
-  border: 1.5px solid rgba(167,139,250,0.3); background: rgba(255,255,255,0.86);
-  font-size: 13px; cursor: pointer; transition: 0.15s ease;
+  border: 1px solid var(--border); background: var(--bg-surface);
+  font-size: 13px; cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .food-mode-btn.active {
   background: var(--primary-soft); border-color: var(--primary);
   font-weight: 700; color: var(--primary-ink);
-}
-
-/* ── Dynamic primary button (use CSS var instead of hardcoded hex) ── */
-.btn-primary {
-  background: linear-gradient(135deg, var(--primary, #7c3aed) 0%, var(--primary-hover, #6d28d9) 100%) !important;
-  color: var(--primary-on-fill, #fff) !important;
-}
-.btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--primary-hover, #6d28d9) 0%, var(--primary, #7c3aed) 100%) !important;
-}
-.nav-btn.active {
-  color: var(--primary, #7c3aed) !important;
-  border-bottom-color: var(--primary, #7c3aed) !important;
 }
 
 /* ══════════════════════════════════════════════════════
@@ -248,25 +225,23 @@
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.56);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: fadeIn 0.2s ease-out;
 }
 
 .ant-wardrobe-dialog {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 860px;
   max-height: 90vh;
-  background: var(--surface-elevated, #ffffff);
-  border: 1px solid var(--border-strong, rgba(167, 139, 250, 0.35));
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--border-strong);
   border-radius: 24px;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -275,7 +250,7 @@
 
 .ant-wardrobe-header {
   padding: 16px 20px;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), rgba(99, 102, 241, 0.12));
+  background: var(--bg-elevated);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
@@ -328,11 +303,11 @@
   font-size: 12.5px;
   font-weight: 700;
   border: 1px solid var(--border);
-  background: var(--surface-2);
+  background: var(--bg-elevated);
   color: var(--text);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .ant-wardrobe-tab-btn.active {
@@ -352,17 +327,16 @@
   padding: 14px;
   border-radius: 16px;
   border: 1px solid var(--border);
-  background: var(--surface-2);
+  background: var(--bg-elevated);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .ant-wardrobe-card.equipped {
   border-color: var(--primary);
-  background: rgba(124, 58, 237, 0.14);
-  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.25);
+  background: var(--primary-soft);
 }
 
 .ant-wardrobe-footer {
@@ -401,7 +375,7 @@
 .focus-companion-timer-box {
   padding: 16px;
   border-radius: 18px;
-  background: var(--surface-2);
+  background: var(--bg-elevated);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -409,12 +383,24 @@
   text-align: center;
   position: relative;
   overflow: hidden;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .focus-companion-timer-box.running {
-  border-color: rgba(124, 58, 237, 0.35);
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(6, 182, 212, 0.06));
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ant-marching .ant-leg-front,
+  .ant-marching .ant-leg-back-alt,
+  .ant-marching .ant-leg-mid,
+  .ant-marching .ant-leg-front-alt,
+  .ant-marching .ant-leg-back,
+  .ant-marching .ant-leg-mid-alt,
+  .pulse-ring {
+    animation: none;
+  }
 }
 
 .focus-elapsed-clock {

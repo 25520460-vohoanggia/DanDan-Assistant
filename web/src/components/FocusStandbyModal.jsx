@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, RefreshCw, X, Sparkles, Clock } from 'lucide-react';
+import { BookOpen, RefreshCw, X, Clock } from 'lucide-react';
 import AntNestScene from './AntNestScene';
 
 export default function FocusStandbyModal({
@@ -34,6 +34,15 @@ export default function FocusStandbyModal({
     return () => clearInterval(timer);
   }, [onNextWord]);
 
+  // Đóng nhanh bằng phím Escape
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.key === 'Escape' && onClose) onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const handleManualNext = () => {
     setSecondsLeft(30);
     if (onNextWord) onNextWord();
@@ -41,10 +50,16 @@ export default function FocusStandbyModal({
 
   return (
     <div className="standby-backdrop" role="dialog" aria-modal="true" aria-label="Màn hình chờ Tập trung">
+      <button
+        type="button"
+        className="modal-backdrop-btn"
+        aria-label="Đóng màn hình chờ"
+        onClick={onClose}
+      />
       <div className="standby-panel">
         <div className="standby-top">
           <span className="pill" style={{ background: 'var(--primary-soft)', color: 'var(--primary-ink)' }}>
-            <Sparkles size={12} /> Màn hình chờ Tập trung (Không treo sáng màn hình)
+            Màn hình chờ Tập trung (Không treo sáng màn hình)
           </span>
           <button type="button" className="drawer-close-btn" onClick={onClose} aria-label="Đóng màn hình chờ">
             <X size={16} />
@@ -56,7 +71,7 @@ export default function FocusStandbyModal({
           <div className="vocab-flashcard" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>
-                TỪ VỰNG KHI MỞ MÀN HÌNH (Ngẫu nhiên • {totalWords} từ)
+                Từ vựng ngẫu nhiên ({totalWords} từ)
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span
@@ -65,8 +80,8 @@ export default function FocusStandbyModal({
                     fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: 999,
-                    background: 'rgba(99, 102, 241, 0.12)',
-                    color: 'var(--primary)',
+                    background: 'var(--bg-surface)',
+                    color: 'var(--primary-ink)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: 3
@@ -81,12 +96,12 @@ export default function FocusStandbyModal({
             </div>
 
             {/* Thanh đếm ngược 30s trực quan */}
-            <div style={{ height: 3, background: 'rgba(124, 58, 237, 0.12)', borderRadius: 99, overflow: 'hidden', marginBottom: 10 }}>
+            <div style={{ height: 3, background: 'var(--divider)', borderRadius: 99, overflow: 'hidden', marginBottom: 10 }}>
               <div
                 style={{
                   height: '100%',
                   width: `${(secondsLeft / 30) * 100}%`,
-                  background: 'linear-gradient(90deg, var(--primary), #06b6d4)',
+                  background: 'var(--primary)',
                   transition: 'width 1s linear'
                 }}
               />

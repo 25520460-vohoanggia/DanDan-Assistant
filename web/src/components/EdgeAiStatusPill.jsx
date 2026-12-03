@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ShieldCheck, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, RefreshCw, CheckCircle2, Loader2 } from 'lucide-react';
 import { useEdgeAi } from '../services/edgeAiEngine';
 import { useSound } from './SoundProvider';
 import { SPRINGS } from './MotionPrimitives';
@@ -53,11 +53,11 @@ export default function EdgeAiStatusPill() {
           setOpen((prev) => !prev);
         }}
       >
-        <ShieldCheck size={16} aria-hidden="true" />
-        <span
-          className={`edge-live-dot ${isLoading ? 'is-loading' : ''}`}
-          aria-hidden="true"
-        />
+        {isLoading ? (
+          <Loader2 size={16} className="spin" aria-hidden="true" />
+        ) : (
+          <ShieldCheck size={16} aria-hidden="true" />
+        )}
       </button>
 
       <AnimatePresence>

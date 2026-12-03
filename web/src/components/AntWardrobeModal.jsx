@@ -1,16 +1,25 @@
-import React, { useState } from 'react';
-import { 
-  WARDROBE_CATALOG, 
-  getAntInventory, 
-  unlockItem, 
-  equipItem 
+import React, { useEffect, useState } from 'react';
+import {
+  WARDROBE_CATALOG,
+  getAntInventory,
+  unlockItem,
+  equipItem
 } from '../data/antCustomData';
-import { X, Check } from 'lucide-react';
+import { X, Check, Award } from 'lucide-react';
 
 export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange }) {
   const [activeTab, setActiveTab] = useState('skins');
   const [inventory, setInventory] = useState(() => getAntInventory());
   const [alertMsg, setAlertMsg] = useState(null);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    function onKey(e) {
+      if (e.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -24,7 +33,7 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
     if (res.success) {
       setInventory(res.inv);
       if (onInventoryChange) onInventoryChange(res.inv);
-      setAlertMsg({ type: 'success', text: `🎉 Đã mở khóa: ${item.name}!` });
+      setAlertMsg({ type: 'success', text: `Đã mở khóa: ${item.name}.` });
     } else {
       setAlertMsg({ type: 'error', text: res.message });
     }
@@ -36,7 +45,7 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
     if (res.success) {
       setInventory(res.inv);
       if (onInventoryChange) onInventoryChange(res.inv);
-      setAlertMsg({ type: 'success', text: `✨ Đã trang bị thành công!` });
+      setAlertMsg({ type: 'success', text: 'Đã trang bị thành công.' });
     } else {
       setAlertMsg({ type: 'error', text: res.message });
     }
@@ -53,32 +62,22 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
   const categoryKey = tabCategoryMap[activeTab];
 
   return (
-    <div className="ant-wardrobe-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="ant-wardrobe-dialog" onClick={(e) => e.stopPropagation()}>
+    <div className="ant-wardrobe-backdrop" role="dialog" aria-modal="true" aria-label="Tủ đồ và phụ kiện kiến">
+      <button
+        type="button"
+        className="modal-backdrop-btn"
+        aria-label="Đóng tủ đồ"
+        onClick={onClose}
+      />
+      <div className="ant-wardrobe-dialog">
         {/* Header */}
         <div className="ant-wardrobe-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              background: 'linear-gradient(135deg, #f59e0b, #6366f1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 20
-            }}>
-              👑
-            </div>
+            <Award size={22} style={{ color: 'var(--primary-ink)', flexShrink: 0 }} aria-hidden="true" />
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <strong style={{ fontSize: 16 }}>Tủ Đồ & Phụ Kiện Kiến</strong>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(245, 158, 11, 0.2)', color: '#d97706' }}>
-                  Custom
-                </span>
-              </div>
+              <strong style={{ fontSize: 16 }}>Tủ Đồ &amp; Phụ Kiện Kiến</strong>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
-                Dùng thức ăn tích lũy từ các phiên tập trung để đổi trang phục rực rỡ
+                Dùng thức ăn tích lũy từ các phiên tập trung để đổi trang phục
               </p>
             </div>
           </div>
@@ -90,12 +89,11 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
               gap: 6,
               padding: '6px 12px',
               borderRadius: 999,
-              background: 'rgba(245, 158, 11, 0.15)',
-              border: '1px solid rgba(245, 158, 11, 0.3)'
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border)'
             }}>
-              <span>🌾</span>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>Thức ăn:</span>
-              <strong style={{ fontSize: 13, color: '#d97706' }}>{inventory.totalFoodMg} mg</strong>
+              <strong style={{ fontSize: 13, color: '#b45309' }}>{inventory.totalFoodMg} mg</strong>
             </div>
             <button
               type="button"
@@ -110,14 +108,17 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
 
         {/* Thông báo Alert */}
         {alertMsg && (
-          <div style={{
-            padding: '8px 16px',
-            fontSize: 12,
-            fontWeight: 600,
-            background: alertMsg.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-            color: alertMsg.type === 'success' ? '#059669' : '#dc2626',
-            borderBottom: '1px solid var(--border)'
-          }}>
+          <div
+            role={alertMsg.type === 'error' ? 'alert' : 'status'}
+            style={{
+              padding: '8px 16px',
+              fontSize: 12,
+              fontWeight: 600,
+              background: alertMsg.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+              color: alertMsg.type === 'success' ? '#059669' : '#dc2626',
+              borderBottom: '1px solid var(--border)'
+            }}
+          >
             {alertMsg.text}
           </div>
         )}
@@ -127,7 +128,7 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
           {/* Cột trái: Live Preview nhân vật kiến */}
           <div className="ant-wardrobe-preview">
             <div style={{ textAlign: 'center', width: '100%' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--muted)' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)' }}>
                 Tạo hình hiện tại
               </div>
               <div style={{ fontSize: 15, fontWeight: 800, marginTop: 2, color: 'var(--text)' }}>
@@ -141,13 +142,12 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
               width: 170,
               height: 170,
               borderRadius: 24,
-              background: 'radial-gradient(circle, rgba(124, 58, 237, 0.1) 0%, rgba(245, 158, 11, 0.08) 100%)',
-              border: '1.5px solid var(--border)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              position: 'relative',
-              boxShadow: 'inset 0 2px 10px rgba(0,0,0,0.06)'
+              position: 'relative'
             }}>
               <svg viewBox="0 0 120 120" style={{ width: 130, height: 130 }}>
                 {/* 6 chân */}
@@ -240,10 +240,10 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
             {/* Tabs */}
             <div className="ant-wardrobe-tabs">
               {[
-                { id: 'skins', label: '🐜 Loài Kiến' },
-                { id: 'hats', label: '🎩 Mũ & Nón' },
-                { id: 'outfits', label: '👕 Trang Phục' },
-                { id: 'shoes', label: '👟 Giày Dép' },
+                { id: 'skins', label: 'Loài Kiến' },
+                { id: 'hats', label: 'Mũ & Nón' },
+                { id: 'outfits', label: 'Trang Phục' },
+                { id: 'shoes', label: 'Giày Dép' },
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -272,7 +272,7 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           {item.icon ? (
-                            <span style={{ fontSize: 22 }}>{item.icon}</span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary-ink)' }}>{item.icon}</span>
                           ) : (
                             <div
                               style={{
@@ -289,7 +289,7 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
                               {item.name}
                             </div>
                             {item.badge && (
-                              <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: 'rgba(124, 58, 237, 0.15)', color: 'var(--primary)' }}>
+                              <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: 'var(--primary-soft)', color: 'var(--primary-ink)' }}>
                                 {item.badge}
                               </span>
                             )}
@@ -298,11 +298,11 @@ export default function AntWardrobeModal({ isOpen, onClose, onInventoryChange })
 
                         {isOwned ? (
                           <span style={{ fontSize: 11, fontWeight: 700, color: '#059669', background: 'rgba(16, 185, 129, 0.15)', padding: '2px 7px', borderRadius: 999 }}>
-                            ✓ Đã có
+                            Đã có
                           </span>
                         ) : (
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#d97706', background: 'rgba(245, 158, 11, 0.15)', padding: '2px 7px', borderRadius: 999 }}>
-                            🌾 {item.cost} mg
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#b45309', background: 'rgba(245, 158, 11, 0.15)', padding: '2px 7px', borderRadius: 999 }}>
+                            {item.cost} mg
                           </span>
                         )}
                       </div>

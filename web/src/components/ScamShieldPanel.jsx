@@ -45,6 +45,7 @@ export default function ScamShieldPanel({ initialText = '' }) {
   const [edgeResult, setEdgeResult] = useState(null);
   const [scanningCloud, setScanningCloud] = useState(false);
   const [cloudResult, setCloudResult] = useState(null);
+  const [cloudError, setCloudError] = useState('');
   const [cloudPiiCount, setCloudPiiCount] = useState(0);
 
   useEffect(() => {
@@ -63,6 +64,7 @@ export default function ScamShieldPanel({ initialText = '' }) {
     }
     setScanningEdge(true);
     setCloudResult(null);
+    setCloudError('');
     setCloudPiiCount(0);
     try {
       const res = await edgeAiEngine.analyzeScamOnDevice(clean);
@@ -77,6 +79,7 @@ export default function ScamShieldPanel({ initialText = '' }) {
     const clean = inputText.trim();
     if (!clean || scanningCloud) return;
     setScanningCloud(true);
+    setCloudError('');
     playSound('send');
 
     const pii = edgeAiEngine.redactPii(clean);
@@ -89,9 +92,9 @@ export default function ScamShieldPanel({ initialText = '' }) {
       playSound('nav');
     } catch (err) {
       playSound('warning');
+      setCloudError(err?.message || 'Không thể kết nối máy chủ phân tích chuyên sâu.');
       setCloudResult(
         edgeResult?.matchedArchetype?.advice ||
-          err?.message ||
           'Khuyến nghị: không nhấn liên kết lạ và xác minh trực tiếp trong ứng dụng ngân hàng.'
       );
     } finally {
@@ -137,6 +140,7 @@ export default function ScamShieldPanel({ initialText = '' }) {
           <textarea
             className="textarea"
             data-testid="scam-shield-input"
+            aria-label="Tin nhắn hoặc đường dẫn cần kiểm tra lừa đảo"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder="Dán tin nhắn SMS, Zalo, email hoặc đường dẫn nghi ngờ..."
@@ -194,6 +198,15 @@ export default function ScamShieldPanel({ initialText = '' }) {
             <div className="scam-privacy-line" data-testid="scam-cloud-pii-badge">
               <Lock size={13} />
               <span>Đã ẩn danh {cloudPiiCount} thông tin nhạy cảm trước khi gửi</span>
+            </div>
+          )}
+
+          {cloudError && (
+            <div className="alert alert-danger" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', fontSize: 12.5 }}>
+              <span>{cloudError}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={runCloudDeepCheck} disabled={scanningCloud}>
+                Thử lại
+              </button>
             </div>
           )}
 

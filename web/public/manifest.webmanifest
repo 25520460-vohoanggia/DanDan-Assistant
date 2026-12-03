@@ -1,0 +1,70 @@
+{
+  "id": "/",
+  "name": "DanDan — Trợ lý Cá nhân AI",
+  "short_name": "DanDan",
+  "description": "Trợ lý cá nhân AI hợp nhất lịch trình, ghi chú, email, tài chính và khiên chống lừa đảo tại máy.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait-primary",
+  "background_color": "#F5F6F5",
+  "theme_color": "#F5F6F5",
+  "lang": "vi",
+  "categories": ["productivity", "finance", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/dandan-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Hỏi DanDan",
+      "short_name": "Hỏi DanDan",
+      "description": "Mở nhanh hộp lệnh thông minh DanDan",
+      "url": "/?action=ask",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Khiên chống lừa đảo",
+      "short_name": "Khiên AI",
+      "description": "Quét tin nhắn và đường dẫn nghi ngờ tại máy",
+      "url": "/?tab=finance&sub=scam",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Bản tin sáng",
+      "short_name": "Bản tin",
+      "description": "Xem tóm tắt công nghệ, chứng khoán và tài chính",
+      "url": "/?tab=brief",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

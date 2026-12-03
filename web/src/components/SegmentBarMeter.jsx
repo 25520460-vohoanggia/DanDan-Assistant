@@ -9,12 +9,15 @@ export default function SegmentBarMeter({ percent = 0, segments = 14, label = ''
     clamped > 95 ? 'var(--danger-strong)' : clamped > 80 ? 'var(--warning-strong)' : 'var(--meter-fill)';
 
   return (
-    <div data-testid="segment-bar-meter" aria-label={`${label ? `${label}: ` : ''}${clamped}%`}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }} className="muted mono">
-        <span>0%</span>
-        <span>100%</span>
-      </div>
-      <div className="segment-meter-grid" role="img" aria-label={`${clamped}%`}>
+    <div data-testid="segment-bar-meter">
+      <div
+        className="segment-meter-grid"
+        role="meter"
+        aria-valuenow={clamped}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${label ? `${label}: ` : ''}${clamped}%`}
+      >
         {Array.from({ length: segments }).map((_, idx) => {
           const filled = idx < filledCount;
           return (

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="maskableBase" cx="42%" cy="32%" r="78%">
+      <stop offset="0%" stop-color="#141B33" />
+      <stop offset="60%" stop-color="#0A0D18" />
+      <stop offset="100%" stop-color="#060811" />
+    </radialGradient>
+    <linearGradient id="maskableArc" x1="112" y1="392" x2="404" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="48%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#EC4899" />
+    </linearGradient>
+    <radialGradient id="maskableGlow" cx="56%" cy="56%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#0A0D18" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed solid opaque canvas for Android maskable & iOS apple-touch-icon -->
+  <rect x="0" y="0" width="512" height="512" fill="url(#maskableBase)" />
+  <rect x="0" y="0" width="512" height="512" fill="url(#maskableGlow)" />
+
+  <!-- Monogram + crystal arc scaled inside inner 72% safe zone -->
+  <g transform="translate(71.68, 71.68) scale(0.72)">
+    <path
+      d="M138 354C186 408 290 420 358 360C424 302 426 196 362 142"
+      stroke="url(#maskableArc)"
+      stroke-width="26"
+      stroke-linecap="round"
+    />
+    <path
+      d="M148 158C188 108 264 96 328 124"
+      stroke="#38BDF8"
+      stroke-opacity="0.5"
+      stroke-width="15"
+      stroke-linecap="round"
+    />
+    <path
+      d="M156 138H254C327 138 374 185 374 256C374 327 327 374 254 374H156V138Z"
+      stroke="#F8FAFC"
+      stroke-width="40"
+      stroke-linejoin="round"
+    />
+    <circle cx="246" cy="256" r="29" fill="url(#maskableArc)" />
+    <circle cx="238" cy="248" r="9.5" fill="#FFFFFF" fill-opacity="0.9" />
+  </g>
+</svg>

@@ -1,22 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { 
-  Target, 
-  Play, 
-  Trash2, 
-  Zap, 
-  BookOpen, 
-  Monitor, 
-  Clock, 
-  Shirt, 
-  Sparkles,
-  Award,
+import {
+  Target,
+  Play,
+  BookOpen,
+  Monitor,
+  Clock,
+  Shirt,
   CheckCircle2,
-  RotateCcw,
   Square,
-  History,
-  TrendingUp,
-  Flame
+  History
 } from 'lucide-react';
+import '../focus-styles.css';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useSound } from './SoundProvider';
 import AntNestScene from './AntNestScene';
@@ -273,8 +267,8 @@ export default function FocusSection({ timers: propTimers }) {
               }}
               title="Xem tủ đồ & kho thức ăn của kiến"
             >
-              <span>🌾 Kho: {inventory.totalFoodMg} mg</span>
-              <Shirt size={13} />
+              <span>Kho: {inventory.totalFoodMg} mg</span>
+              <Shirt size={13} strokeWidth={1.85} />
             </button>
             <span
               style={{
@@ -304,6 +298,7 @@ export default function FocusSection({ timers: propTimers }) {
                 type="number"
                 min="0"
                 max="23"
+                aria-label="Giờ tập trung"
                 className="input"
                 style={{ textAlign: 'center', fontSize: 18, fontWeight: 700, paddingRight: 42 }}
                 value={String(hours).padStart(2, '0')}
@@ -321,6 +316,7 @@ export default function FocusSection({ timers: propTimers }) {
                 type="number"
                 min="0"
                 max="59"
+                aria-label="Phút tập trung"
                 className="input"
                 style={{ textAlign: 'center', fontSize: 18, fontWeight: 700, paddingRight: 45 }}
                 value={String(minutes).padStart(2, '0')}
@@ -338,6 +334,7 @@ export default function FocusSection({ timers: propTimers }) {
                 type="number"
                 min="0"
                 max="59"
+                aria-label="Giây tập trung"
                 className="input"
                 style={{ textAlign: 'center', fontSize: 18, fontWeight: 700, paddingRight: 45 }}
                 value={String(seconds).padStart(2, '0')}
@@ -370,10 +367,11 @@ export default function FocusSection({ timers: propTimers }) {
 
         {/* Tên phiên tập trung */}
         <div style={{ marginBottom: 14 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
+          <label htmlFor="focus-session-label" style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', display: 'block', marginBottom: 6 }}>
             Tên phiên tập trung
           </label>
           <input
+            id="focus-session-label"
             className="input"
             placeholder="Tên phiên (vd: Học từ vựng TOEIC, Đọc tài liệu, Viết code...)"
             value={sessionLabel}
@@ -390,7 +388,7 @@ export default function FocusSection({ timers: propTimers }) {
             style={{
               padding: '12px 14px',
               borderRadius: 14,
-              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(99, 102, 241, 0.08))',
+              background: 'var(--warning-soft)',
               border: '1px solid rgba(245, 158, 11, 0.25)',
               display: 'flex',
               alignItems: 'center',
@@ -408,8 +406,10 @@ export default function FocusSection({ timers: propTimers }) {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 24,
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.06)'
+                  fontSize: 13,
+                  fontWeight: 800,
+                  color: 'var(--warning)',
+                  border: '1px solid var(--border)'
                 }}
               >
                 {activeFood.icon}
@@ -499,9 +499,9 @@ export default function FocusSection({ timers: propTimers }) {
             type="button"
             className="btn btn-secondary"
             onClick={() => setWardrobeOpen(true)}
-            style={{ padding: '9px 15px', color: '#6366f1' }}
+            style={{ padding: '9px 15px' }}
           >
-            <Shirt size={15} style={{ marginRight: 5 }} />
+            <Shirt size={15} strokeWidth={1.85} style={{ marginRight: 5 }} />
             Tủ đồ Kiến (Custom)
           </button>
         </div>
@@ -542,7 +542,6 @@ export default function FocusSection({ timers: propTimers }) {
                 gap: 4
               }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: 999, background: topTimer && !isTopCompleted ? '#10b981' : '#94a3b8' }} />
               {topTimer && !isTopCompleted ? 'Đang chạy' : 'Sẵn sàng'}
             </span>
           </div>
@@ -591,7 +590,6 @@ export default function FocusSection({ timers: propTimers }) {
                 </span>
               ) : topTimer ? (
                 <span>
-                  {progress < 0.5 ? '🚀 ' : '🎒 '}
                   {progress < 0.5
                     ? `Kiến đang chạy đến kho (${Math.round(progress * 100)}%)`
                     : `Kiến đang tha mồi về tổ (${Math.round(progress * 100)}%)`}
@@ -673,7 +671,9 @@ export default function FocusSection({ timers: propTimers }) {
                   return (
                     <div key={s.id} className="focus-history-item">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-                        <span style={{ fontSize: 16 }}>{s.foodIcon || '🌾'}</span>
+                        <span className="pill" style={{ fontSize: 10.5, fontWeight: 700, padding: '2px 6px' }}>
+                          {s.foodIcon && !/[\u{1F300}-\u{1FAFF}]/u.test(s.foodIcon) ? s.foodIcon : 'Lv'}
+                        </span>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 600, color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {s.label} ({mins} phút)

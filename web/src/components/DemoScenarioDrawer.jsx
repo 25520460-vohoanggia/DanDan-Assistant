@@ -87,6 +87,7 @@ export default function DemoScenarioDrawer({
   const { play: playSound } = useSound();
   const reduced = useReducedMotion();
   const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState('');
 
   function closeWithSound() {
     playSound('toggleOff');
@@ -95,6 +96,7 @@ export default function DemoScenarioDrawer({
 
   useEffect(() => {
     if (!open) return;
+    setResetError('');
     function onKeyDown(e) {
       if (e.key === 'Escape') {
         playSound('toggleOff');
@@ -107,6 +109,7 @@ export default function DemoScenarioDrawer({
 
   async function handleReset() {
     if (resetting) return;
+    setResetError('');
     setResetting(true);
     try {
       await api.resetDemoWorkspace();
@@ -118,7 +121,9 @@ export default function DemoScenarioDrawer({
       onClose();
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể khôi phục dữ liệu.');
+      const msg = err.message || 'Không thể khôi phục dữ liệu.';
+      setResetError(msg);
+      showError(msg);
     } finally {
       setResetting(false);
     }
@@ -133,15 +138,20 @@ export default function DemoScenarioDrawer({
           role="dialog"
           aria-modal="true"
           aria-label="Kịch bản mẫu"
-          onClick={closeWithSound}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reduced ? 0.01 : 0.2 }}
         >
+          <button
+            type="button"
+            className="modal-backdrop-btn"
+            aria-label="Đóng kịch bản mẫu"
+            onClick={closeWithSound}
+          />
           <motion.aside
             className="drawer-panel"
-            onClick={(e) => e.stopPropagation()}
+            style={{ position: 'relative', zIndex: 1 }}
             initial={reduced ? false : { x: '100%' }}
             animate={{ x: 0 }}
             exit={reduced ? { opacity: 0 } : { x: '100%' }}
@@ -205,7 +215,12 @@ export default function DemoScenarioDrawer({
               })}
             </div>
 
-            <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid var(--divider)' }}>
+            <div style={{ marginTop: 'auto', paddingTop: 14, borderTop: '1px solid var(--divider)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {resetError && (
+                <div className="alert alert-danger" role="alert" style={{ padding: '10px 12px', fontSize: 12.5 }}>
+                  <span>{resetError}</span>
+                </div>
+              )}
               <motion.button
                 type="button"
                 className="btn btn-ghost"

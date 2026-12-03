@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { 
   BookOpen, 
   Plus, 
@@ -7,7 +7,6 @@ import {
   Trash2, 
   Edit3, 
   X, 
-  Sparkles, 
   CheckCircle2,
   Tag
 } from 'lucide-react';
@@ -44,6 +43,15 @@ export default function VocabularyManagerModal({
   const [exampleInput, setExampleInput] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuccessMsg, setAiSuccessMsg] = useState(null);
+  const [aiError, setAiError] = useState('');
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.key === 'Escape' && onClose) onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const allTopics = useMemo(() => getAllTopics(words), [words]);
 
@@ -108,23 +116,29 @@ export default function VocabularyManagerModal({
   function handleAiAutoEnrich() {
     const raw = wordInput.trim();
     if (!raw) {
-      alert('Vui lòng nhập từ tiếng Anh trước khi bấm AI hoàn thiện!');
+      setAiError('Vui lòng nhập từ tiếng Anh trước khi tự động điền.');
       return;
     }
+    setAiError('');
     setAiLoading(true);
 
     setTimeout(() => {
-      const enriched = aiAutoEnrichWord(raw);
-      setTopicInput(enriched.topic);
-      setPosInput(enriched.pos);
-      setIpaInput(enriched.ipa);
-      if (!meaningInput.trim()) {
-        setMeaningInput(enriched.meaning);
+      try {
+        const enriched = aiAutoEnrichWord(raw);
+        setTopicInput(enriched.topic);
+        setPosInput(enriched.pos);
+        setIpaInput(enriched.ipa);
+        if (!meaningInput.trim()) {
+          setMeaningInput(enriched.meaning);
+        }
+        setExampleInput(enriched.example);
+        setAiSuccessMsg(`Đã tự phân loại chủ đề "${enriched.topic}", phiên âm IPA và câu ví dụ.`);
+        setTimeout(() => setAiSuccessMsg(null), 4000);
+      } catch (err) {
+        setAiError(err?.message || 'Không thể phân tích từ vựng lúc này.');
+      } finally {
+        setAiLoading(false);
       }
-      setExampleInput(enriched.example);
-      setAiLoading(false);
-      setAiSuccessMsg(`✨ AI đã tự phân loại chủ đề "${enriched.topic}", phiên âm IPA và câu ví dụ!`);
-      setTimeout(() => setAiSuccessMsg(null), 4000);
     }, 250);
   }
 
@@ -186,22 +200,26 @@ export default function VocabularyManagerModal({
 
   return (
     <div className="standby-backdrop" role="dialog" aria-modal="true" aria-label="Kho từ vựng tiếng Anh TOEIC">
+      <button
+        type="button"
+        className="modal-backdrop-btn"
+        aria-label="Đóng kho từ vựng"
+        onClick={onClose}
+      />
       <div className="standby-panel vocab-modal-panel max-w-4xl" style={{ maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}>
         {/* Header */}
         <div className="card-title" style={{ marginBottom: 8, paddingBottom: 8, borderBottom: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 36, height: 36, borderRadius: 12, background: 'linear-gradient(135deg, #6366f1, #8b5cf6)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-              <BookOpen size={20} />
-            </div>
+            <BookOpen size={20} style={{ color: 'var(--primary-ink)', flexShrink: 0 }} aria-hidden="true" />
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <strong style={{ fontSize: 16 }}>Kho từ vựng TOEIC 600+</strong>
-                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'rgba(99, 102, 241, 0.14)', color: '#6366f1' }}>
+                <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--primary-soft)', color: 'var(--primary-ink)' }}>
                   {words.length} từ
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
-                Chuẩn 5 chủ đề cốt lõi · AI tự động phân loại chủ đề, phiên âm & ví dụ
+                5 chủ đề cốt lõi · Tự động phân loại chủ đề, phiên âm &amp; ví dụ
               </p>
             </div>
           </div>
@@ -210,7 +228,7 @@ export default function VocabularyManagerModal({
           </button>
         </div>
 
-        {/* Lọc theo chủ đề - ĐÃ BỎ BỚT 1 CÁI "TẤT CẢ" VÀ HỖ TRỢ THÊM CHỦ ĐỀ MỚI */}
+        {/* Lọc theo chủ đề */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
           {['Tất cả', ...allTopics].map((topic) => {
             const active = selectedTopic === topic;
@@ -252,6 +270,7 @@ export default function VocabularyManagerModal({
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <input
                 className="input"
+                aria-label="Tên chủ đề mới"
                 placeholder="Tên chủ đề mới..."
                 value={newTopicName}
                 onChange={(e) => setNewTopicName(e.target.value)}
@@ -278,19 +297,28 @@ export default function VocabularyManagerModal({
               <button
                 type="button"
                 className="btn btn-secondary"
+                aria-label="Hủy thêm chủ đề"
                 style={{ fontSize: 11.5, padding: '3px 6px', height: 28 }}
                 onClick={() => setShowAddTopic(false)}
               >
-                ✕
+                <X size={13} />
               </button>
             </div>
           )}
         </div>
 
-        {/* Form thêm / sửa từ vựng có hỗ trợ AI Auto-enrich */}
+        {/* Form thêm / sửa từ vựng */}
         <form onSubmit={handleSaveSingle} className="vocab-form-box" style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 14 }}>
+          {aiError && (
+            <div className="alert alert-danger" role="alert" style={{ marginBottom: 8, padding: '6px 12px', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <span>{aiError}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleAiAutoEnrich}>
+                Thử lại
+              </button>
+            </div>
+          )}
           {aiSuccessMsg && (
-            <div style={{ marginBottom: 8, padding: '6px 12px', borderRadius: 8, background: 'rgba(16, 185, 129, 0.12)', color: '#059669', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div role="status" style={{ marginBottom: 8, padding: '6px 12px', borderRadius: 8, background: 'rgba(16, 185, 129, 0.12)', color: '#059669', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
               <CheckCircle2 size={14} />
               <span>{aiSuccessMsg}</span>
             </div>
@@ -299,6 +327,7 @@ export default function VocabularyManagerModal({
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.3fr 1fr auto', gap: 8, marginBottom: 8 }}>
             <input
               className="input"
+              aria-label="Từ tiếng Anh"
               placeholder="Nhập từ tiếng Anh (vd: negotiate, budget, invoice...)"
               value={wordInput}
               onChange={(e) => setWordInput(e.target.value)}
@@ -306,6 +335,7 @@ export default function VocabularyManagerModal({
             />
             <select
               className="select"
+              aria-label="Chủ đề từ vựng"
               value={topicInput}
               onChange={(e) => setTopicInput(e.target.value)}
             >
@@ -316,6 +346,7 @@ export default function VocabularyManagerModal({
             </select>
             <select
               className="select"
+              aria-label="Từ loại"
               value={posInput}
               onChange={(e) => setPosInput(e.target.value)}
             >
@@ -330,17 +361,13 @@ export default function VocabularyManagerModal({
               onClick={handleAiAutoEnrich}
               disabled={aiLoading || !wordInput.trim()}
               style={{
-                background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(236, 72, 153, 0.15))',
-                border: '1px solid rgba(99, 102, 241, 0.3)',
-                color: '#6366f1',
                 fontWeight: 700,
                 fontSize: 12.5,
                 whiteSpace: 'nowrap'
               }}
-              title="AI tự động phân loại chủ đề, điền phiên âm IPA, nghĩa và câu ví dụ"
+              title="Tự động phân loại chủ đề, điền phiên âm IPA, nghĩa và câu ví dụ"
             >
-              <Sparkles size={14} style={{ marginRight: 4 }} />
-              {aiLoading ? 'Đang phân tích...' : '🤖 AI Hoàn thiện'}
+              {aiLoading ? 'Đang phân tích...' : 'Tự động điền'}
             </button>
           </div>
 
@@ -348,11 +375,12 @@ export default function VocabularyManagerModal({
             <div style={{ marginBottom: 8 }}>
               <input
                 className="input"
+                aria-label="Tên chủ đề tùy chỉnh"
                 placeholder="Nhập tên chủ đề mới của bạn (vd: Logistics, Xuất nhập khẩu, Marketing...)"
                 value={customTopicInput}
                 onChange={(e) => setCustomTopicInput(e.target.value)}
                 required
-                style={{ borderColor: 'var(--primary)', background: 'rgba(124, 58, 237, 0.05)' }}
+                style={{ borderColor: 'var(--primary)' }}
               />
             </div>
           )}
@@ -360,12 +388,14 @@ export default function VocabularyManagerModal({
           <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 2fr', gap: 8, marginBottom: 8 }}>
             <input
               className="input"
+              aria-label="Phiên âm IPA"
               placeholder="Phiên âm IPA (vd: /nɪˈɡoʊ.ʃi.eɪt/)"
               value={ipaInput}
               onChange={(e) => setIpaInput(e.target.value)}
             />
             <input
               className="input"
+              aria-label="Nghĩa tiếng Việt"
               placeholder="Nghĩa tiếng Việt (vd: đàm phán, thương lượng)"
               value={meaningInput}
               onChange={(e) => setMeaningInput(e.target.value)}
@@ -375,6 +405,7 @@ export default function VocabularyManagerModal({
 
           <input
             className="input"
+            aria-label="Câu ví dụ tiếng Anh"
             placeholder="Câu ví dụ thực tế (vd: They negotiated a new contract with suppliers.)"
             value={exampleInput}
             onChange={(e) => setExampleInput(e.target.value)}
@@ -411,6 +442,7 @@ export default function VocabularyManagerModal({
           />
           <input
             className="input"
+            aria-label="Tìm kiếm từ vựng"
             style={{ paddingLeft: 32 }}
             value={search}
             onChange={(e) => setSearch(e.target.value)}

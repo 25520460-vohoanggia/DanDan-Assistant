@@ -86,7 +86,6 @@ export function SpotlightCard({
   children,
   className = 'card',
   style,
-  hoverLift = -2,
   as = 'div',
   ...rest
 }) {
@@ -107,8 +106,6 @@ export function SpotlightCard({
       className={`${className} spotlight-card`.trim()}
       style={style}
       onPointerMove={handlePointerMove}
-      whileHover={reduced ? undefined : { y: hoverLift }}
-      transition={SPRINGS.snappy}
       {...rest}
     >
       {children}
@@ -216,23 +213,11 @@ export function EmptyStateCard({
   onAction,
   className = ''
 }) {
-  const reduced = useReducedMotion();
   return (
     <div className={`empty-state-box ${className}`.trim()}>
-      <motion.div
-        className="empty-state-halo"
-        animate={
-          reduced
-            ? undefined
-            : {
-                scale: [1, 1.07, 1],
-                opacity: [0.78, 1, 0.78]
-              }
-        }
-        transition={{ repeat: Infinity, duration: 2.8, ease: 'easeInOut' }}
-      >
+      <div className="empty-state-halo" aria-hidden="true">
         {Icon && <Icon size={20} />}
-      </motion.div>
+      </div>
       <div style={{ fontWeight: 600, fontSize: 14 }}>{title}</div>
       {hint && (
         <div className="muted" style={{ fontSize: 12.5, maxWidth: 320 }}>

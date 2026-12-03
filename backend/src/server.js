@@ -32,7 +32,19 @@ try {
       }
 
       if (fs.existsSync(distIndexPath)) {
-        expressApp.use(express.static(distDir));
+        expressApp.use(
+          express.static(distDir, {
+            setHeaders(res, filePath) {
+              if (filePath.endsWith('sw.js')) {
+                res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+                res.setHeader('Service-Worker-Allowed', '/');
+              } else if (filePath.endsWith('manifest.webmanifest')) {
+                res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+                res.setHeader('Cache-Control', 'public, max-age=3600');
+              }
+            }
+          })
+        );
         expressApp.get('*', (_req, res) => {
           res.sendFile(distIndexPath);
         });

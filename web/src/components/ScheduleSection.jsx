@@ -125,6 +125,7 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
             </select>
             <select
               className="select"
+              aria-label="Lọc lịch hẹn theo nhóm"
               style={{ width: 140, padding: '6px 10px', fontSize: 13 }}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
@@ -139,18 +140,19 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
         )}
       </div>
 
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
 
       <form onSubmit={handleCreate} style={{ display: 'grid', gap: 10, marginBottom: 16 }}>
         <div className="grid-2" style={{ gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 10 }}>
           <input
             className="input"
+            aria-label="Tên lịch hẹn"
             placeholder="Tên lịch hẹn (VD: Họp đồ án)"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
           />
-          <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select className="select" aria-label="Nhóm lịch hẹn" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="personal">Cá nhân</option>
             <option value="work">Công việc</option>
             <option value="health">Sức khỏe</option>
@@ -161,6 +163,7 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, alignItems: 'center' }}>
           <input
             type="date"
+            aria-label="Ngày hẹn"
             className="input mono"
             value={dateStr}
             onChange={(e) => setDateStr(e.target.value)}
@@ -168,12 +171,13 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
           />
           <input
             type="time"
+            aria-label="Giờ hẹn"
             className="input mono"
             value={timeStr}
             onChange={(e) => setTimeStr(e.target.value)}
             required
           />
-          <select className="select" value={priority} onChange={(e) => setPriority(e.target.value)}>
+          <select className="select" aria-label="Mức độ ưu tiên" value={priority} onChange={(e) => setPriority(e.target.value)}>
             {PRIORITY_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>{opt.label}</option>
             ))}
@@ -187,12 +191,14 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 150px', gap: 10 }}>
             <input
               className="input"
+              aria-label="Ghi chú thêm cho lịch hẹn"
               placeholder="Ghi chú thêm (tùy chọn)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
             <select
               className="select"
+              aria-label="Thời gian nhắc trước"
               value={reminderMinutes}
               onChange={(e) => setReminderMinutes(Number(e.target.value))}
             >

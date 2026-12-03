@@ -88,12 +88,19 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
   }
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      {error && <div className="error-box">{error}</div>}
-      {message && <div className="success-box">{message}</div>}
+    <div style={{ display: 'grid', gap: 18 }}>
+      {error && (
+        <div className="error-box" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <span>{error}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={loadStatus}>
+            <RefreshCw size={13} /> Thử lại
+          </button>
+        </div>
+      )}
+      {message && <div className="success-box" role="status">{message}</div>}
 
-      <div className="card">
-        <div className="card-title">
+      <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="card-title" style={{ marginBottom: 0 }}>
           <span>Đồng bộ Google Calendar (OAuth 2.0)</span>
           <span className={`pill ${status?.connected ? 'pill-personal' : 'pill-promo'}`}>
             {status?.connected ? 'Đã kết nối' : 'Chưa kết nối'}
@@ -106,15 +113,15 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {!status?.connected ? (
-            <button className="btn btn-primary" onClick={handleConnectGoogle}>
+            <button type="button" className="btn btn-primary" onClick={handleConnectGoogle}>
               <Link2 size={16} /> Kết nối Google Calendar
             </button>
           ) : (
             <>
-              <button className="btn btn-primary" onClick={handleSyncGoogle} disabled={loading}>
+              <button type="button" className="btn btn-primary" onClick={handleSyncGoogle} disabled={loading}>
                 <RefreshCw size={16} /> {loading ? 'Đang đồng bộ...' : 'Đồng bộ ngay'}
               </button>
-              <button className="btn btn-danger" onClick={handleDisconnect}>
+              <button type="button" className="btn btn-danger" onClick={handleDisconnect}>
                 <Unlink size={16} /> Ngắt kết nối
               </button>
             </>
@@ -122,27 +129,28 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
         </div>
 
         {status && !status.googleOAuthConfigured && (
-          <div className="muted" style={{ marginTop: 12, color: 'var(--warning)' }}>
+          <div className="muted" style={{ marginTop: 4, color: 'var(--warning)' }}>
             Gợi ý: Để dùng OAuth 2 chiều, điền <code>GOOGLE_CLIENT_ID</code> & <code>GOOGLE_CLIENT_SECRET</code> vào <code>backend/.env</code>. Trong lúc chưa cấu hình, bạn vẫn có thể xuất/nhập file <code>.ics</code> chuẩn Google Calendar ở bên dưới.
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="card">
+      <section style={{ borderTop: '1px solid var(--divider)', paddingTop: 18 }}>
         <div className="card-title">Xuất / Nhập nhanh chuẩn iCalendar (.ics)</div>
         <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-          <button className="btn btn-secondary" onClick={handleExportIcs}>
+          <button type="button" className="btn btn-secondary" onClick={handleExportIcs}>
             <Download size={16} /> Tải file .ics (nhập vào Google Calendar)
           </button>
           <label className="btn btn-secondary" style={{ cursor: 'pointer' }}>
             <Upload size={16} /> Chọn file .ics từ máy tính
-            <input type="file" accept=".ics,text/calendar" hidden onChange={handleFileUpload} />
+            <input type="file" accept=".ics,text/calendar" aria-label="Chọn file .ics từ máy tính" hidden onChange={handleFileUpload} />
           </label>
         </div>
 
         <form onSubmit={handleImportIcs}>
           <textarea
             className="textarea"
+            aria-label="Nội dung tệp lịch iCalendar (.ics)"
             rows={5}
             placeholder="Hoặc dán nội dung file .ics xuất từ Google Calendar vào đây..."
             value={icsText}
@@ -152,7 +160,7 @@ export default function CalendarSyncSection({ onSchedulesUpdated }) {
             Nhập sự kiện vào lịch trình
           </button>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

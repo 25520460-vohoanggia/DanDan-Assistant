@@ -82,6 +82,7 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
   const [askQuestion, setAskQuestion] = useState('');
   const [askingAi, setAskingAi] = useState(false);
   const [askAnswer, setAskAnswer] = useState(null);
+  const [askError, setAskError] = useState('');
   const [edgeRagResult, setEdgeRagResult] = useState(null);
 
   const filteredNotes = useMemo(() => {
@@ -132,11 +133,11 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
     workspace?.deleteNote(note);
   }
 
-  async function handleAskNotes(e) {
-    e.preventDefault();
+  async function askNotesQuery() {
     const cleanQ = askQuestion.trim();
     if (askingAi || !cleanQ) return;
     setAskingAi(true);
+    setAskError('');
     playSound('send');
 
     // Run Local Vector RAG immediately (<15ms on-device) before Cloud request
@@ -175,11 +176,18 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
         playSound('nav');
       } else {
         playSound('warning');
-        showError(err.message || 'Không thể hỏi từ ghi chú.');
+        const msg = err.message || 'Không thể hỏi từ ghi chú.';
+        setAskError(msg);
+        showError(msg);
       }
     } finally {
       setAskingAi(false);
     }
+  }
+
+  async function handleAskNotes(e) {
+    e.preventDefault();
+    await askNotesQuery();
   }
 
   const matchedIds = new Set([
@@ -253,6 +261,7 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
                 type="text"
                 className="input"
                 data-testid="notes-ask-input"
+                aria-label="Câu hỏi tìm trong ghi chú"
                 value={askQuestion}
                 onChange={(e) => setAskQuestion(e.target.value)}
                 placeholder="VD: Hạn đóng tiền điện hoặc Wi-Fi phòng trọ..."
@@ -288,6 +297,19 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {askError && (
+              <div
+                className="alert alert-danger"
+                role="alert"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
+              >
+                <span>{askError}</span>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={askNotesQuery} disabled={askingAi}>
+                  Thử lại
+                </button>
               </div>
             )}
 
@@ -342,6 +364,7 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
                 <input
                   type="search"
                   className="input"
+                  aria-label="Tìm kiếm ghi chú"
                   value={searchText}
                   onChange={(e) => {
                     setSearchText(e.target.value);
@@ -574,21 +597,25 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
           role="dialog"
           aria-modal="true"
           aria-label="Ghi chú mới"
-          onClick={() => setNewModalOpen(false)}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: reduced ? 0.01 : 0.18 }}
         >
+          <button
+            type="button"
+            className="modal-backdrop-btn"
+            aria-label="Đóng hộp thoại ghi chú mới"
+            onClick={() => setNewModalOpen(false)}
+          />
           <motion.form
             className="modal-card"
-            onClick={(e) => e.stopPropagation()}
             onSubmit={handleCreateNote}
             initial={reduced ? false : { opacity: 0, scale: 0.94, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: 10 }}
             transition={SPRINGS.fluid}
-            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="editorial-heading" style={{ fontSize: 20 }}>Ghi chú mới</h2>

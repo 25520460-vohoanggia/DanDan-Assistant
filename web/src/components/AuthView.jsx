@@ -6,12 +6,15 @@ import {
   StickyNote,
   ArrowRight,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Download
 } from 'lucide-react';
 import { api, setToken } from '../api';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
-import { DanDanMark, SlidingPill, SpringButton, SPRINGS } from './MotionPrimitives';
+import { SlidingPill, SpringButton, SPRINGS } from './MotionPrimitives';
+import { usePwaInstall } from '../lib/pwa';
+import PwaInstallSheet from './PwaInstallSheet';
 
 const CITY_OPTIONS = [
   'Ho Chi Minh',
@@ -41,6 +44,16 @@ export default function AuthView({ onAuthSuccess }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pwaSheetOpen, setPwaSheetOpen] = useState(false);
+  const { canInstall, triggerInstall } = usePwaInstall();
+
+  async function handlePwaInstallClick() {
+    playSound('tap');
+    const res = await triggerInstall();
+    if (res?.mode === 'ios') {
+      setPwaSheetOpen(true);
+    }
+  }
 
   async function handleGuestEntry() {
     if (loadingGuest || submitting) return;
@@ -129,7 +142,7 @@ export default function AuthView({ onAuthSuccess }) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div className="brand-mark" aria-hidden="true">
-                  <DanDanMark size={18} />
+                  <img src="/icons/dandan-icon.svg" alt="" className="brand-icon-img" />
                 </div>
                 <span className="brand-title" style={{ fontSize: 19 }}>
                   DanDan
@@ -176,8 +189,21 @@ export default function AuthView({ onAuthSuccess }) {
               <span>{loadingGuest ? 'Đang khởi tạo...' : 'Trải nghiệm ngay'}</span>
               {!loadingGuest && <ArrowRight size={17} />}
             </SpringButton>
-            <div className="muted" style={{ fontSize: 12.5, textAlign: 'center' }}>
-              Dùng thử ngay · Không cần đăng ký
+            <div className="muted" style={{ fontSize: 12.5, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span>Dùng thử ngay · Không cần đăng ký</span>
+              {canInstall && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  data-testid="auth-pwa-install-btn"
+                  data-sound="none"
+                  onClick={handlePwaInstallClick}
+                  style={{ minHeight: 32, padding: '0 10px', fontSize: 12 }}
+                >
+                  <Download size={13} aria-hidden="true" />
+                  <span>Cài ứng dụng</span>
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -342,6 +368,7 @@ export default function AuthView({ onAuthSuccess }) {
           </form>
         </section>
       </motion.div>
+      <PwaInstallSheet open={pwaSheetOpen} onClose={() => setPwaSheetOpen(false)} />
     </main>
   );
 }

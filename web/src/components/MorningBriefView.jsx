@@ -25,12 +25,6 @@ const CATEGORY_TABS = [
   { id: 'Fintech & Thanh toán', label: 'Fintech' }
 ];
 
-const SENTIMENT_DOT_CLASS = {
-  'Tích cực': 'is-positive',
-  'Thận trọng': 'is-caution',
-  'Trung lập': 'is-neutral'
-};
-
 function formatVietnameseDateShort() {
   try {
     const raw = new Intl.DateTimeFormat('vi-VN', {
@@ -52,6 +46,7 @@ export default function MorningBriefView() {
 
   const brief = workspace?.morningBrief || null;
   const [loading, setLoading] = useState(!brief);
+  const [briefError, setBriefError] = useState('');
   const [synthesizing, setSynthesizing] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('Tất cả');
   const [speaking, setSpeaking] = useState(false);
@@ -84,12 +79,16 @@ export default function MorningBriefView() {
     async function bootBrief() {
       if (brief) {
         setLoading(false);
+        setBriefError('');
         return;
       }
+      setBriefError('');
       try {
         await workspace?.loadMorningBrief?.();
-      } catch {
-        // Error surfaced nicely in empty fallback state
+      } catch (err) {
+        if (!cancelled) {
+          setBriefError(err?.message || 'Không thể tải bản tin sáng lúc này. Kiểm tra kết nối và thử lại.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -193,9 +192,28 @@ export default function MorningBriefView() {
     await workspace?.updateWatchlist?.(next);
   }
 
+  async function retryLoadBrief() {
+    setBriefError('');
+    setLoading(true);
+    try {
+      await workspace?.loadMorningBrief?.();
+    } catch (err) {
+      const msg = err?.message || 'Không thể tải bản tin sáng lúc này. Kiểm tra kết nối và thử lại.';
+      setBriefError(msg);
+      showError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleResynthesize() {
     if (synthesizing) return;
+    if (!brief) {
+      await retryLoadBrief();
+      return;
+    }
     setSynthesizing(true);
+    setBriefError('');
     playSound('send');
     try {
       const res = await api.synthesizeMorningBrief({
@@ -213,7 +231,9 @@ export default function MorningBriefView() {
       showSuccess('Đã cập nhật bản tin sáng.');
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể cập nhật bản tin.');
+      const msg = err.message || 'Không thể cập nhật bản tin.';
+      setBriefError(msg);
+      showError(msg);
     } finally {
       setSynthesizing(false);
     }
@@ -302,6 +322,24 @@ export default function MorningBriefView() {
         {loading ? (
           <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0' }}>
             <Loader2 size={15} className="spin" /> Đang tải bản tin...
+          </div>
+        ) : briefError ? (
+          <div
+            className="alert alert-danger"
+            role="alert"
+            data-testid="morning-brief-error"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
+          >
+            <span>{briefError}</span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              data-testid="morning-brief-retry"
+              onClick={handleResynthesize}
+              disabled={synthesizing || loading}
+            >
+              <RefreshCw size={14} className={synthesizing ? 'spin' : ''} /> Thử lại
+            </button>
           </div>
         ) : (
           <ul className="brief-digest-list" data-testid="brief-digest-bullets">
@@ -399,7 +437,6 @@ export default function MorningBriefView() {
         {rankedArticles.map((article, idx) => {
           const score = Number(edgeScores[article.id] || 0);
           const showScore = score > 0.5;
-          const dotClass = SENTIMENT_DOT_CLASS[article.sentiment] || 'is-neutral';
           return (
             <StaggerItem key={article.id}>
               <motion.article
@@ -411,10 +448,7 @@ export default function MorningBriefView() {
                   <div className="brief-article-source-line">
                     <span className="brief-meta-source">{article.source}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="brief-meta-sentiment">
-                      <span className={`semantic-dot ${dotClass}`} aria-hidden="true" />
-                      <span>{article.sentiment}</span>
-                    </span>
+                    <span className="brief-meta-sentiment">{article.sentiment}</span>
                   </div>
                   {showScore && (
                     <span className="muted mono brief-relevance-text">

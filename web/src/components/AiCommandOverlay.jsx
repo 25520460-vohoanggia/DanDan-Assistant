@@ -76,6 +76,7 @@ export default function AiCommandOverlay({
   const [spawning, setSpawning] = useState(false);
   const [lastPiiRedaction, setLastPiiRedaction] = useState(null);
   const [edgeRagMatches, setEdgeRagMatches] = useState([]);
+  const [commandError, setCommandError] = useState('');
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
   const prevOpenRef = useRef(false);
@@ -98,6 +99,7 @@ export default function AiCommandOverlay({
     setInputText('');
     setLastPiiRedaction(null);
     setEdgeRagMatches([]);
+    setCommandError('');
   }
 
   useEffect(() => {
@@ -166,14 +168,6 @@ export default function AiCommandOverlay({
       .map(([label, value]) => ({ label, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
-    if (list.length === 0) {
-      return [
-        { label: 'Hóa đơn', value: 420000 },
-        { label: 'Mua sắm', value: 280000 },
-        { label: 'Di chuyển', value: 120000 },
-        { label: 'Ăn uống', value: 110000 }
-      ];
-    }
     return list;
   }, [transactions]);
 
@@ -187,6 +181,7 @@ export default function AiCommandOverlay({
     const piiResult = edgeAiEngine.redactPii(clean);
     setLastPiiRedaction(piiResult.count > 0 ? piiResult : null);
     setEdgeRagMatches([]);
+    setCommandError('');
 
     setUserPrompt(clean);
     setPhase('active');
@@ -215,7 +210,9 @@ export default function AiCommandOverlay({
       playSound(hasAlert ? 'warning' : 'nav');
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể phân tích yêu cầu.');
+      const msg = err.message || 'Không thể phân tích yêu cầu lúc này.';
+      setCommandError(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }
@@ -251,7 +248,9 @@ export default function AiCommandOverlay({
       onClose();
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể lưu đề xuất.');
+      const msg = err.message || 'Không thể lưu đề xuất.';
+      setCommandError(msg);
+      showError(msg);
     } finally {
       setExecuting(false);
     }
@@ -583,6 +582,33 @@ export default function AiCommandOverlay({
                           </motion.div>
                         )}
 
+                        {commandError && (
+                          <div
+                            role="alert"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 10,
+                              padding: '10px 12px',
+                              borderRadius: 14,
+                              background: 'rgba(244,63,94,0.14)',
+                              border: '1px solid rgba(251,113,133,0.32)',
+                              color: '#FECDD3',
+                              fontSize: 13
+                            }}
+                          >
+                            <span>{commandError}</span>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => submitPrompt(userPrompt, showChart)}
+                            >
+                              <RotateCcw size={13} /> Thử lại
+                            </button>
+                          </div>
+                        )}
+
                         {showChart && (
                           <motion.div
                             className="orb-chart-card"
@@ -595,45 +621,51 @@ export default function AiCommandOverlay({
                               <span>Chi tiêu theo nhóm</span>
                               <AnimatedNumber
                                 className="mono"
-                                value={financeSummary?.totalExpense || 930000}
+                                value={Number(financeSummary?.totalExpense ?? 0)}
                                 formatter={formatVnd}
                               />
                             </div>
-                            <div className="orb-bars-row">
-                              {spendingBars.map((bar, idx) => {
-                                const heightPct = Math.max(22, Math.round((bar.value / maxBar) * 100));
-                                const isLit = idx === activeBarIdx;
-                                return (
-                                  <button
-                                    key={bar.label}
-                                    type="button"
-                                    className={`orb-bar-col ${isLit ? 'lit' : ''}`}
-                                    data-testid={`orb-bar-${idx}`}
-                                    onMouseEnter={() => setActiveBarIdx(idx)}
-                                    onClick={() => setActiveBarIdx(idx)}
-                                  >
-                                    <span className="orb-bar-tooltip">{formatShortK(bar.value)}</span>
-                                    <motion.div
-                                      className="orb-bar-fill"
-                                      initial={reduced ? false : { scaleY: 0.15, opacity: 0 }}
-                                      animate={{ scaleY: 1, opacity: 1 }}
-                                      transition={
-                                        reduced
-                                          ? { duration: 0.01 }
-                                          : { type: 'spring', stiffness: 320, damping: 24, delay: idx * 0.045 }
-                                      }
-                                      style={{
-                                        height: `${Math.round(heightPct * 0.72)}%`,
-                                        transformOrigin: 'bottom center'
-                                      }}
-                                    />
-                                    <span style={{ fontSize: 10.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
-                                      {bar.label}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
+                            {spendingBars.length === 0 ? (
+                              <div style={{ fontSize: 12.5, color: '#94A3B8', padding: '12px 0' }}>
+                                Chưa có giao dịch chi tiêu trong tuần.
+                              </div>
+                            ) : (
+                              <div className="orb-bars-row">
+                                {spendingBars.map((bar, idx) => {
+                                  const heightPct = Math.max(22, Math.round((bar.value / maxBar) * 100));
+                                  const isLit = idx === activeBarIdx;
+                                  return (
+                                    <button
+                                      key={bar.label}
+                                      type="button"
+                                      className={`orb-bar-col ${isLit ? 'lit' : ''}`}
+                                      data-testid={`orb-bar-${idx}`}
+                                      onMouseEnter={() => setActiveBarIdx(idx)}
+                                      onClick={() => setActiveBarIdx(idx)}
+                                    >
+                                      <span className="orb-bar-tooltip">{formatShortK(bar.value)}</span>
+                                      <motion.div
+                                        className="orb-bar-fill"
+                                        initial={reduced ? false : { scaleY: 0.15, opacity: 0 }}
+                                        animate={{ scaleY: 1, opacity: 1 }}
+                                        transition={
+                                          reduced
+                                            ? { duration: 0.01 }
+                                            : { type: 'spring', stiffness: 320, damping: 24, delay: idx * 0.045 }
+                                        }
+                                        style={{
+                                          height: `${Math.round(heightPct * 0.72)}%`,
+                                          transformOrigin: 'bottom center'
+                                        }}
+                                      />
+                                      <span style={{ fontSize: 10.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
+                                        {bar.label}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
                           </motion.div>
                         )}
 
@@ -735,6 +767,7 @@ export default function AiCommandOverlay({
                   type="text"
                   className="composer-pill-input"
                   data-testid="orb-input"
+                  aria-label="Nhập yêu cầu cho DanDan"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Nhắn cho DanDan hoặc dán ảnh biên lai..."

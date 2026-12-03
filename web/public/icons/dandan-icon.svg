@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="obsidianBase" cx="35%" cy="25%" r="85%">
+      <stop offset="0%" stop-color="#141B33" />
+      <stop offset="55%" stop-color="#0A0D18" />
+      <stop offset="100%" stop-color="#060811" />
+    </radialGradient>
+    <linearGradient id="crystalArc" x1="112" y1="392" x2="404" y2="124" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="48%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#EC4899" />
+    </linearGradient>
+    <linearGradient id="specularRim" x1="88" y1="64" x2="424" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#EC4899" stop-opacity="0.18" />
+    </linearGradient>
+    <radialGradient id="ambientGlow" cx="62%" cy="60%" r="48%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#0A0D18" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Deep obsidian-sapphire squircle -->
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#obsidianBase)" />
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#ambientGlow)" />
+  <rect x="6" y="6" width="500" height="500" rx="110" stroke="url(#specularRim)" stroke-width="3" />
+
+  <!-- Subtle optical specular glass highlight -->
+  <path
+    d="M114 48C186 24 316 24 398 54"
+    stroke="#FFFFFF"
+    stroke-opacity="0.22"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+
+  <!-- Outer liquid-crystal orbital arc -->
+  <path
+    d="M138 354C186 408 290 420 358 360C424 302 426 196 362 142"
+    stroke="url(#crystalArc)"
+    stroke-width="24"
+    stroke-linecap="round"
+  />
+
+  <!-- Translucent counter glass ribbon -->
+  <path
+    d="M148 158C188 108 264 96 328 124"
+    stroke="#38BDF8"
+    stroke-opacity="0.48"
+    stroke-width="14"
+    stroke-linecap="round"
+  />
+
+  <!-- Crisp geometric porcelain D monogram -->
+  <path
+    d="M156 138H254C327 138 374 185 374 256C374 327 327 374 254 374H156V138Z"
+    stroke="#F8FAFC"
+    stroke-width="38"
+    stroke-linejoin="round"
+  />
+
+  <!-- Crystal core focus node -->
+  <circle cx="246" cy="256" r="28" fill="url(#crystalArc)" />
+  <circle cx="238" cy="248" r="9" fill="#FFFFFF" fill-opacity="0.88" />
+</svg>

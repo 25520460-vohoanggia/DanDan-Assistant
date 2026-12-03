@@ -81,6 +81,7 @@ export default function FinanceView({ initialSubTab = 'cashflow', initialShieldT
 
   const [notifText, setNotifText] = useState('');
   const [parsingNotif, setParsingNotif] = useState(false);
+  const [parseError, setParseError] = useState('');
 
   const [searchText, setSearchText] = useState('');
   const [platformFilter, setPlatformFilter] = useState('all');
@@ -108,9 +109,9 @@ export default function FinanceView({ initialSubTab = 'cashflow', initialShieldT
     });
   }
 
-  async function handleParseNotif(e) {
-    e.preventDefault();
+  async function submitNotifParse() {
     if (parsingNotif || !notifText.trim()) return;
+    setParseError('');
     setParsingNotif(true);
     try {
       const res = await workspace.parseAndSaveFinanceNotification({
@@ -122,10 +123,17 @@ export default function FinanceView({ initialSubTab = 'cashflow', initialShieldT
       showSuccess(`Đã lưu: ${res.parsed?.description || res.parsed?.title || 'Giao dịch'} (${formatVnd(res.parsed?.amount)})`);
     } catch (err) {
       playSound('warning');
-      showError(err.message || 'Không thể phân tích thông báo.');
+      const msg = err.message || 'Không thể phân tích thông báo.';
+      setParseError(msg);
+      showError(msg);
     } finally {
       setParsingNotif(false);
     }
+  }
+
+  async function handleParseNotif(e) {
+    e.preventDefault();
+    await submitNotifParse();
   }
 
   function handleDelete(tx) {
@@ -317,10 +325,19 @@ export default function FinanceView({ initialSubTab = 'cashflow', initialShieldT
           </div>
           <textarea
             className="textarea"
+            aria-label="Nội dung tin nhắn ngân hàng hoặc ví điện tử"
             value={notifText}
             onChange={(e) => setNotifText(e.target.value)}
             placeholder="Dán tin nhắn biến động số dư hoặc thông báo MoMo..."
           />
+          {parseError && (
+            <div className="alert alert-danger" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', fontSize: 12.5 }}>
+              <span>{parseError}</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={submitNotifParse} disabled={parsingNotif}>
+                Thử lại
+              </button>
+            </div>
+          )}
           <button type="submit" className="btn btn-primary" disabled={parsingNotif || !notifText.trim()}>
             {parsingNotif ? <Loader2 size={16} className="spin" /> : null}
             Phân tích & Ghi
@@ -393,6 +410,7 @@ export default function FinanceView({ initialSubTab = 'cashflow', initialShieldT
               <input
                 type="search"
                 className="input"
+                aria-label="Tìm kiếm giao dịch"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Tìm..."

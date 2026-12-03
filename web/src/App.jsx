@@ -12,13 +12,19 @@ import {
   Palette,
   LogOut,
   Volume2,
-  VolumeX
+  VolumeX,
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  Download
 } from 'lucide-react';
 import { cleanDisplayName } from './utils/labels';
 import { WorkspaceProvider, useWorkspace } from './context/WorkspaceContext';
 import { SoundProvider, useSound } from './components/SoundProvider';
 import { ToastProvider, useToast } from './components/ToastProvider';
-import { DanDanMark, PageTransition, SlidingPill, SPRINGS } from './components/MotionPrimitives';
+import { PageTransition, SlidingPill, SPRINGS } from './components/MotionPrimitives';
+import { usePwaInstall } from './lib/pwa';
+import PwaInstallSheet from './components/PwaInstallSheet';
 import AuthView from './components/AuthView';
 import TodayHub from './components/TodayHub';
 import MorningBriefView from './components/MorningBriefView';
@@ -62,6 +68,7 @@ function AppShell() {
     transactions,
     financeSummary,
     syncStatus,
+    syncError,
     syncAfterCalendarImport,
     applyAiExecution,
     resetDemoWorkspace,
@@ -80,8 +87,51 @@ function AppShell() {
   const [orbOrigin, setOrbOrigin] = useState({ x: 0, y: 42 });
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [pwaSheetOpen, setPwaSheetOpen] = useState(false);
   const [externalPromptRequest, setExternalPromptRequest] = useState(null);
   const profileRef = useRef(null);
+  const shortcutHandledRef = useRef(false);
+  const { isStandalone, isIosSafari, canInstall, triggerInstall } = usePwaInstall();
+
+  useEffect(() => {
+    if (!token || shortcutHandledRef.current || typeof window === 'undefined') return;
+    shortcutHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const tab = params.get('tab');
+    const sub = params.get('sub');
+    let handled = false;
+    if (action === 'ask') {
+      setOrbOrigin({ x: 0, y: 42 });
+      setOrbOpen(true);
+      handled = true;
+    } else if (tab && NAV_ITEMS.some((item) => item.id === tab)) {
+      if (tab === 'finance' && (sub === 'scam' || sub === 'shield')) {
+        setFinanceSubTab('shield');
+      } else if (tab === 'inbox' && (sub === 'email' || sub === 'notes')) {
+        setInboxSubTab(sub);
+      }
+      setActiveTab(tab);
+      handled = true;
+    }
+    if (handled) {
+      params.delete('action');
+      params.delete('tab');
+      params.delete('sub');
+      const qs = params.toString();
+      const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+  }, [token]);
+
+  async function handlePwaInstallClick() {
+    playSound('tap');
+    setProfileOpen(false);
+    const res = await triggerInstall();
+    if (res?.mode === 'ios' || (isIosSafari && !isStandalone)) {
+      setPwaSheetOpen(true);
+    }
+  }
 
   useEffect(() => {
     const safeTheme = sanitizeTheme(theme);
@@ -217,7 +267,7 @@ function AppShell() {
             title="DanDan — Trợ lý cá nhân"
             aria-label="DanDan"
           >
-            <DanDanMark size={17} />
+            <img src="/icons/dandan-icon.svg" alt="" className="brand-icon-img" />
           </div>
 
           <button
@@ -278,8 +328,8 @@ function AppShell() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <strong style={{ fontSize: 13.5 }}>{displayName}</strong>
                   {isGuestAccount && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: 'var(--success)' }}>
-                      <span className="status-dot" /> Trải nghiệm
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--success)' }}>
+                      Trải nghiệm
                     </span>
                   )}
                 </div>
@@ -320,6 +370,22 @@ function AppShell() {
                   </span>
                 </button>
 
+                {!isStandalone && (canInstall || isIosSafari) && (
+                  <button
+                    type="button"
+                    className="sound-popover-row"
+                    data-testid="profile-pwa-install"
+                    data-sound="none"
+                    onClick={handlePwaInstallClick}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                      <Download size={14} />
+                      <span>Cài ứng dụng</span>
+                    </span>
+                    <span className="sound-status-badge on">PWA</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   className="btn btn-danger btn-sm"
@@ -351,7 +417,7 @@ function AppShell() {
         <header className="precision-header">
           <div className="header-identity">
             <div className="brand-mark header-brand-mark" aria-hidden="true">
-              <DanDanMark size={16} />
+              <img src="/icons/dandan-icon.svg" alt="" className="brand-icon-img" />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
@@ -369,17 +435,16 @@ function AppShell() {
               >
                 {syncStatus === 'error' ? (
                   <button type="button" className="sync-retry-btn" onClick={retrySync}>
-                    <span className="status-dot is-error" />
+                    <AlertTriangle size={12} aria-hidden="true" />
                     <span>Lỗi lưu · Thử lại</span>
                   </button>
                 ) : syncStatus === 'syncing' ? (
                   <>
-                    <span className="status-dot is-syncing" />
+                    <Loader2 size={12} className="spin" aria-hidden="true" />
                     <span>Đang lưu...</span>
                   </>
                 ) : (
                   <>
-                    <span className="status-dot" />
                     <span className="mobile-only">Trợ lý cá nhân & Tài chính</span>
                     <span className="desktop-only">Đã đồng bộ</span>
                   </>
@@ -391,20 +456,17 @@ function AppShell() {
           <div className="header-actions">
             <EdgeAiStatusPill />
 
-            <motion.button
+            <button
               type="button"
               className="orb-quick-pill desktop-only"
               data-testid="open-orb-overlay-btn"
               data-sound="none"
               onClick={openOrb}
-              whileHover={{ y: -1, scale: 1.02 }}
-              whileTap={{ scale: 0.96 }}
-              transition={SPRINGS.snappy}
             >
               <span className="orb-mini-dot" aria-hidden="true" />
               <span>Hỏi DanDan</span>
               <span className="kbd-chip">Ctrl K</span>
-            </motion.button>
+            </button>
 
             <button
               type="button"
@@ -449,6 +511,27 @@ function AppShell() {
         </header>
 
         <main className="main-content">
+            {syncError && (
+              <div
+                className="alert alert-danger"
+                role="alert"
+                data-testid="workspace-sync-alert"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                  <span>{syncError}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  data-sound="none"
+                  onClick={retrySync}
+                >
+                  <RefreshCw size={14} /> Thử lại
+                </button>
+              </div>
+            )}
             {activeTab === 'today' && (
               <PageTransition key="today">
                 <TodayHub
@@ -596,6 +679,8 @@ function AppShell() {
         onTriggerSpecialScenario={handleSpecialScenario}
         onWorkspaceReset={resetDemoWorkspace}
       />
+
+      <PwaInstallSheet open={pwaSheetOpen} onClose={() => setPwaSheetOpen(false)} />
     </div>
   );
 }
