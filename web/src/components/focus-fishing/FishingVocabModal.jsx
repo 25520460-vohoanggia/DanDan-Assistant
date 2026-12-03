@@ -9,7 +9,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Sparkles,
   Trash2,
   Volume2,
   X
@@ -173,7 +172,7 @@ export default function FishingVocabModal({
         <form className="card-elevated ff-vocab-form" onSubmit={handleAddSubmit} data-testid="ff-vocab-add-form">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 13, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={14} style={{ color: 'var(--primary-ink)' }} />
+              <BookText size={14} style={{ color: 'var(--primary-ink)' }} />
               Thêm từ vựng mới
             </span>
             <button
