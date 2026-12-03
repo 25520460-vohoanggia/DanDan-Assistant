@@ -24,19 +24,20 @@ export function createWorkspaceRouter(store, requireAuth) {
   router.get(
     '/bootstrap',
     asyncHandler(async (req, res) => {
-      const [userRow, scheduleRows, timerRows, notes, transactions, emailRows] = await Promise.all([
+      const [userRow, scheduleRows, timerRows, notes, transactions, emailRows, prefs] = await Promise.all([
         store.getUserById(req.user),
         store.listSchedules(req.user),
         store.listTimers(req.user),
         store.listNotes(req.user),
         store.getAllFinanceTransactionsForSummary(req.user),
-        store.listEmailMessages(req.user, { archived: 'all' })
+        store.listEmailMessages(req.user, { archived: 'all' }),
+        typeof store.getUserPreferences === 'function' ? store.getUserPreferences(req.user) : Promise.resolve(null)
       ]);
 
       const schedules = (scheduleRows || []).map(mapSchedule);
       const timers = (timerRows || []).map(mapTimer);
       const txList = Array.isArray(transactions) ? transactions : [];
-      const financeSummary = calculateFinanceSummary(txList);
+      const financeSummary = calculateFinanceSummary(txList, { weeklyBudgetVnd: prefs?.weeklyBudgetVnd });
       const emails = (emailRows || []).map(toEmailDto);
       const pendingEmailCount = emails.filter((e) => !e.isArchived && e.proposalStatus === 'pending').length;
 

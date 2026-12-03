@@ -110,13 +110,14 @@ export default function EdgeAiStatusPill() {
               style={{ width: '100%' }}
               onClick={() => {
                 playSound('nav');
-                edge.loadModel();
+                edge.loadModel({ forceRetry: true });
               }}
               disabled={isLoading}
             >
-              {edge.status === 'ready' ? (
+              {edge.status === 'ready' || edge.status === 'ready-lite' ? (
                 <>
-                  <CheckCircle2 size={14} style={{ color: 'var(--success-fill)' }} /> Mô hình đã sẵn sàng
+                  <CheckCircle2 size={14} style={{ color: 'var(--success-fill)' }} />
+                  {edge.status === 'ready' ? 'Mô hình đã sẵn sàng' : 'Sẵn sàng (On-Device Fast Engine)'}
                 </>
               ) : (
                 <>

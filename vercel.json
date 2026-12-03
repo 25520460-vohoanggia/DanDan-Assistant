@@ -23,6 +23,27 @@
         { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
+    },
+    {
+      "source": "/apple-touch-icon.png",
+      "headers": [
+        { "key": "Content-Type", "value": "image/png" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
+      "source": "/apple-touch-icon-precomposed.png",
+      "headers": [
+        { "key": "Content-Type", "value": "image/png" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
+      "source": "/icons/(.*)\\.png",
+      "headers": [
+        { "key": "Content-Type", "value": "image/png" },
+        { "key": "Cache-Control", "value": "public, max-age=86400" }
+      ]
     }
   ],
   "rewrites": [
@@ -31,7 +52,7 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!api/|icons/|assets/|manifest\\.webmanifest$|sw\\.js$).*)",
+      "source": "/((?!api/|icons/|assets/|apple-touch-icon[^/]*\\.png$|favicon\\.ico$|manifest\\.webmanifest$|sw\\.js$).*)",
       "destination": "/index.html"
     }
   ]

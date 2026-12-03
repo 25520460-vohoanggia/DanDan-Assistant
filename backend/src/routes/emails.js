@@ -184,84 +184,81 @@ export function createEmailsRouter(store, requireAuth) {
     })
   );
 
-  router.post(
-    '/settings/test',
-    requireAuth,
-    asyncHandler(async (req, res) => {
-      const resolved = await resolveEffectiveImapForUser(store, req.user);
-      const rawPassword = String(req.body?.appPassword ?? req.body?.password ?? '').trim();
-      const effectivePass = rawPassword || resolved.config?.pass || '';
+  const testSettingsHandler = asyncHandler(async (req, res) => {
+    const resolved = await resolveEffectiveImapForUser(store, req.user);
+    const rawPassword = String(req.body?.appPassword ?? req.body?.password ?? '').replace(/\s+/g, '').trim();
+    const effectivePass = rawPassword || resolved.config?.pass || '';
 
-      const opts = resolveImapOptions({
-        provider: req.body?.provider || resolved.config?.provider || 'gmail',
-        host: req.body?.host || resolved.config?.host,
-        port: req.body?.port || resolved.config?.port,
-        secure: req.body?.useTls ?? resolved.config?.secure,
-        user: req.body?.email || req.body?.user || resolved.config?.user,
-        pass: effectivePass
-      });
+    const opts = resolveImapOptions({
+      provider: req.body?.provider || resolved.config?.provider || 'gmail',
+      host: req.body?.host || resolved.config?.host,
+      port: req.body?.port || resolved.config?.port,
+      secure: req.body?.useTls ?? resolved.config?.secure,
+      user: req.body?.email || req.body?.user || resolved.config?.user,
+      pass: effectivePass
+    });
 
-      const result = await testImapConnection(opts);
-      if (!result.ok) {
-        return res.status(400).json({ error: result.error });
+    const result = await testImapConnection(opts);
+    if (!result.ok) {
+      return res.status(400).json({ error: result.error });
+    }
+    return res.json(result);
+  });
+
+  const saveSettingsHandler = asyncHandler(async (req, res) => {
+    const resolved = await resolveEffectiveImapForUser(store, req.user);
+    const rawPassword = String(req.body?.appPassword ?? req.body?.password ?? '').replace(/\s+/g, '').trim();
+    const existingPass = resolved.source === 'user' ? resolved.config?.pass || '' : '';
+    const effectivePass = rawPassword || existingPass;
+
+    const opts = resolveImapOptions({
+      provider: req.body?.provider || resolved.prefs?.imapProvider || 'gmail',
+      host: req.body?.host,
+      port: req.body?.port,
+      secure: req.body?.useTls,
+      user: req.body?.email || req.body?.user,
+      pass: effectivePass
+    });
+
+    if (!opts.user || !opts.user.includes('@')) {
+      return res.status(400).json({ error: 'Vui lòng nhập địa chỉ email hợp lệ.' });
+    }
+    if (!opts.host) {
+      return res.status(400).json({ error: 'Vui lòng nhập địa chỉ máy chủ IMAP (ví dụ imap.gmail.com).' });
+    }
+    if (!opts.pass) {
+      return res.status(400).json({ error: 'Vui lòng nhập Mật khẩu ứng dụng (App Password) để kết nối IMAP.' });
+    }
+
+    if (req.body?.testConnection !== false) {
+      const testRes = await testImapConnection(opts);
+      if (!testRes.ok) {
+        return res.status(400).json({ error: testRes.error });
       }
-      return res.json(result);
-    })
-  );
+    }
 
-  router.put(
-    '/settings',
-    requireAuth,
-    asyncHandler(async (req, res) => {
-      const resolved = await resolveEffectiveImapForUser(store, req.user);
-      const rawPassword = String(req.body?.appPassword ?? req.body?.password ?? '').trim();
-      const existingPass = resolved.source === 'user' ? resolved.config?.pass || '' : '';
-      const effectivePass = rawPassword || existingPass;
+    const encrypted = encryptSecret(opts.pass);
+    await store.upsertUserPreferences(req.user, {
+      imapProvider: opts.provider,
+      imapHost: opts.host,
+      imapPort: opts.port,
+      imapUser: opts.user,
+      imapPassEnc: encrypted,
+      imapUseTls: opts.secure,
+      imapLastError: ''
+    });
 
-      const opts = resolveImapOptions({
-        provider: req.body?.provider || resolved.prefs?.imapProvider || 'gmail',
-        host: req.body?.host,
-        port: req.body?.port,
-        secure: req.body?.useTls,
-        user: req.body?.email || req.body?.user,
-        pass: effectivePass
-      });
+    const updated = await resolveEffectiveImapForUser(store, req.user);
+    return res.json({
+      ...buildSafeImapSettingsDto(updated),
+      message: `Đã lưu kết nối IMAP cho ${opts.user}.`
+    });
+  });
 
-      if (!opts.user || !opts.user.includes('@')) {
-        return res.status(400).json({ error: 'Vui lòng nhập địa chỉ email hợp lệ.' });
-      }
-      if (!opts.host) {
-        return res.status(400).json({ error: 'Vui lòng nhập địa chỉ máy chủ IMAP (ví dụ imap.gmail.com).' });
-      }
-      if (!opts.pass) {
-        return res.status(400).json({ error: 'Vui lòng nhập Mật khẩu ứng dụng (App Password) để kết nối IMAP.' });
-      }
-
-      if (req.body?.testConnection !== false) {
-        const testRes = await testImapConnection(opts);
-        if (!testRes.ok) {
-          return res.status(400).json({ error: testRes.error });
-        }
-      }
-
-      const encrypted = encryptSecret(opts.pass);
-      await store.upsertUserPreferences(req.user, {
-        imapProvider: opts.provider,
-        imapHost: opts.host,
-        imapPort: opts.port,
-        imapUser: opts.user,
-        imapPassEnc: encrypted,
-        imapUseTls: opts.secure,
-        imapLastError: ''
-      });
-
-      const updated = await resolveEffectiveImapForUser(store, req.user);
-      return res.json({
-        ...buildSafeImapSettingsDto(updated),
-        message: `Đã lưu kết nối IMAP cho ${opts.user}.`
-      });
-    })
-  );
+  router.post('/settings/test', requireAuth, testSettingsHandler);
+  router.post('/test', requireAuth, testSettingsHandler);
+  router.put('/settings', requireAuth, saveSettingsHandler);
+  router.post('/config', requireAuth, saveSettingsHandler);
 
   router.delete(
     '/settings',
@@ -329,7 +326,10 @@ export function createEmailsRouter(store, requireAuth) {
       let notice = '';
 
       const imapResolved = await resolveEffectiveImapForUser(store, req.user);
-      if (requestedMode !== 'sample' && imapResolved.config) {
+      if (requestedMode === 'sample') {
+        rawFeed = getSampleEmails(new Date());
+        notice = 'Đã nạp danh sách kiểm thử theo yêu cầu API.';
+      } else if (imapResolved.config) {
         const imapResult = await fetchEmailsFromImap({ ...imapResolved.config, limit });
         if (imapResult.available) {
           source = 'imap';
@@ -355,8 +355,10 @@ export function createEmailsRouter(store, requireAuth) {
           });
         }
       } else {
-        rawFeed = getSampleEmails(new Date());
-        notice = 'Đang dùng 4 email mẫu (chưa kết nối Gmail/IMAP thật).';
+        return res.status(400).json({
+          error:
+            'Chưa kết nối hộp thư IMAP thật. Hãy nhập Gmail, Outlook hoặc iCloud và Mật khẩu ứng dụng (App Password) trong phần Cài đặt IMAP.'
+        });
       }
 
       const existingRows = await store.listEmailMessages(req.user, { archived: 'all' });

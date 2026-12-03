@@ -30,8 +30,15 @@ const RSS_SOURCES = [
     name: 'CafeF Chứng Khoán',
     url: 'https://cafef.vn/thi-truong-chung-khoan.rss',
     defaultCategory: 'Chứng khoán & Vĩ mô'
+  },
+  {
+    name: 'TechCrunch',
+    url: 'https://techcrunch.com/feed/',
+    defaultCategory: 'Công nghệ & AI'
   }
 ];
+
+const digestCache = new Map();
 
 let feedCache = {
   fetchedAt: 0,
@@ -267,7 +274,11 @@ export async function fetchMorningArticles({ forceRefresh = false } = {}) {
     });
   }
 
-  const fallback = buildCuratedFallbackArticles();
+  const allowOfflineStub =
+    process.env.NODE_ENV === 'test' ||
+    String(process.env.NEWS_OFFLINE_FALLBACK || '').toLowerCase() === 'true';
+
+  const fallback = allowOfflineStub ? buildCuratedFallbackArticles() : [];
   const seenTitles = new Set();
   const combined = [];
   for (const item of [...liveArticles, ...fallback]) {
@@ -278,7 +289,11 @@ export async function fetchMorningArticles({ forceRefresh = false } = {}) {
     if (combined.length >= 12) break;
   }
 
-  const sourceMode = liveArticles.length > 0 ? 'live_rss_blended' : 'curated_instant';
+  const sourceMode = liveArticles.length > 0
+    ? 'live_rss'
+    : allowOfflineStub
+      ? 'curated_test_offline'
+      : 'live_rss_empty';
   feedCache = {
     fetchedAt: now,
     articles: combined,
@@ -308,38 +323,60 @@ function buildDeterministicBullets({ articles, watchlist, financeSummary }) {
   const pct = weeklyBudget > 0 ? Math.round((weeklyExpense / weeklyBudget) * 100) : 0;
 
   return [
-    `Công nghệ & AI (${labels || 'Watchlist'}): ${topTech?.title || 'AI chạy cục bộ WebGPU tiếp tục là tâm điểm'}.`,
-    `Thị trường & Cổ phiếu: ${topMarket?.title || 'VN-Index và nhóm đầu ngành giữ nhịp ổn định'}.`,
-    `Tài chính & An toàn ví của bạn: Đã chi ${weeklyExpense.toLocaleString('vi-VN')}đ / ${weeklyBudget.toLocaleString('vi-VN')}đ (${pct}%) ngân sách tuần — cảnh giác với các link xác thực sinh trắc học giả mạo.`
+    topTech?.title
+      ? `Tin công nghệ đáng chú ý: ${topTech.title}.`
+      : `Theo dõi chủ đề ${labels || 'công nghệ'} — chưa có bài RSS mới trong lần cập nhật này.`,
+    topMarket?.title
+      ? `Diễn biến thị trường: ${topMarket.title}.`
+      : 'Chưa có bài RSS thị trường mới; bấm Làm mới để tải lại nguồn tin trực tiếp.',
+    `Chi tiêu tuần hiện tại: ${weeklyExpense.toLocaleString('vi-VN')}đ / ${weeklyBudget.toLocaleString('vi-VN')}đ ngân sách (${pct}%).`
   ];
 }
 
-export async function synthesizeExecutiveBrief({ articles = [], watchlist = DEFAULT_WATCHLIST, financeSummary = {} } = {}) {
+export async function synthesizeExecutiveBrief({ articles = [], watchlist = DEFAULT_WATCHLIST, financeSummary = {}, forceRefresh = false } = {}) {
+  const topIds = articles.slice(0, 6).map((a) => a.id).join(',');
+  const cacheKey = `${watchlist.join(',')}|${topIds}|${financeSummary.weeklyExpense || 0}|${financeSummary.weeklyBudgetVnd || 1500000}`;
+  const cached = digestCache.get(cacheKey);
+  if (!forceRefresh && cached && Date.now() - cached.at < BRIEF_CACHE_TTL_MS) {
+    return cached.bullets;
+  }
+
   const client = getGeminiClient();
-  if (client && Date.now() >= geminiCooldownUntil && process.env.NODE_ENV !== 'test') {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5500);
+  if (client && articles.length > 0 && Date.now() >= geminiCooldownUntil && process.env.NODE_ENV !== 'test') {
+    let timer;
     try {
       const topLines = articles
         .slice(0, 6)
-        .map((a, idx) => `${idx + 1}. [${a.category} | ${a.sentiment}] ${a.title} — ${a.takeaway}`)
+        .map((a, idx) => `${idx + 1}. [${a.source} | ${a.category}] ${a.title} — ${a.takeaway}`)
         .join('\n');
       const labels = watchlist
         .map((id) => AVAILABLE_WATCHLIST.find((w) => w.id === id)?.label || id)
         .join(', ');
+      const weeklyExpense = Number(financeSummary.weeklyExpense || 0);
+      const weeklyBudget = Number(financeSummary.weeklyBudgetVnd || 1500000);
       const prompt = [
-        'Bạn là trợ lý điều hành DanDan. Hãy tóm tắt đúng 3 gạch đầu dòng ngắn gọn (tiếng Việt, mỗi dòng <= 28 từ, không markdown thừa) cho Bản tin sáng:',
-        '- Dòng 1: Tin Công nghệ / AI nổi bật theo Watchlist.',
-        '- Dòng 2: Nhịp Chứng khoán / Vĩ mô đáng chú ý.',
-        '- Dòng 3: Lời khuyên an toàn ví số hoặc ngân sách tuần cá nhân.',
-        `Watchlist người dùng: ${labels}. Chi tiêu tuần: ${financeSummary.weeklyExpense || 0}đ / ${financeSummary.weeklyBudgetVnd || 1500000}đ.`,
+        'Bạn là trợ lý điều hành DanDan. Dựa CHÍNH XÁC trên các bài báo RSS hôm nay và số liệu chi tiêu thật dưới đây, hãy viết đúng 3 gạch đầu dòng tóm tắt sắc sảo bằng tiếng Việt (mỗi dòng <= 28 từ, không bịa sự kiện, không markdown thừa):',
+        '- Dòng 1: Điểm tin Công nghệ / AI đáng chú ý nhất.',
+        '- Dòng 2: Nhịp Chứng khoán / Kinh doanh hôm nay.',
+        '- Dòng 3: Nhận xét sát thực tế về ngân sách tuần cá nhân của người dùng.',
+        `Chủ đề người dùng theo dõi: ${labels}. Chi tiêu tuần: ${weeklyExpense.toLocaleString('vi-VN')}đ / ${weeklyBudget.toLocaleString('vi-VN')}đ.`,
         topLines
       ].join('\n');
 
-      const response = await client.models.generateContent({
-        model: String(process.env.GEMINI_MODEL_ID || 'gemini-2.5-flash').trim(),
-        contents: prompt
-      });
+      const model = String(process.env.GEMINI_MODEL_ID || 'gemini-2.5-flash').trim();
+      const response = await Promise.race([
+        client.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            temperature: 0.2,
+            ...(model.includes('2.5-flash') ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+          }
+        }),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Gemini morning brief timeout')), 9000);
+        })
+      ]);
       const text = response?.text || '';
       const lines = text
         .split('\n')
@@ -347,6 +384,7 @@ export async function synthesizeExecutiveBrief({ articles = [], watchlist = DEFA
         .filter((l) => l.length > 12)
         .slice(0, 3);
       if (lines.length === 3) {
+        digestCache.set(cacheKey, { at: Date.now(), bullets: lines });
         return lines;
       }
     } catch {
@@ -372,8 +410,8 @@ export async function getMorningBrief({ store, userCtx, requestedTopics, forceRe
       ? normalizeWatchlistIds(requestedTopics)
       : savedWatchlist;
 
-  const financeSummary = calculateFinanceSummary(allTx || []);
-  const digestBullets = await synthesizeExecutiveBrief({ articles, watchlist, financeSummary });
+  const financeSummary = calculateFinanceSummary(allTx || [], { weeklyBudgetVnd: prefs?.weeklyBudgetVnd });
+  const digestBullets = await synthesizeExecutiveBrief({ articles, watchlist, financeSummary, forceRefresh });
 
   return {
     articles,

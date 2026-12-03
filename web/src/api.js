@@ -290,6 +290,7 @@ export const api = {
   aiCommand: (payload) => request('/api/ai/command', { method: 'POST', body: JSON.stringify(payload || {}) }),
   aiExecute: (proposals) => request('/api/ai/execute', { method: 'POST', body: JSON.stringify({ proposals }) }),
   aiBriefing: () => request('/api/ai/briefing'),
+  aiScamScan: (payload) => request('/api/ai/scam-scan', { method: 'POST', body: JSON.stringify(payload || {}) }),
 
   listNotes: (params = {}) => {
     const qs = buildQuery(params);
@@ -341,6 +342,8 @@ export const api = {
 
   // --- Stage 3: Finance & Health ---
   getFinanceSummary: () => request('/api/finance/summary'),
+  updateFinanceBudget: (weeklyBudgetVnd) =>
+    request('/api/finance/budget', { method: 'PUT', body: JSON.stringify({ weeklyBudgetVnd }) }),
   getFinanceTransactions: (params = {}) => request(`/api/finance/transactions${buildQuery(params)}`),
   createFinanceTransaction: (payload) => request('/api/finance/transactions', { method: 'POST', body: JSON.stringify(payload) }),
   parseFinanceNotification: (payload) => request('/api/finance/parse-notification', { method: 'POST', body: JSON.stringify(payload) }),

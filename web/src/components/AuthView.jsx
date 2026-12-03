@@ -4,7 +4,6 @@ import {
   CalendarCheck,
   ShieldCheck,
   StickyNote,
-  ArrowRight,
   Loader2,
   AlertCircle,
   Download
@@ -40,7 +39,6 @@ export default function AuthView({ onAuthSuccess }) {
   const [newPassword, setNewPassword] = useState('');
   const [otpSent, setOtpSent] = useState(false);
 
-  const [loadingGuest, setLoadingGuest] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -55,29 +53,9 @@ export default function AuthView({ onAuthSuccess }) {
     }
   }
 
-  async function handleGuestEntry() {
-    if (loadingGuest || submitting) return;
-    setLoadingGuest(true);
-    setError('');
-    try {
-      const res = await api.guestLogin();
-      setToken(res.token);
-      playSound('orbOpen');
-      showSuccess('Đã mở không gian trải nghiệm.');
-      onAuthSuccess(res);
-    } catch (err) {
-      playSound('warning');
-      const msg = err.message || 'Không thể mở không gian trải nghiệm.';
-      setError(msg);
-      showError(msg);
-    } finally {
-      setLoadingGuest(false);
-    }
-  }
-
   async function handleSubmit(e) {
     e.preventDefault();
-    if (submitting || loadingGuest) return;
+    if (submitting) return;
     setError('');
     setNotice('');
     setSubmitting(true);
@@ -176,36 +154,21 @@ export default function AuthView({ onAuthSuccess }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <SpringButton
-              className="btn btn-primary"
-              data-testid="guest-entry-btn"
-              data-sound="none"
-              onClick={handleGuestEntry}
-              disabled={loadingGuest || submitting}
-              style={{ width: '100%', minHeight: 48, fontSize: 15 }}
-            >
-              {loadingGuest ? <Loader2 size={17} className="spin" /> : null}
-              <span>{loadingGuest ? 'Đang khởi tạo...' : 'Trải nghiệm ngay'}</span>
-              {!loadingGuest && <ArrowRight size={17} />}
-            </SpringButton>
-            <div className="muted" style={{ fontSize: 12.5, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span>Dùng thử ngay · Không cần đăng ký</span>
-              {canInstall && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  data-testid="auth-pwa-install-btn"
-                  data-sound="none"
-                  onClick={handlePwaInstallClick}
-                  style={{ minHeight: 32, padding: '0 10px', fontSize: 12 }}
-                >
-                  <Download size={13} aria-hidden="true" />
-                  <span>Cài ứng dụng</span>
-                </button>
-              )}
+          {canInstall && (
+            <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                data-testid="auth-pwa-install-btn"
+                data-sound="none"
+                onClick={handlePwaInstallClick}
+                style={{ minHeight: 44, padding: '0 14px', fontSize: 13 }}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Cài ứng dụng</span>
+              </button>
             </div>
-          </div>
+          )}
         </section>
 
         <section className="auth-form-pane">
@@ -293,7 +256,7 @@ export default function AuthView({ onAuthSuccess }) {
                     className="input"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Minh Anh"
+                    placeholder="Nguyễn Văn A"
                   />
                 </label>
 
@@ -356,8 +319,8 @@ export default function AuthView({ onAuthSuccess }) {
 
             <SpringButton
               type="submit"
-              className="btn btn-ghost"
-              disabled={submitting || loadingGuest}
+              className="btn btn-primary"
+              disabled={submitting}
               style={{ width: '100%', marginTop: 4 }}
             >
               {submitting ? <Loader2 size={16} className="spin" /> : null}

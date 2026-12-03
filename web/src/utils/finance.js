@@ -4,7 +4,12 @@ import { WEEKLY_BUDGET_VND } from './labels';
  * Computes live finance KPIs and breakdowns synchronously from workspace transactions
  * so UI updates in <16ms and tab switches never flash 0đ.
  */
-export function computeFinanceSummary(transactions = []) {
+export function computeFinanceSummary(transactions = [], budgetOverride = null) {
+  const parsedBudget = Number(budgetOverride);
+  const weeklyBudgetVnd =
+    Number.isFinite(parsedBudget) && parsedBudget >= 10_000
+      ? Math.round(parsedBudget)
+      : WEEKLY_BUDGET_VND;
   let totalIncome = 0;
   let totalExpense = 0;
   let weeklyExpense = 0;
@@ -50,8 +55,8 @@ export function computeFinanceSummary(transactions = []) {
     netSavings: netBalance,
     netBalance,
     weeklyExpense,
-    weeklyBudgetVnd: WEEKLY_BUDGET_VND,
-    weeklyBudgetPct: Math.round((weeklyExpense / WEEKLY_BUDGET_VND) * 100),
+    weeklyBudgetVnd,
+    weeklyBudgetPct: weeklyBudgetVnd > 0 ? Math.round((weeklyExpense / weeklyBudgetVnd) * 100) : 0,
     count: transactions.length,
     categoryBreakdown,
     platformBreakdown

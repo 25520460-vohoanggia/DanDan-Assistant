@@ -1,8 +1,23 @@
+import { GoogleGenAI } from '@google/genai';
+
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 
-export const EMAIL_CATEGORIES = ['Quan trọng', 'Công việc', 'Hóa đơn', 'Khuyến mãi', 'Khác'];
+export const EMAIL_CATEGORIES = ['Quan trọng', 'Công việc', 'Hóa đơn', 'Khuyến mãi', 'Cảnh báo lừa đảo', 'Khác'];
 export const VALID_PRIORITIES = ['high', 'normal', 'low'];
 export const VALID_EVENT_CATEGORIES = ['work', 'personal', 'health', 'reminder'];
+
+let cachedEmailGemini = null;
+function getEmailGeminiClient() {
+  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey || apiKey.startsWith('your-')) return null;
+  if (!cachedEmailGemini || cachedEmailGemini.apiKey !== apiKey) {
+    cachedEmailGemini = {
+      apiKey,
+      client: new GoogleGenAI({ apiKey, apiVersion: 'v1beta' })
+    };
+  }
+  return cachedEmailGemini.client;
+}
 
 export const IMAP_PROVIDER_PRESETS = {
   gmail: { label: 'Gmail (App Password)', host: 'imap.gmail.com', port: 993, secure: true },
@@ -747,16 +762,87 @@ export function normalizeIncomingEmail(raw = {}) {
 
 /**
  * Classifies and extracts any actionable schedule from an email, producing a persistence-ready record.
+ * Uses Gemini 2.5 Flash (@google/genai) when configured, with deterministic fallback.
  */
 export async function triageEmail(raw) {
   const normalized = normalizeIncomingEmail(raw);
-  const classification = await classifyEmail(normalized);
-  const extractedEvent = extractScheduleFromEmail(normalized);
+  const ruleClassification = classifyEmailRuleBased(normalized);
+  let category = ruleClassification.category;
+  let priority = ruleClassification.priority;
+  let extractedEvent = extractScheduleFromEmail(normalized);
+
+  const client = getEmailGeminiClient();
+  if (client && process.env.NODE_ENV !== 'test') {
+    let timer;
+    try {
+      const model = String(process.env.GEMINI_MODEL_ID || 'gemini-2.5-flash').trim();
+      const nowIso = new Date().toISOString();
+      const prompt = [
+        'Bạn là trợ lý DanDan. Phân loại email sau và trích xuất lịch hẹn/hạn thanh toán (nếu có) thành JSON duy nhất:',
+        `{"category":"${EMAIL_CATEGORIES.join('|')}","priority":"high|normal|low","extractedEvent":null | {"title":"...","startTime":"ISO-8601 UTC","endTime":"ISO-8601 UTC hoặc null","category":"work|personal|health|reminder","notes":"..."}}`,
+        `Thời gian hiện tại (UTC ISO): ${nowIso} (Múi giờ Việt Nam UTC+7). Không bịa lịch nếu email chỉ là quảng cáo hoặc thông báo chung.`,
+        `Người gửi: ${normalized.sender}`,
+        `Tiêu đề: ${normalized.subject}`,
+        `Nội dung: ${String(normalized.body || '').slice(0, 1800)}`
+      ].join('\n');
+
+      const response = await Promise.race([
+        client.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+            ...(model.includes('2.5-flash') ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+          }
+        }),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Gemini email triage timeout')), 8000);
+        })
+      ]);
+      const rawJson = String(response?.text || '').trim();
+      const match = rawJson.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(match ? match[0] : rawJson);
+      if (EMAIL_CATEGORIES.includes(parsed?.category)) {
+        category = parsed.category;
+      }
+      if (VALID_PRIORITIES.includes(parsed?.priority)) {
+        priority = parsed.priority;
+      }
+      if (parsed?.extractedEvent && parsed.extractedEvent.title && parsed.extractedEvent.startTime) {
+        const stMs = Date.parse(parsed.extractedEvent.startTime);
+        if (Number.isFinite(stMs)) {
+          const endMs = parsed.extractedEvent.endTime ? Date.parse(parsed.extractedEvent.endTime) : NaN;
+          extractedEvent = {
+            title: String(parsed.extractedEvent.title).trim().slice(0, 120),
+            startTime: new Date(stMs).toISOString(),
+            endTime: Number.isFinite(endMs) ? new Date(endMs).toISOString() : new Date(stMs + 60 * 60 * 1000).toISOString(),
+            category: VALID_EVENT_CATEGORIES.includes(parsed.extractedEvent.category)
+              ? parsed.extractedEvent.category
+              : category === 'Hóa đơn'
+                ? 'reminder'
+                : 'work',
+            notes: String(parsed.extractedEvent.notes || '').trim().slice(0, 300)
+          };
+        }
+      } else if (parsed?.extractedEvent === null && category === 'Cảnh báo lừa đảo') {
+        extractedEvent = null;
+      }
+    } catch {
+      // Fallback safely to rule-based classification + regex extraction
+    } finally {
+      clearTimeout(timer);
+    }
+  } else if (!client && (process.env.OPENAI_API_KEY || '').trim()) {
+    const refined = await refineClassificationWithLlm({ ...normalized, fallback: ruleClassification });
+    category = refined.category;
+    priority = refined.priority;
+  }
 
   return {
     ...normalized,
-    category: classification.category,
-    priority: classification.priority,
+    category,
+    priority,
     extractedEvent,
     proposalStatus: extractedEvent ? 'pending' : 'none',
     linkedScheduleId: null
@@ -816,7 +902,8 @@ export async function testImapConnection(options = {}) {
     secure,
     auth: { user, pass },
     logger: false,
-    connectionTimeout: 10000
+    connectionTimeout: 12000,
+    greetingTimeout: 10000
   });
 
   try {
@@ -876,7 +963,8 @@ export async function fetchEmailsFromImap(options = {}) {
     secure,
     auth: { user, pass },
     logger: false,
-    connectionTimeout: 12000
+    connectionTimeout: 12000,
+    greetingTimeout: 10000
   });
 
   try {

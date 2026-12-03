@@ -1,9 +1,25 @@
+import { GoogleGenAI } from '@google/genai';
+
 /**
  * Finance Service — Phân tích biến động số dư thông báo ngân hàng / ví điện tử
  * và tổng hợp báo cáo thu chi thông minh (Stage 3).
  */
 
 export const WEEKLY_BUDGET_VND = 1_500_000;
+
+let cachedFinanceGemini = null;
+
+function getFinanceGeminiClient() {
+  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey || apiKey.startsWith('your-')) return null;
+  if (!cachedFinanceGemini || cachedFinanceGemini.apiKey !== apiKey) {
+    cachedFinanceGemini = {
+      apiKey,
+      client: new GoogleGenAI({ apiKey, apiVersion: 'v1beta' })
+    };
+  }
+  return cachedFinanceGemini.client;
+}
 
 export const FINANCE_PLATFORMS = [
   { id: 'momo', name: 'MoMo', icon: '👛', color: '#db2777' },
@@ -238,9 +254,105 @@ export function parseBankingNotification(rawText, packageName = '') {
 }
 
 /**
+ * Bóc tách SMS / thông báo biến động số dư hoặc ảnh biên lai bằng Gemini 2.5 Flash (có fallback cục bộ cho SMS).
+ */
+export async function parseFinanceInputWithGemini({ text = '', imageBase64 = '', imageMimeType = 'image/jpeg', packageName = '' } = {}) {
+  const cleanText = String(text || '').trim();
+  const cleanImg = String(imageBase64 || '').trim();
+  if (!cleanText && !cleanImg) {
+    return { error: 'Vui lòng dán nội dung tin nhắn hoặc chọn ảnh biên lai.' };
+  }
+
+  const client = getFinanceGeminiClient();
+  if (client && process.env.NODE_ENV !== 'test') {
+    const parts = [];
+    if (cleanImg) {
+      const commaIdx = cleanImg.indexOf(',');
+      const cleanB64 = cleanImg.startsWith('data:') && commaIdx >= 0 ? cleanImg.slice(commaIdx + 1) : cleanImg;
+      parts.push({
+        inlineData: {
+          data: cleanB64.trim(),
+          mimeType: imageMimeType === 'image/jpg' ? 'image/jpeg' : imageMimeType || 'image/jpeg'
+        }
+      });
+    }
+    const validPlatforms = FINANCE_PLATFORMS.map((p) => p.id).join(', ');
+    parts.push({
+      text: [
+        'Bóc tách chính xác 1 giao dịch tài chính từ nội dung/ảnh hóa đơn sau và trả về JSON duy nhất:',
+        `{"amount": number (>0), "type": "expense"|"income", "platform": "${validPlatforms}", "category": "${FINANCE_CATEGORIES.join('|')}", "description": "mô tả ngắn <= 60 ký tự", "transactionTime": "ISO-8601 hoặc null"}`,
+        cleanText ? `Văn bản đi kèm: ${cleanText}` : 'Chỉ phân tích từ ảnh hóa đơn / biên lai đính kèm.'
+      ].join('\n')
+    });
+
+    try {
+      const model = String(process.env.GEMINI_MODEL_ID || 'gemini-2.5-flash').trim();
+      const res = await Promise.race([
+        client.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts }],
+          config: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+            ...(model.includes('2.5-flash') ? { thinkingConfig: { thinkingBudget: 0 } } : {})
+          }
+        }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Gemini finance OCR timeout')), cleanImg ? 15_000 : 8_000))
+      ]);
+      const raw = String(res?.text || '').trim();
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
+      const amount = Math.round(Number(parsed?.amount || 0));
+      if (Number.isFinite(amount) && amount > 0) {
+        const validPlat = FINANCE_PLATFORMS.some((p) => p.id === parsed.platform) ? parsed.platform : detectPlatform(cleanText, packageName);
+        const type = parsed.type === 'income' ? 'income' : 'expense';
+        const category = FINANCE_CATEGORIES.includes(parsed.category) ? parsed.category : detectCategory(cleanText || parsed.description, type);
+        const txTime = parsed.transactionTime && !Number.isNaN(Date.parse(parsed.transactionTime))
+          ? new Date(parsed.transactionTime).toISOString()
+          : new Date().toISOString();
+        return {
+          parsed: {
+            platform: validPlat,
+            type,
+            amount,
+            currency: 'VND',
+            category,
+            description: String(parsed.description || '').trim().slice(0, 90) || (type === 'income' ? 'Nhận tiền vào' : 'Chi tiêu thanh toán'),
+            source: cleanImg ? 'gemini-ocr' : 'gemini-sms',
+            rawNotification: cleanText || '[Ảnh biên lai]',
+            transactionTime: txTime
+          }
+        };
+      }
+    } catch {
+      // Fall through to text parser when text is present or return image error below
+    }
+  }
+
+  if (cleanImg && !cleanText) {
+    return {
+      error: client
+        ? 'Không đọc được số tiền rõ ràng từ ảnh biên lai. Vui lòng chụp rõ hơn hoặc nhập thêm văn bản.'
+        : 'Quét ảnh biên lai cần cấu hình GEMINI_API_KEY trên máy chủ.'
+    };
+  }
+
+  const localParsed = parseBankingNotification(cleanText, packageName);
+  if (!localParsed || !localParsed.amount) {
+    return { error: 'Không nhận diện được số tiền hợp lệ trong nội dung vừa dán.' };
+  }
+  return { parsed: localParsed };
+}
+
+/**
  * Tổng hợp thống kê tài chính: tổng thu, tổng chi, số dư, phân bổ danh mục & nền tảng
  */
-export function calculateFinanceSummary(transactions = []) {
+export function calculateFinanceSummary(transactions = [], options = {}) {
+  const requestedBudget = Number(options?.weeklyBudgetVnd);
+  const effectiveWeeklyBudget =
+    Number.isFinite(requestedBudget) && requestedBudget >= 10_000
+      ? Math.round(requestedBudget)
+      : WEEKLY_BUDGET_VND;
   let totalIncome = 0;
   let totalExpense = 0;
   let weeklyExpense = 0;
@@ -289,8 +401,8 @@ export function calculateFinanceSummary(transactions = []) {
     netSavings: netBalance,
     netBalance,
     weeklyExpense,
-    weeklyBudgetVnd: WEEKLY_BUDGET_VND,
-    weeklyBudgetPct: Math.round((weeklyExpense / WEEKLY_BUDGET_VND) * 100),
+    weeklyBudgetVnd: effectiveWeeklyBudget,
+    weeklyBudgetPct: effectiveWeeklyBudget > 0 ? Math.round((weeklyExpense / effectiveWeeklyBudget) * 100) : 0,
     count: transactions.length,
     categoryBreakdown,
     platformBreakdown

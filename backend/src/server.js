@@ -41,12 +41,20 @@ try {
               } else if (filePath.endsWith('manifest.webmanifest')) {
                 res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
                 res.setHeader('Cache-Control', 'public, max-age=3600');
+              } else if (filePath.endsWith('.png')) {
+                res.setHeader('Content-Type', 'image/png');
+                res.setHeader('Cache-Control', 'public, max-age=86400');
+              } else if (filePath.endsWith('.svg')) {
+                res.setHeader('Content-Type', 'image/svg+xml');
               }
             }
           })
         );
-        expressApp.get('*', (_req, res) => {
-          res.sendFile(distIndexPath);
+        expressApp.get('*', (req, res) => {
+          if (/\.(png|svg|ico|webmanifest|js|css|wasm)$/i.test(req.path || '')) {
+            return res.status(404).end();
+          }
+          return res.sendFile(distIndexPath);
         });
       }
     }

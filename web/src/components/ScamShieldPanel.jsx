@@ -15,27 +15,6 @@ import { useSound } from './SoundProvider';
 import SegmentBarMeter from './SegmentBarMeter';
 import { SpotlightCard } from './MotionPrimitives';
 
-const SCAM_SAMPLES = [
-  {
-    id: 'momo',
-    testId: 'scam-sample-momo',
-    label: 'Giả MoMo',
-    text: '[MoMo KHẨN] Ví MoMo của bạn sẽ bị khóa sau 2 giờ do chưa cập nhật sinh trắc học. Truy cập https://momo-xacthuc24h.xyz để nhập mã OTP 482910 và CCCD 079203014567 ngay.'
-  },
-  {
-    id: 'vneid',
-    testId: 'scam-sample-vneid',
-    label: 'Giả VNeID',
-    text: 'Cơ quan Công an thông báo hồ sơ VNeID mức 2 bị lỗi. Vui lòng cài đặt ứng dụng xác minh qua link http://dichvucong-vneid.top/app.apk ngay trong hôm nay để tránh bị xử phạt.'
-  },
-  {
-    id: 'safe',
-    testId: 'scam-sample-safe',
-    label: 'Ngân hàng thật',
-    text: 'Vietcombank: SD TK 0123***789 +3,500,000 VND luc 09:15. ND: Nhan phu cap thuc tap thang 12.'
-  }
-];
-
 export default function ScamShieldPanel({ initialText = '' }) {
   const { showError } = useToast();
   const { play: playSound } = useSound();
@@ -86,17 +65,22 @@ export default function ScamShieldPanel({ initialText = '' }) {
     setCloudPiiCount(pii.count);
 
     try {
-      const prompt = `Kiểm tra nhanh độ an toàn tài chính và dấu hiệu lừa đảo của thông báo sau (đã ẩn danh PII tại máy): ${pii.redactedText}`;
-      const res = await api.aiCommand({ text: prompt });
-      setCloudResult(res?.assistantSummary || 'Đã phân tích chuyên sâu.');
+      const baseline = edgeResult || (await edgeAiEngine.analyzeScamOnDevice(clean));
+      if (!edgeResult) setEdgeResult(baseline);
+      const res = await api.aiScamScan({
+        redactedText: pii.redactedText,
+        localSignals: baseline
+      });
+      setCloudResult({
+        summary: res?.summary || 'Đã hoàn tất phân tích bảo mật.',
+        redFlags: Array.isArray(res?.redFlags) ? res.redFlags : [],
+        recommendations: Array.isArray(res?.recommendations) ? res.recommendations : [],
+        source: res?.source || 'on-device'
+      });
       playSound('nav');
     } catch (err) {
       playSound('warning');
       setCloudError(err?.message || 'Không thể kết nối máy chủ phân tích chuyên sâu.');
-      setCloudResult(
-        edgeResult?.matchedArchetype?.advice ||
-          'Khuyến nghị: không nhấn liên kết lạ và xác minh trực tiếp trong ứng dụng ngân hàng.'
-      );
     } finally {
       setScanningCloud(false);
     }
@@ -146,28 +130,6 @@ export default function ScamShieldPanel({ initialText = '' }) {
             placeholder="Dán tin nhắn SMS, Zalo, email hoặc đường dẫn nghi ngờ..."
           />
 
-          <div className="scam-sample-row">
-            <span className="muted">Thử mẫu:</span>
-            {SCAM_SAMPLES.map((s, idx) => (
-              <React.Fragment key={s.id}>
-                {idx > 0 && <span className="muted" aria-hidden="true">·</span>}
-                <button
-                  type="button"
-                  className="scam-sample-link"
-                  data-testid={s.testId}
-                  data-sound="none"
-                  onClick={() => {
-                    playSound('tap');
-                    setInputText(s.text);
-                    runEdgeScan(s.text);
-                  }}
-                >
-                  {s.label}
-                </button>
-              </React.Fragment>
-            ))}
-          </div>
-
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -212,8 +174,18 @@ export default function ScamShieldPanel({ initialText = '' }) {
 
           {cloudResult && (
             <div className="scam-cloud-box" data-testid="scam-cloud-advice">
-              <strong>Nhận định chuyên sâu</strong>
-              <p style={{ marginTop: 4 }}>{cloudResult}</p>
+              <strong>
+                {cloudResult.source === 'gemini-2.5-flash'
+                  ? 'Nhận định chuyên sâu (DanDan AI)'
+                  : 'Nhận định bảo mật tại máy'}
+              </strong>
+              <p style={{ marginTop: 4 }}>{cloudResult.summary}</p>
+              {cloudResult.redFlags?.length > 0 && (
+                <div style={{ marginTop: 6, fontSize: 12.5 }}>
+                  <span className="muted">Dấu hiệu: </span>
+                  {cloudResult.redFlags.join(' · ')}
+                </div>
+              )}
             </div>
           )}
         </SpotlightCard>
@@ -221,7 +193,7 @@ export default function ScamShieldPanel({ initialText = '' }) {
         <SpotlightCard className="card scam-verdict-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {!edgeResult ? (
             <div className="muted" style={{ padding: '24px 0', fontSize: 13.5, lineHeight: 1.55 }}>
-              Dán tin nhắn hoặc chọn mẫu thử để kiểm tra độ an toàn.
+              Dán tin nhắn SMS, Zalo, email hoặc đường dẫn nghi ngờ để kiểm tra độ an toàn.
             </div>
           ) : (
             <>

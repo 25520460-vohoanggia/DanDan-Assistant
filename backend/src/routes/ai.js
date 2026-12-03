@@ -2,6 +2,7 @@ import express from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import {
+  analyzeScamWithGemini,
   ExecuteProposalsSchema,
   executeApprovedProposals,
   generateDailyBriefing,
@@ -55,6 +56,19 @@ export function createAiRouter(store, requireAuth) {
     asyncHandler(async (req, res) => {
       const briefing = await generateDailyBriefing({ store, userCtx: req.user });
       return res.json({ ok: true, briefing });
+    })
+  );
+
+  router.post(
+    '/scam-scan',
+    asyncHandler(async (req, res) => {
+      const redactedText = String(req.body?.redactedText || req.body?.text || '').trim();
+      if (!redactedText) {
+        return res.status(400).json({ error: 'Vui lòng dán tin nhắn hoặc đường dẫn cần kiểm tra.' });
+      }
+      const localSignals = req.body?.localSignals && typeof req.body.localSignals === 'object' ? req.body.localSignals : {};
+      const analysis = await analyzeScamWithGemini({ redactedText, localSignals });
+      return res.json({ ok: true, ...analysis });
     })
   );
 

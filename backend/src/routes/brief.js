@@ -40,12 +40,18 @@ export function createBriefRouter(store, requireAuth) {
       if (req.body?.saveWatchlist && typeof store.upsertUserPreferences === 'function') {
         await store.upsertUserPreferences(req.user, { morningWatchlist: watchlist });
       }
-      const [{ articles }, allTx] = await Promise.all([
+      const [{ articles }, allTx, prefs] = await Promise.all([
         fetchMorningArticles({ forceRefresh: Boolean(req.body?.forceRefresh) }),
-        store.getAllFinanceTransactionsForSummary(req.user)
+        store.getAllFinanceTransactionsForSummary(req.user),
+        typeof store.getUserPreferences === 'function' ? store.getUserPreferences(req.user) : Promise.resolve(null)
       ]);
-      const financeSummary = calculateFinanceSummary(allTx || []);
-      const digestBullets = await synthesizeExecutiveBrief({ articles, watchlist, financeSummary });
+      const financeSummary = calculateFinanceSummary(allTx || [], { weeklyBudgetVnd: prefs?.weeklyBudgetVnd });
+      const digestBullets = await synthesizeExecutiveBrief({
+        articles,
+        watchlist,
+        financeSummary,
+        forceRefresh: Boolean(req.body?.forceRefresh)
+      });
       return res.json({
         digestBullets,
         watchlist,

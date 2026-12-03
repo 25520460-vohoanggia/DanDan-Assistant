@@ -44,25 +44,6 @@ function localInputToIso(val, fallback) {
   return d.toISOString();
 }
 
-const QUICK_CHIPS = [
-  {
-    label: 'DanDan làm được gì?',
-    prompt: 'Bạn là ai? DanDan làm được những gì?'
-  },
-  {
-    label: 'Lịch + Ghi chú + Chi 55k MoMo',
-    prompt: 'Chiều mai 16h nhắc nộp báo cáo, lưu ghi chú chuẩn bị 10 slide, ghi chi 55k mua trà sữa qua MoMo'
-  },
-  {
-    label: 'Đặt lịch 14:30 ngày mai',
-    prompt: 'Chiều mai 14h30 đặt lịch gặp mentor review tiến độ'
-  },
-  {
-    label: 'Kiểm tra hạn tiền điện',
-    prompt: 'Hỏi về hạn đóng tiền điện và Wi-Fi phòng trọ trong ghi chú cá nhân'
-  }
-];
-
 export default function AssistantStudio({
   theme = 'ceramic',
   schedules = [],
@@ -71,8 +52,7 @@ export default function AssistantStudio({
   externalPromptRequest,
   onClearExternalPrompt,
   onExecuted,
-  onNavigate,
-  onOpenDemoDrawer
+  onNavigate
 }) {
   const { showSuccess, showError, showInfo } = useToast();
   const { play: playSound } = useSound();
@@ -721,20 +701,6 @@ export default function AssistantStudio({
             </div>
           )}
 
-          <div className="quick-chip-scroll">
-            {QUICK_CHIPS.map((c, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => setInputText(c.prompt)}
-                style={{ flexShrink: 0 }}
-              >
-                {c.label}
-              </button>
-            ))}
-          </div>
-
           <form
             className="composer-pill"
             onSubmit={(e) => {
@@ -842,16 +808,6 @@ export default function AssistantStudio({
               <span className="mono muted" style={{ fontSize: 12 }}>{notes.length}</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            data-testid="inspector-open-demo"
-            onClick={onOpenDemoDrawer}
-            style={{ width: '100%' }}
-          >
-            Mở kịch bản thử nhanh
-          </button>
 
           <div style={{ borderTop: '1px solid var(--divider)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="muted" style={{ fontSize: 12, fontWeight: 600 }}>Hôm nay</div>

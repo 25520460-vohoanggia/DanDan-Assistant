@@ -320,10 +320,26 @@ describe('Life OS Stage 1, Stage 2 & Stage 3 Backend API', () => {
     assert.equal(cleanup8d.remainingCount, 0);
   });
 
-  it('syncs/ingests emails, classifies them, and confirms/dismisses extracted events into schedules', async () => {
+  it('syncs/ingests emails, enforces IMAP config by default, and confirms/dismisses extracted events into schedules', async () => {
+    // Default /sync without IMAP config must fail with HTTP 400 (no silent sample injection)
+    const missingImapRes = await fetch(`${baseUrl}/api/emails/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({})
+    });
+    assert.equal(missingImapRes.status, 400);
+
+    // Explicit mode='sample' still supported for API integration test harness
     const syncRes = await fetch(`${baseUrl}/api/emails/sync`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${authToken}` }
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ mode: 'sample' })
     });
     assert.equal(syncRes.status, 200);
     const synced = await syncRes.json();
@@ -333,7 +349,11 @@ describe('Life OS Stage 1, Stage 2 & Stage 3 Backend API', () => {
     // Second sync deduplicates cleanly
     const syncAgain = await fetch(`${baseUrl}/api/emails/sync`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${authToken}` }
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ mode: 'sample' })
     });
     assert.equal(syncAgain.status, 200);
     assert.equal((await syncAgain.json()).addedCount, 0);
@@ -603,7 +623,36 @@ describe('Life OS Stage 1, Stage 2 & Stage 3 Backend API', () => {
     assert.ok(summaryData.summary.totalExpense >= 195000);
     assert.ok(summaryData.recent.length >= 3);
 
-    // 5. Delete transaction
+    // 5. Update user weekly budget & verify persistence
+    const badBudgetRes = await fetch(`${baseUrl}/api/finance/budget`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ weeklyBudgetVnd: 500 })
+    });
+    assert.equal(badBudgetRes.status, 400);
+
+    const budgetRes = await fetch(`${baseUrl}/api/finance/budget`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ weeklyBudgetVnd: 2500000 })
+    });
+    assert.equal(budgetRes.status, 200);
+    const budgetData = await budgetRes.json();
+    assert.equal(budgetData.weeklyBudgetVnd, 2500000);
+    assert.equal(budgetData.summary.weeklyBudgetVnd, 2500000);
+
+    const summaryAfterBudgetRes = await fetch(`${baseUrl}/api/finance/summary`, {
+      headers: { Authorization: `Bearer ${authToken}` }
+    });
+    assert.equal((await summaryAfterBudgetRes.json()).summary.weeklyBudgetVnd, 2500000);
+
+    // 6. Delete transaction
     const delTxRes = await fetch(`${baseUrl}/api/finance/transactions/${createdTx.id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${authToken}` }
@@ -819,11 +868,30 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
     return { status: res.status, data };
   }
 
-  it('logs into zero-friction guest workspace with seeded schedules, notes, and finance data', async () => {
-    const { status, data } = await req('/api/auth/guest', { method: 'POST', body: '{}' });
-    assert.equal(status, 200);
-    assert.ok(data.token);
-    guestToken = data.token;
+  it('creates clean empty guest workspace by default and optionally seeds demo data when requested', async () => {
+    const cleanGuest = await req('/api/auth/guest', { method: 'POST', body: '{}' });
+    assert.equal(cleanGuest.status, 200);
+    assert.ok(cleanGuest.data.token);
+    guestToken = cleanGuest.data.token;
+
+    const [emptySched, emptyNotes, emptyFin] = await Promise.all([
+      req('/api/schedules'),
+      req('/api/notes'),
+      req('/api/finance/summary')
+    ]);
+    assert.equal(emptySched.status, 200);
+    assert.equal(emptySched.data.schedules.length, 0);
+    assert.equal(emptyNotes.status, 200);
+    assert.equal(emptyNotes.data.notes.length, 0);
+    assert.equal(emptyFin.status, 200);
+    assert.equal(emptyFin.data.summary.totalExpense, 0);
+
+    // Explicitly seed demo fixtures for subsequent multi-intent & 14:00 conflict integration assertions
+    const seededGuest = await req('/api/auth/guest', {
+      method: 'POST',
+      body: JSON.stringify({ seedDemo: true })
+    });
+    assert.equal(seededGuest.status, 200);
 
     const [schedRes, notesRes, finRes] = await Promise.all([
       req('/api/schedules'),
@@ -966,6 +1034,25 @@ describe('Life OS Stage 4 Agentic AI, Notes & Guest Workspace API', () => {
     assert.equal(blockedCmd.status, 200);
     assert.equal(blockedCmd.data.blocked, true);
     assert.equal(blockedCmd.data.proposals.length, 0);
+
+    // 7. Scam Shield deep analysis endpoint (rejects empty input, returns structured analysis)
+    const emptyScam = await req('/api/ai/scam-scan', {
+      method: 'POST',
+      body: JSON.stringify({ redactedText: '   ' })
+    });
+    assert.equal(emptyScam.status, 400);
+
+    const scamScan = await req('/api/ai/scam-scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        redactedText: 'Vi MoMo bi khoa, bam https://momo-xacthuc24h.xyz nhap [REDACTED_OTP]',
+        localSignals: { riskScore: 88, verdict: 'nguy_co_lua_dao', tactics: ['Ten mien la .xyz'] }
+      })
+    });
+    assert.equal(scamScan.status, 200);
+    assert.equal(scamScan.data.verdict, 'nguy_co_lua_dao');
+    assert.ok(scamScan.data.riskScore >= 80);
+    assert.ok(scamScan.data.summary);
   });
 
   it('generates daily AI briefing and resets demo workspace cleanly', async () => {

@@ -3,10 +3,8 @@ import {
   RefreshCw,
   CalendarPlus,
   X,
-  Plus,
   ChevronDown,
   CheckCircle2,
-  Send,
   Settings,
   Search,
   Trash2,
@@ -36,7 +34,6 @@ import {
   deleteEmailSettings,
   archiveEmail,
   deleteEmail,
-  ingestEmail,
   confirmEmailEvent,
   dismissEmailEvent
 } from '../api';
@@ -99,15 +96,9 @@ export default function EmailTriageSection({
 
   const [syncing, setSyncing] = useState(false);
   const [runningAutopilot, setRunningAutopilot] = useState(false);
-  const [submittingIngest, setSubmittingIngest] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-
-  const [showIngestForm, setShowIngestForm] = useState(false);
-  const [sender, setSender] = useState('');
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
 
   const [showImapPanel, setShowImapPanel] = useState(false);
   const [imapStatus, setImapStatus] = useState(null);
@@ -352,38 +343,6 @@ export default function EmailTriageSection({
     }
   }
 
-  function handleFillSample() {
-    setSender('hr@congty-abc.vn');
-    setSubject('Thư mời họp Review Quý 4 & Lịch khám sức khỏe');
-    setBody('Chào bạn, mời bạn tham gia buổi họp Review Quý 4 vào 14:30 ngày mai tại phòng họp tầng 5. Vui lòng xác nhận tham dự.');
-  }
-
-  async function handleIngest(e) {
-    e.preventDefault();
-    if (!subject.trim() && !body.trim()) return;
-    setSubmittingIngest(true);
-    setError('');
-    setMessage('');
-    try {
-      const res = await ingestEmail(getToken(), {
-        sender: sender.trim() || 'custom@lifeos.local',
-        subject: subject.trim() || '(Không có tiêu đề)',
-        body: body.trim(),
-        receivedAt: new Date().toISOString()
-      });
-      if (Array.isArray(res?.emails)) workspace?.mergeEmails(res.emails);
-      showSuccess(`Đã phân tích và lưu ${res.addedCount ?? 1} thư mới.`);
-      setSender('');
-      setSubject('');
-      setBody('');
-      setShowIngestForm(false);
-    } catch (err) {
-      setError(err.message || 'Không thể phân tích email.');
-    } finally {
-      setSubmittingIngest(false);
-    }
-  }
-
   async function handleConfirmEvent(email) {
     setBusyId(email.id);
     setError('');
@@ -614,25 +573,11 @@ export default function EmailTriageSection({
                       className="email-option-item"
                       onClick={() => {
                         setShowImapPanel((v) => !v);
-                        setShowIngestForm(false);
                         setOptionsOpen(false);
                       }}
                     >
                       <Settings size={14} />
                       <span>{imapStatus?.configured ? `IMAP (${imapStatus.email})` : 'Kết nối Email thật (IMAP)'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="email-option-item"
-                      onClick={() => {
-                        setShowIngestForm((v) => !v);
-                        setShowImapPanel(false);
-                        setOptionsOpen(false);
-                      }}
-                    >
-                      <Plus size={14} />
-                      <span>Thử email mới</span>
                     </button>
                     <button
                       type="button"
@@ -771,51 +716,6 @@ export default function EmailTriageSection({
         </form>
       )}
 
-      {!compact && showIngestForm && (
-        <form onSubmit={handleIngest} className="card email-drawer-panel">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <span style={{ fontWeight: 700, fontSize: 14 }}>Thử phân loại email mới</span>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleFillSample}>
-              Điền mẫu nhanh
-            </button>
-          </div>
-          <div className="grid-2">
-            <input
-              className="input"
-              aria-label="Người gửi email"
-              placeholder="Người gửi (vd: hr@congty.vn)"
-              value={sender}
-              onChange={(e) => setSender(e.target.value)}
-            />
-            <input
-              className="input"
-              aria-label="Tiêu đề email"
-              placeholder="Tiêu đề email"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              required
-            />
-          </div>
-          <textarea
-            className="textarea"
-            aria-label="Nội dung email"
-            rows={3}
-            placeholder="Nội dung email..."
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            required
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowIngestForm(false)}>
-              Đóng
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" disabled={submittingIngest}>
-              <Send size={14} /> {submittingIngest ? 'Đang xử lý...' : 'Phân tích & Thêm'}
-            </button>
-          </div>
-        </form>
-      )}
-
       {error && (
         <div className="error-box" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <span>{error}</span>
@@ -827,8 +727,23 @@ export default function EmailTriageSection({
       {message && <div className="success-box" role="status">{message}</div>}
 
       {shownEmails.length === 0 ? (
-        <div className="card muted" style={{ textAlign: 'center', padding: '26px 16px' }}>
-          Không có thư nào trong mục này.
+        <div className="card muted" style={{ textAlign: 'center', padding: '26px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+          <span>
+            {imapStatus?.configured
+              ? 'Không có thư nào trong mục này.'
+              : 'Chưa kết nối hộp thư thật (Gmail, Outlook, iCloud). Hãy thêm App Password IMAP để DanDan đồng bộ và phân loại thư tự động.'}
+          </span>
+          {!compact && !imapStatus?.configured && !showImapPanel && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid="open-imap-setup-btn"
+              onClick={() => setShowImapPanel(true)}
+            >
+              <Settings size={14} aria-hidden="true" />
+              <span>Kết nối Email thật (IMAP)</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="email-list-stack">

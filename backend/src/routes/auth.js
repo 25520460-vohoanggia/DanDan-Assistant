@@ -12,16 +12,17 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
 
   router.post(
     '/guest',
-    asyncHandler(async (_req, res) => {
-      if (activeGuestPromise) {
+    asyncHandler(async (req, res) => {
+      const shouldSeedDemo = req.body?.seedDemo === true;
+      if (activeGuestPromise && !shouldSeedDemo) {
         const result = await activeGuestPromise;
         return res.json(result);
       }
 
-      activeGuestPromise = (async () => {
-        const guestEmail = (process.env.GUEST_DEMO_EMAIL || 'guest.demo@lifeos.local').trim().toLowerCase();
-        const guestPassword = process.env.GUEST_DEMO_PASSWORD || 'LifeOSDemo#2026';
-        const guestName = 'Minh Anh';
+      const runGuestAuth = (async () => {
+        const guestEmail = (process.env.GUEST_DEMO_EMAIL || 'guest.user@lifeos.local').trim().toLowerCase();
+        const guestPassword = process.env.GUEST_DEMO_PASSWORD || 'LifeOSUser#2026';
+        const guestName = 'Người dùng DanDan';
         const guestCity = 'Ho Chi Minh City';
 
         if (store.mode === 'supabase-api') {
@@ -31,7 +32,9 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
             fullName: guestName,
             city: guestCity
           });
-          await seedDemoWorkspace(store, authData.userCtx, { resetFirst: false });
+          if (shouldSeedDemo) {
+            await seedDemoWorkspace(store, authData.userCtx, { resetFirst: false });
+          }
           return { token: authData.token, user: authData.user, isGuest: true };
         }
 
@@ -52,14 +55,20 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
         }
 
         const userCtx = { id: user.id, email: user.email };
-        await seedDemoWorkspace(store, userCtx, { resetFirst: false });
+        if (shouldSeedDemo) {
+          await seedDemoWorkspace(store, userCtx, { resetFirst: false });
+        }
         const token = jwt.sign({ sub: user.id, email: user.email, isGuest: true }, jwtSecret, { expiresIn: '7d' });
         return { token, user: sanitizeUser(user), isGuest: true };
-      })().finally(() => {
-        activeGuestPromise = null;
-      });
+      })();
 
-      const payload = await activeGuestPromise;
+      if (!shouldSeedDemo) {
+        activeGuestPromise = runGuestAuth.finally(() => {
+          activeGuestPromise = null;
+        });
+      }
+
+      const payload = await runGuestAuth;
       return res.json(payload);
     })
   );

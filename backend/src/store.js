@@ -190,13 +190,17 @@ export function mapEmailMessage(row) {
 export function mapUserPreferences(row) {
   const topics = parseJsonArray(row?.news_topics).filter(Boolean);
   const rawCustom = parseJsonArray(row?.custom_rss_feeds);
-  const customFeeds = rawCustom.filter((f) => f && f.url && f.kind !== 'morning_watchlist');
+  const customFeeds = rawCustom.filter((f) => f && f.url && f.kind !== 'morning_watchlist' && f.kind !== 'finance_budget');
   const watchlistEntry = rawCustom.find((f) => f && f.kind === 'morning_watchlist');
+  const budgetEntry = rawCustom.find((f) => f && f.kind === 'finance_budget');
   const morningWatchlist = Array.isArray(watchlistEntry?.topics) ? watchlistEntry.topics : null;
+  const parsedBudget = Number(budgetEntry?.weeklyBudgetVnd);
+  const weeklyBudgetVnd = Number.isFinite(parsedBudget) && parsedBudget > 0 ? Math.round(parsedBudget) : null;
   return {
     newsTopics: topics.length > 0 ? topics : [...DEFAULT_NEWS_TOPICS],
     customRssFeeds: customFeeds,
     morningWatchlist,
+    weeklyBudgetVnd,
     imapProvider: row?.imap_provider || 'gmail',
     imapHost: row?.imap_host || '',
     imapPort: Number(row?.imap_port || 993),
@@ -218,9 +222,13 @@ export function mergeUserPreferencesData(currentRow, patch = {}) {
     Array.isArray(patch.morningWatchlist) && patch.morningWatchlist.length > 0
       ? patch.morningWatchlist
       : current.morningWatchlist;
+  const patchBudget = Number(patch.weeklyBudgetVnd);
+  const weeklyBudgetVnd =
+    Number.isFinite(patchBudget) && patchBudget > 0 ? Math.round(patchBudget) : current.weeklyBudgetVnd;
   const customRssFeeds = [
     ...customFeeds,
-    ...(morningWatchlist ? [{ kind: 'morning_watchlist', topics: morningWatchlist }] : [])
+    ...(morningWatchlist ? [{ kind: 'morning_watchlist', topics: morningWatchlist }] : []),
+    ...(weeklyBudgetVnd ? [{ kind: 'finance_budget', weeklyBudgetVnd }] : [])
   ];
 
   return {

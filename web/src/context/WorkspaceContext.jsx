@@ -33,6 +33,7 @@ export function WorkspaceProvider({ children }) {
   const [emails, setEmails] = useState([]);
   const [briefing, setBriefing] = useState(null);
   const [morningBrief, setMorningBrief] = useState(null);
+  const [weeklyBudgetVnd, setWeeklyBudgetVnd] = useState(null);
 
   const [pendingCount, setPendingCount] = useState(0);
   const [syncError, setSyncError] = useState('');
@@ -101,7 +102,10 @@ export function WorkspaceProvider({ children }) {
     return () => clearTimeout(timer);
   }, [token, notes, schedules, emails]);
 
-  const financeSummary = useMemo(() => computeFinanceSummary(transactions), [transactions]);
+  const financeSummary = useMemo(
+    () => computeFinanceSummary(transactions, weeklyBudgetVnd),
+    [transactions, weeklyBudgetVnd]
+  );
   const syncStatus = syncError ? 'error' : pendingCount > 0 ? 'syncing' : 'idle';
 
   const beginMutation = useCallback(() => {
@@ -150,6 +154,7 @@ export function WorkspaceProvider({ children }) {
     setEmails([]);
     setBriefing(null);
     setMorningBrief(null);
+    setWeeklyBudgetVnd(null);
   }, []);
 
   const handleAuthFailure = useCallback(() => {
@@ -197,6 +202,9 @@ export function WorkspaceProvider({ children }) {
         setNotes(Array.isArray(res.notes) ? res.notes : []);
         setTransactions(Array.isArray(res.transactions) ? res.transactions : []);
         setEmails(Array.isArray(res.emails) ? res.emails : []);
+        if (Number.isFinite(Number(res.financeSummary?.weeklyBudgetVnd)) && Number(res.financeSummary.weeklyBudgetVnd) > 0) {
+          setWeeklyBudgetVnd(Math.round(Number(res.financeSummary.weeklyBudgetVnd)));
+        }
         lastSyncedAtRef.current = Date.now();
         setSyncError('');
 
@@ -997,6 +1005,33 @@ export function WorkspaceProvider({ children }) {
     return bootstrapWorkspace({ silent: true, forceBriefing: false });
   }, [bootstrapWorkspace]);
 
+  const updateWeeklyBudget = useCallback(
+    async (nextBudgetVnd) => {
+      const numeric = Math.round(Number(nextBudgetVnd));
+      if (!Number.isFinite(numeric) || numeric < 10_000 || numeric > 10_000_000_000) {
+        throw new Error('Ngân sách tuần phải từ 10.000 đ đến 10.000.000.000 đ.');
+      }
+      const prevBudget = weeklyBudgetVnd;
+      setWeeklyBudgetVnd(numeric);
+      beginMutation();
+      try {
+        const res = await api.updateFinanceBudget(numeric);
+        if (Number.isFinite(Number(res?.weeklyBudgetVnd))) {
+          setWeeklyBudgetVnd(Math.round(Number(res.weeklyBudgetVnd)));
+        }
+        lastSyncedAtRef.current = Date.now();
+        endMutation();
+        return res;
+      } catch (err) {
+        setWeeklyBudgetVnd(prevBudget);
+        const msg = err?.message || 'Không thể cập nhật ngân sách tuần.';
+        endMutation(msg);
+        throw err;
+      }
+    },
+    [beginMutation, endMutation, weeklyBudgetVnd]
+  );
+
   const value = useMemo(
     () => ({
       token,
@@ -1039,7 +1074,8 @@ export function WorkspaceProvider({ children }) {
       resetDemoWorkspace,
       refreshBriefing,
       syncAfterCalendarImport,
-      retrySync
+      retrySync,
+      updateWeeklyBudget
     }),
     [
       token,
@@ -1080,7 +1116,8 @@ export function WorkspaceProvider({ children }) {
       resetDemoWorkspace,
       refreshBriefing,
       syncAfterCalendarImport,
-      retrySync
+      retrySync,
+      updateWeeklyBudget
     ]
   );
 

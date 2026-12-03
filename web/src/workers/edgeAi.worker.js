@@ -72,12 +72,20 @@ async function loadPipeline() {
   if (extractor) return { status: 'ready', backend: activeBackend };
   if (loadPromise) return loadPromise;
 
+  const WATCHDOG_MS = 14500;
+  let aborted = false;
+
   loadPromise = (async () => {
+    let watchdogTimer;
     try {
       postStatus('loading', 8, 'Đang khởi tạo ONNX...');
       const { pipeline, env } = await import('@huggingface/transformers');
       env.allowLocalModels = false;
       env.useBrowserCache = true;
+      if (env?.backends?.onnx?.wasm) {
+        env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? 2 : 1;
+        env.backends.onnx.wasm.proxy = false;
+      }
 
       let chosenDevice = 'wasm';
       try {
@@ -90,29 +98,41 @@ async function loadPipeline() {
       }
 
       const progressCallback = (info) => {
+        if (aborted || extractor) return;
         if (info?.status === 'progress' && Number.isFinite(info.progress)) {
           postStatus('loading', Math.max(10, Math.min(96, Math.round(info.progress))), chosenDevice === 'webgpu' ? 'WebGPU' : 'WASM');
         }
       };
 
-      try {
-        extractor = await pipeline('feature-extraction', MODEL_ID, {
-          dtype: 'q8',
-          device: chosenDevice,
-          progress_callback: progressCallback
-        });
-      } catch (deviceErr) {
-        if (chosenDevice === 'webgpu') {
-          chosenDevice = 'wasm';
-          extractor = await pipeline('feature-extraction', MODEL_ID, {
+      const loadTask = (async () => {
+        try {
+          return await pipeline('feature-extraction', MODEL_ID, {
             dtype: 'q8',
-            device: 'wasm',
+            device: chosenDevice,
             progress_callback: progressCallback
           });
-        } else {
+        } catch (deviceErr) {
+          if (chosenDevice === 'webgpu') {
+            chosenDevice = 'wasm';
+            return await pipeline('feature-extraction', MODEL_ID, {
+              dtype: 'q8',
+              device: 'wasm',
+              progress_callback: progressCallback
+            });
+          }
           throw deviceErr;
         }
-      }
+      })();
+
+      extractor = await Promise.race([
+        loadTask,
+        new Promise((_, reject) => {
+          watchdogTimer = setTimeout(() => {
+            aborted = true;
+            reject(new Error('ONNX initialization timeout'));
+          }, WATCHDOG_MS);
+        })
+      ]);
 
       const label = chosenDevice === 'webgpu' ? 'WebGPU' : 'WASM';
       postStatus('loading', 97, label);
@@ -120,10 +140,12 @@ async function loadPipeline() {
       postStatus('ready', 100, label);
       return { status: 'ready', backend: label };
     } catch (err) {
+      aborted = true;
       extractor = null;
-      postStatus('fallback', 100, 'Edge Cục bộ (Offline)', err?.message || 'Fallback active');
-      return { status: 'fallback', backend: 'Edge Cục bộ (Offline)' };
+      postStatus('ready-lite', 100, 'On-Device Fast Engine', err?.message || 'Ready-lite active');
+      return { status: 'ready-lite', backend: 'On-Device Fast Engine' };
     } finally {
+      clearTimeout(watchdogTimer);
       loadPromise = null;
     }
   })();

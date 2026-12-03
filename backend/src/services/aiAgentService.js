@@ -553,18 +553,19 @@ export async function planAssistantCommand({ store, userCtx, text = '', imageBas
 
   // 2. Grounding context fetch
   const tCtx = Date.now();
-  const [rawSchedules, transactions, notes, rawEmails] = await Promise.all([
+  const [rawSchedules, transactions, notes, rawEmails, prefs] = await Promise.all([
     store.listSchedules(userCtx),
     store.getAllFinanceTransactionsForSummary(userCtx),
     store.listNotes(userCtx),
-    store.listEmailMessages(userCtx, { archived: false })
+    store.listEmailMessages(userCtx, { archived: false }),
+    typeof store.getUserPreferences === 'function' ? store.getUserPreferences(userCtx) : Promise.resolve(null)
   ]);
   const schedules = rawSchedules.map(normalizeScheduleRow);
   const emails = rawEmails.map((e) => (e.proposalStatus ? e : mapEmailMessage(e)));
   const ctxMs = Date.now() - tCtx;
 
   const nowIso = new Date().toISOString();
-  const financeSummary = calculateFinanceSummary(transactions);
+  const financeSummary = calculateFinanceSummary(transactions, { weeklyBudgetVnd: prefs?.weeklyBudgetVnd });
 
   const systemPrompt = [
     'Bạn là DanDan — trợ lý điều hành cá nhân cho người dùng Việt Nam (được phát triển bởi đội NoPainNoGain cho MoMo Tech Contest 2026).',
@@ -576,7 +577,7 @@ export async function planAssistantCommand({ store, userCtx, text = '', imageBas
     `Thời gian hiện tại (UTC ISO): ${nowIso} (Múi giờ người dùng là Việt Nam UTC+7).`,
     `Ngữ cảnh thật của người dùng: ${JSON.stringify({
       upcomingSchedules: schedules.filter((s) => !s.isCompleted).slice(0, 8).map((s) => ({ title: s.title, startTime: s.startTime, endTime: s.endTime })),
-      financeSummary: { totalIncome: financeSummary.totalIncome, totalExpense: financeSummary.totalExpense, weeklyBudgetVnd: WEEKLY_BUDGET_VND },
+      financeSummary: { totalIncome: financeSummary.totalIncome, totalExpense: financeSummary.totalExpense, weeklyBudgetVnd: financeSummary.weeklyBudgetVnd },
       recentTransactions: transactions.slice(0, 6).map((t) => ({ platform: t.platform, type: t.type, amount: t.amount, category: t.category, description: t.description })),
       pinnedNotes: notes.slice(0, 6).map((n) => ({ title: n.title, category: n.category, dueAt: n.dueAt })),
       pendingEmailCount: emails.filter((e) => e.proposalStatus === 'pending').length
@@ -794,12 +795,13 @@ export async function generateDailyBriefing({ store, userCtx }) {
   const todayStr = new Date(Date.now() + VN_OFFSET_MS).toISOString().slice(0, 10);
   const tomorrowStr = new Date(Date.now() + VN_OFFSET_MS + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const [user, rawSchedules, transactions, notes, rawEmails] = await Promise.all([
+  const [user, rawSchedules, transactions, notes, rawEmails, prefs] = await Promise.all([
     store.getUserById(userCtx),
     store.listSchedules(userCtx),
     store.getAllFinanceTransactionsForSummary(userCtx),
     store.listNotes(userCtx),
-    store.listEmailMessages(userCtx, { archived: false })
+    store.listEmailMessages(userCtx, { archived: false }),
+    typeof store.getUserPreferences === 'function' ? store.getUserPreferences(userCtx) : Promise.resolve(null)
   ]);
   const schedules = rawSchedules.map(normalizeScheduleRow);
   const emails = rawEmails.map((e) => (e.proposalStatus ? e : mapEmailMessage(e)));
@@ -826,7 +828,8 @@ export async function generateDailyBriefing({ store, userCtx }) {
   const weeklyExpenseVnd = transactions
     .filter((t) => t.type === 'expense' && Date.parse(t.transactionTime || t.createdAt) >= weekAgoMs)
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
-  const financeSummary = calculateFinanceSummary(transactions);
+  const financeSummary = calculateFinanceSummary(transactions, { weeklyBudgetVnd: prefs?.weeklyBudgetVnd });
+  const weeklyBudgetVnd = financeSummary.weeklyBudgetVnd || WEEKLY_BUDGET_VND;
   const flaggedTransactions = transactions.filter((t) => Number(t.isFlagged ?? t.is_flagged) === 1);
 
   const openNotes = notes.filter((n) => !n.isDone);
@@ -834,7 +837,7 @@ export async function generateDailyBriefing({ store, userCtx }) {
   const urgentEmails = emails.filter((e) => e.priority === 'high' || e.proposalStatus === 'pending');
 
   const firstName = String(user?.full_name || 'bạn').split('(')[0].trim().split(/\s+/).slice(-2).join(' ');
-  const budgetPct = Math.round((weeklyExpenseVnd / WEEKLY_BUDGET_VND) * 100);
+  const budgetPct = weeklyBudgetVnd > 0 ? Math.round((weeklyExpenseVnd / weeklyBudgetVnd) * 100) : 0;
   const isEmptyWorkspace = upcoming.length === 0 && openNotes.length === 0 && transactions.length === 0;
 
   const fallbackBriefing = {
@@ -851,8 +854,8 @@ export async function generateDailyBriefing({ store, userCtx }) {
     ].slice(0, 3),
     budgetAlert:
       flaggedTransactions.length > 0
-        ? `Cảnh báo ${flaggedTransactions.length} giao dịch cần kiểm tra · Đã chi ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ / ${WEEKLY_BUDGET_VND.toLocaleString('vi-VN')} ₫ (${budgetPct}%)`
-        : `Ngân sách tuần: ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ / ${WEEKLY_BUDGET_VND.toLocaleString('vi-VN')} ₫ (${budgetPct}%)`,
+        ? `Cảnh báo ${flaggedTransactions.length} giao dịch cần kiểm tra · Đã chi ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ / ${weeklyBudgetVnd.toLocaleString('vi-VN')} ₫ (${budgetPct}%)`
+        : `Ngân sách tuần: ${weeklyExpenseVnd.toLocaleString('vi-VN')} ₫ / ${weeklyBudgetVnd.toLocaleString('vi-VN')} ₫ (${budgetPct}%)`,
     suggestedAction:
       conflictAlerts.length > 0
         ? 'DanDan phát hiện lịch bị trùng giờ — bạn xử lý sớm trước giờ hẹn nhé.'
@@ -861,12 +864,12 @@ export async function generateDailyBriefing({ store, userCtx }) {
         : todaySchedules.length > 0
         ? `Ưu tiên tiếp theo: ${todaySchedules[0].title}.`
         : isEmptyWorkspace
-        ? 'Bấm nạp dữ liệu mẫu hoặc nhập một câu lệnh tự nhiên để DanDan sắp xếp giúp bạn.'
+        ? 'Nhập một câu lệnh tự nhiên để DanDan tạo lịch hẹn, ghi chú hoặc ghi chi tiêu đầu tiên.'
         : 'DanDan gợi ý rà soát ghi chú ghim hoặc ghi nhanh khoản chi trong ngày.'
   };
 
   let aiBriefing = null;
-  if (getGeminiClient() && Date.now() >= geminiCooldownUntil) {
+  if (getGeminiClient() && !isEmptyWorkspace && Date.now() >= geminiCooldownUntil) {
     const prompt = [
       'Bạn là DanDan — trợ lý điều hành công việc, thông tin cá nhân và an toàn tài chính (đội NoPainNoGain phát triển).',
       'Hãy viết bản tin tóm tắt hôm nay thật ngắn gọn (tối đa 2 câu ở headline & suggestedAction), điềm tĩnh, sát số liệu thật bằng tiếng Việt (JSON). CHỈ tập trung vào: (1) lịch trình & cảnh báo trùng giờ, (2) hạn chót / ghi chú ghim, (3) ngân sách tuần & cảnh báo giao dịch lạ. Tuyệt đối KHÔNG nhắc tới thời tiết hay giấc ngủ.',
@@ -876,7 +879,7 @@ export async function generateDailyBriefing({ store, userCtx }) {
         tomorrowCount: tomorrowSchedules.length,
         conflictCount: conflictAlerts.length,
         weeklyExpenseVnd,
-        weeklyBudgetVnd: WEEKLY_BUDGET_VND,
+        weeklyBudgetVnd,
         flaggedTransactionCount: flaggedTransactions.length,
         pinnedNotes: openNotes.filter((n) => n.isPinned).slice(0, 3).map((n) => n.title),
         deadlineCount,
@@ -901,7 +904,7 @@ export async function generateDailyBriefing({ store, userCtx }) {
       upcomingScheduleCount: upcoming.length,
       conflictCount: conflictAlerts.length,
       weeklyExpenseVnd,
-      weeklyBudgetVnd: WEEKLY_BUDGET_VND,
+      weeklyBudgetVnd,
       totalIncomeVnd: financeSummary.totalIncome,
       totalExpenseVnd: financeSummary.totalExpense,
       flaggedTransactionCount: flaggedTransactions.length,
@@ -917,6 +920,14 @@ export async function answerFromPersonalNotes({ notes, question }) {
   const guard = checkDomainGuardrail(cleanQ);
   if (guard.blocked) {
     return { blocked: true, answer: guard.reply, matchedNoteIds: [] };
+  }
+
+  if (!Array.isArray(notes) || notes.length === 0) {
+    return {
+      blocked: false,
+      answer: 'Kho ghi chú của bạn hiện đang trống. Hãy tạo ghi chú mới để DanDan hỗ trợ tra cứu nhé.',
+      matchedNoteIds: []
+    };
   }
 
   const AskSchema = z.object({
@@ -957,5 +968,62 @@ export async function answerFromPersonalNotes({ notes, question }) {
     blocked: false,
     answer: top.map((n) => `• ${n.title}: ${n.content}`).join('\n'),
     matchedNoteIds: top.map((n) => n.id)
+  };
+}
+
+export async function analyzeScamWithGemini({ redactedText = '', localSignals = {} } = {}) {
+  const cleanText = String(redactedText || '').trim().slice(0, 2500);
+  const localScore = Math.max(0, Math.min(100, Number(localSignals?.riskScore || 0)));
+  const localVerdict =
+    localSignals?.verdict === 'nguy_co_lua_dao' || localSignals?.verdict === 'can_than_trong'
+      ? localSignals.verdict
+      : 'an_toan';
+  const localRedFlags = Array.isArray(localSignals?.tactics) ? localSignals.tactics.slice(0, 4) : [];
+
+  const ScamSchema = z.object({
+    riskScore: z.number().min(0).max(100),
+    verdict: z.enum(['nguy_co_lua_dao', 'can_than_trong', 'an_toan']),
+    summary: z.string().min(8),
+    redFlags: z.array(z.string()).max(4).default([]),
+    recommendations: z.array(z.string()).max(3).default([])
+  });
+
+  if (getGeminiClient() && Date.now() >= geminiCooldownUntil && process.env.NODE_ENV !== 'test') {
+    const res = await callGeminiStructured({
+      systemPrompt: [
+        'Bạn là chuyên gia an ninh mạng DanDan Shield. Hãy phân tích chuyên sâu thông báo/đường dẫn đã được ẩn danh PII sau đây để đánh giá rủi ro lừa đảo tài chính tại Việt Nam.',
+        'Trả về JSON duy nhất: {"riskScore": 0-100, "verdict": "nguy_co_lua_dao"|"can_than_trong"|"an_toan", "summary": "tóm tắt ngữ cảnh 1-2 câu sắc bén", "redFlags": ["..."], "recommendations": ["..."]}.',
+        'Không bịa dữ liệu không có trong tin nhắn.'
+      ].join('\n'),
+      userPrompt: `Nội dung (đã ẩn danh PII): ${cleanText}\nTín hiệu quét tại máy: ${JSON.stringify({
+        riskScore: localScore,
+        verdict: localVerdict,
+        tactics: localRedFlags,
+        suspiciousUrls: localSignals?.suspiciousUrls || [],
+        matchedTitle: localSignals?.matchedArchetype?.title || null
+      })}`,
+      zodSchema: ScamSchema
+    });
+    if (res) {
+      return { ...res, source: 'gemini-2.5-flash' };
+    }
+  }
+
+  return {
+    riskScore: localScore,
+    verdict: localVerdict,
+    summary:
+      localSignals?.matchedArchetype?.description ||
+      (localVerdict === 'nguy_co_lua_dao'
+        ? 'Phát hiện dấu hiệu mạo danh hoặc liên kết đáng ngờ ngay trên thiết bị.'
+        : localVerdict === 'can_than_trong'
+          ? 'Thông báo có yếu tố thúc ép hoặc liên kết cần xác minh trực tiếp trong ứng dụng chính thức.'
+          : 'Chưa phát hiện chỉ báo lừa đảo rõ ràng từ phân tích tại máy.'),
+    redFlags: localRedFlags,
+    recommendations: [
+      localSignals?.matchedArchetype?.advice ||
+        'Không bấm liên kết lạ, không cài APK ngoài Google Play/App Store và không cung cấp OTP/CCCD.'
+    ],
+    source: 'on-device'
   };
 }

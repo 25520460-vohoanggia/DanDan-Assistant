@@ -18,9 +18,10 @@ class EdgeAiController {
     this.localCollections = new Map();
     this.warmUpScheduled = false;
     this.loadStarted = false;
+    this.settledLite = false;
 
     this.state = {
-      status: 'idle', // 'idle' | 'loading' | 'ready' | 'fallback'
+      status: 'idle', // 'idle' | 'loading' | 'ready' | 'ready-lite' | 'fallback'
       progress: 0,
       backend: 'Edge Cục bộ',
       modelId: MODEL_ID,
@@ -63,7 +64,36 @@ class EdgeAiController {
     });
   }
 
+  terminateWorker() {
+    if (this.worker) {
+      try {
+        this.worker.terminate();
+      } catch {
+        // Ignore termination failures
+      }
+      this.worker = null;
+    }
+    for (const [reqId, pendingReq] of this.pending.entries()) {
+      clearTimeout(pendingReq.timer);
+      pendingReq.reject(new Error('Worker settled to On-Device Fast Engine'));
+      this.pending.delete(reqId);
+    }
+  }
+
+  settleReadyLite(reason = '') {
+    this.settledLite = true;
+    this.terminateWorker();
+    this.emit({
+      status: 'ready-lite',
+      progress: 100,
+      backend: 'On-Device Fast Engine',
+      lastError: reason
+    });
+    return { status: 'ready-lite', backend: 'On-Device Fast Engine' };
+  }
+
   ensureWorker() {
+    if (this.settledLite) return null;
     if (this.worker) return this.worker;
     if (typeof window === 'undefined' || typeof Worker === 'undefined') return null;
 
@@ -74,6 +104,13 @@ class EdgeAiController {
       this.worker.onmessage = (event) => {
         const data = event.data || {};
         if (data.type === 'status') {
+          if ((this.settledLite || this.state.status === 'ready') && data.status === 'loading') {
+            return;
+          }
+          if (data.status === 'ready-lite' || data.status === 'fallback') {
+            this.settleReadyLite(data.error || '');
+            return;
+          }
           this.emit({
             status: data.status || this.state.status,
             progress: Number.isFinite(data.progress) ? data.progress : this.state.progress,
@@ -94,21 +131,16 @@ class EdgeAiController {
         }
       };
       this.worker.onerror = () => {
-        this.emit({
-          status: 'fallback',
-          progress: 100,
-          backend: 'Edge Cục bộ'
-        });
+        this.settleReadyLite();
       };
     } catch {
-      this.worker = null;
-      this.emit({ status: 'fallback', progress: 100, backend: 'Edge Cục bộ' });
+      this.settleReadyLite();
     }
     return this.worker;
   }
 
   scheduleWarmUp() {
-    if (this.warmUpScheduled || this.loadStarted || typeof window === 'undefined') return;
+    if (this.warmUpScheduled || this.loadStarted || this.settledLite || typeof window === 'undefined') return;
     this.warmUpScheduled = true;
     window.setTimeout(() => {
       this.loadModel().catch(() => {});
@@ -131,23 +163,29 @@ class EdgeAiController {
     });
   }
 
-  async loadModel() {
+  async loadModel({ forceRetry = false } = {}) {
+    if (forceRetry && this.state.status !== 'ready') {
+      this.settledLite = false;
+      this.loadStarted = false;
+    }
     if (this.state.status === 'ready') return { status: 'ready', backend: this.state.backend };
+    if (this.settledLite) return { status: 'ready-lite', backend: this.state.backend };
     if (this.loadStarted && this.state.status === 'loading') {
       return { status: 'loading', backend: this.state.backend };
     }
     this.loadStarted = true;
     const worker = this.ensureWorker();
     if (!worker) {
-      this.emit({ status: 'fallback', progress: 100, backend: 'Edge Cục bộ' });
-      return { status: 'fallback', backend: 'Edge Cục bộ' };
+      return this.settleReadyLite();
     }
     try {
       const res = await this.callWorker('loadModel', {}, 15000);
+      if (res?.status === 'ready-lite' || res?.status === 'fallback') {
+        return this.settleReadyLite();
+      }
       return res;
-    } catch {
-      this.emit({ status: 'fallback', progress: 100, backend: 'Edge Cục bộ' });
-      return { status: 'fallback', backend: 'Edge Cục bộ' };
+    } catch (err) {
+      return this.settleReadyLite(err?.message || '');
     }
   }
 

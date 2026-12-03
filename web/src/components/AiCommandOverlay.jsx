@@ -3,9 +3,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowUp,
   Paperclip,
-  CalendarClock,
-  Wallet,
-  Layers,
   CheckCircle2,
   AlertTriangle,
   Ban,
@@ -22,28 +19,6 @@ import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
 import AiOrb from './AiOrb';
 import { AnimatedNumber, SPRINGS } from './MotionPrimitives';
-
-const SUGGESTION_TILES = [
-  {
-    id: 'budget',
-    icon: Wallet,
-    title: 'Phân tích chi tiêu & ngân sách tuần',
-    prompt: 'Tuần này tiêu bao nhiêu rồi?',
-    kind: 'chart'
-  },
-  {
-    id: 'conflict',
-    icon: CalendarClock,
-    title: 'Chiều mai 14h30 đặt lịch gặp mentor',
-    prompt: 'Chiều mai 14h30 đặt lịch gặp mentor review tiến độ trong 1 tiếng'
-  },
-  {
-    id: 'multi',
-    icon: Layers,
-    title: 'Chiều mai 16h nộp báo cáo & chi 55k MoMo',
-    prompt: 'Chiều mai 16h nhắc nộp báo cáo đồ án, lưu ghi chú chuẩn bị 10 slide trình bày, ghi chi 55k mua trà sữa qua MoMo'
-  }
-];
 
 function formatShortK(amount) {
   const n = Number(amount || 0);
@@ -464,40 +439,6 @@ export default function AiCommandOverlay({
                       <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', color: '#E2E8F0', marginTop: 2 }}>
                         <span className="orb-brand-accent">DanDan</span> giúp gì cho bạn?
                       </div>
-                    </div>
-
-                    <div className="orb-suggestion-grid">
-                      {SUGGESTION_TILES.map((tile, idx) => {
-                        const Icon = tile.icon;
-                        return (
-                          <motion.button
-                            key={tile.id}
-                            type="button"
-                            className="orb-suggestion-tile"
-                            data-testid={`orb-tile-${tile.id}`}
-                            data-sound="none"
-                            initial={reduced ? false : { opacity: 0, y: 14, scale: 0.96 }}
-                            animate={{
-                              opacity: isClosing ? 0 : 1,
-                              y: isClosing ? 8 : 0,
-                              scale: isClosing ? 0.96 : 1
-                            }}
-                            whileHover={reduced ? undefined : { y: -2 }}
-                            whileTap={reduced ? undefined : { scale: 0.97 }}
-                            transition={
-                              reduced
-                                ? { duration: 0.01 }
-                                : isClosing
-                                ? { duration: 0.12 }
-                                : { type: 'spring', stiffness: 360, damping: 26, delay: 0.11 + idx * 0.04 }
-                            }
-                            onClick={() => submitPrompt(tile.prompt, tile.kind === 'chart')}
-                          >
-                            <Icon size={16} style={{ color: '#93C5FD' }} />
-                            <span>{tile.title}</span>
-                          </motion.button>
-                        );
-                      })}
                     </div>
                   </motion.div>
                 ) : (

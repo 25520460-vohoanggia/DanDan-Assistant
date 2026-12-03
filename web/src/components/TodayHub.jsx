@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   AlertTriangle,
   ArrowRight,
-  Loader2,
   Plus
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -70,8 +69,7 @@ export default function TodayHub({
   financeSummary: propFinanceSummary,
   transactions: propTransactions,
   onNavigate,
-  onOpenOrb,
-  onReloadWorkspace
+  onOpenOrb
 }) {
   const workspace = useWorkspace();
   const schedules = workspace?.schedules ?? propSchedules ?? [];
@@ -80,9 +78,8 @@ export default function TodayHub({
   const transactions = workspace?.transactions ?? propTransactions ?? [];
   const briefing = workspace?.briefing ?? null;
 
-  const { showSuccess, showError } = useToast();
+  const { showSuccess } = useToast();
   const { play: playSound } = useSound();
-  const [seedingDemo, setSeedingDemo] = useState(false);
 
   const upcomingSchedules = useMemo(
     () =>
@@ -134,25 +131,6 @@ export default function TodayHub({
     showSuccess(item.isCompleted ? 'Đã mở lại lịch.' : `Xong "${item.title}".`);
     if (workspace?.toggleSchedule) {
       workspace.toggleSchedule(item);
-    }
-  }
-
-  async function handleSeedDemo() {
-    if (seedingDemo) return;
-    setSeedingDemo(true);
-    try {
-      if (workspace?.resetDemoWorkspace) {
-        await workspace.resetDemoWorkspace();
-      } else if (onReloadWorkspace) {
-        await onReloadWorkspace();
-      }
-      playSound('success');
-      showSuccess('Đã nạp dữ liệu mẫu để bạn trải nghiệm.');
-    } catch (err) {
-      playSound('warning');
-      showError(err.message || 'Không thể nạp dữ liệu mẫu.');
-    } finally {
-      setSeedingDemo(false);
     }
   }
 
@@ -220,17 +198,41 @@ export default function TodayHub({
         </div>
 
         {isEmptyWorkspace && (
-          <div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button
               type="button"
-              className="btn btn-secondary btn-sm seed-demo-chip"
-              data-testid="seed-demo-chip"
-              data-sound="none"
-              onClick={handleSeedDemo}
-              disabled={seedingDemo}
+              className="btn btn-secondary btn-sm"
+              data-testid="empty-cta-schedule"
+              onClick={() => onNavigate?.('schedule')}
             >
-              {seedingDemo ? <Loader2 size={14} className="spin" /> : <Plus size={14} />}
-              {seedingDemo ? 'Đang nạp dữ liệu mẫu...' : 'Nạp dữ liệu mẫu để trải nghiệm'}
+              <Plus size={14} aria-hidden="true" />
+              <span>Tạo lịch</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              data-testid="empty-cta-finance"
+              onClick={() => onNavigate?.('finance')}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Ghi giao dịch</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              data-testid="empty-cta-notes"
+              onClick={() => onNavigate?.('inbox', { inboxSubTab: 'notes' })}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Lưu ghi chú</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              data-testid="empty-cta-imap"
+              onClick={() => onNavigate?.('inbox', { inboxSubTab: 'email' })}
+            >
+              <span>Kết nối Email thật</span>
             </button>
           </div>
         )}

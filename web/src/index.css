@@ -1838,7 +1838,8 @@ p {
 
 @media (max-width: 1023px) {
   .toast-viewport {
-    top: 68px;
+    top: auto;
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
     left: 16px;
     right: 16px;
     width: auto;
@@ -3041,6 +3042,91 @@ p {
 
 .pwa-step-row:last-child {
   border-bottom: none;
+}
+
+.budget-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.budget-edit-row .input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.tx-mobile-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tx-mobile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.tx-mobile-row-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tx-mobile-desc {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.tx-mobile-amount {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tx-mobile-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tx-mobile-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.tx-mobile-delete {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .tx-desktop-table {
+    display: none;
+  }
+
+  .tx-mobile-list {
+    display: flex;
+  }
 }
 
 @media (max-width: 1023px) {

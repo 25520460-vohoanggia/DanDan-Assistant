@@ -264,7 +264,7 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
                 aria-label="Câu hỏi tìm trong ghi chú"
                 value={askQuestion}
                 onChange={(e) => setAskQuestion(e.target.value)}
-                placeholder="VD: Hạn đóng tiền điện hoặc Wi-Fi phòng trọ..."
+                placeholder="Hỏi về nội dung trong kho ghi chú cá nhân..."
                 style={{ flex: 1, minWidth: 210 }}
               />
               <button
@@ -565,17 +565,19 @@ export default function InboxNotesView({ notes: propNotes, initialSubTab = 'note
             </section>
           ))}
 
-          {/* Floating Solid Obsidian Pill CTA */}
-          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 6 }}>
-            <SpringButton
-              className="btn btn-primary"
-              data-testid="open-new-note-modal"
-              onClick={() => setNewModalOpen(true)}
-              style={{ minHeight: 48, padding: '0 24px', fontSize: 14.5 }}
-            >
-              <Plus size={16} /> Ghi chú mới <ArrowRight size={15} />
-            </SpringButton>
-          </div>
+          {/* Floating Solid Obsidian Pill CTA (shown only when notes exist so empty state keeps a single button) */}
+          {filteredNotes.length > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 6 }}>
+              <SpringButton
+                className="btn btn-primary"
+                data-testid="open-new-note-modal"
+                onClick={() => setNewModalOpen(true)}
+                style={{ minHeight: 48, padding: '0 24px', fontSize: 14.5 }}
+              >
+                <Plus size={16} /> Ghi chú mới <ArrowRight size={15} />
+              </SpringButton>
+            </div>
+          )}
         </motion.div>
       ) : (
         <motion.div

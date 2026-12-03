@@ -4,7 +4,7 @@ import {
   calculateFinanceSummary,
   FINANCE_CATEGORIES,
   FINANCE_PLATFORMS,
-  parseBankingNotification
+  parseFinanceInputWithGemini
 } from '../services/financeService.js';
 
 export function createFinanceRouter(store, requireAuth) {
@@ -29,12 +29,40 @@ export function createFinanceRouter(store, requireAuth) {
   router.get(
     '/summary',
     asyncHandler(async (req, res) => {
-      const allTx = await store.getAllFinanceTransactionsForSummary(req.user);
-      const summary = calculateFinanceSummary(allTx);
+      const [allTx, prefs] = await Promise.all([
+        store.getAllFinanceTransactionsForSummary(req.user),
+        typeof store.getUserPreferences === 'function' ? store.getUserPreferences(req.user) : Promise.resolve(null)
+      ]);
+      const summary = calculateFinanceSummary(allTx, { weeklyBudgetVnd: prefs?.weeklyBudgetVnd });
       const recent = allTx.slice(0, 10);
       res.json({
         summary,
         recent
+      });
+    })
+  );
+
+  /**
+   * PUT /api/finance/budget
+   * Cập nhật ngân sách chi tiêu hàng tuần của người dùng
+   */
+  router.put(
+    '/budget',
+    asyncHandler(async (req, res) => {
+      const rawBudget = Number(req.body?.weeklyBudgetVnd);
+      if (!Number.isFinite(rawBudget) || rawBudget < 10_000 || rawBudget > 10_000_000_000) {
+        return res.status(400).json({ error: 'Ngân sách tuần phải từ 10.000 đ đến 10.000.000.000 đ.' });
+      }
+      const weeklyBudgetVnd = Math.round(rawBudget);
+      if (typeof store.upsertUserPreferences === 'function') {
+        await store.upsertUserPreferences(req.user, { weeklyBudgetVnd });
+      }
+      const allTx = await store.getAllFinanceTransactionsForSummary(req.user);
+      const summary = calculateFinanceSummary(allTx, { weeklyBudgetVnd });
+      return res.json({
+        ok: true,
+        weeklyBudgetVnd,
+        summary
       });
     })
   );
@@ -101,23 +129,30 @@ export function createFinanceRouter(store, requireAuth) {
   router.post(
     '/parse-notification',
     asyncHandler(async (req, res) => {
-      const { text, packageName, autoSave } = req.body || {};
-      if (!text || typeof text !== 'string') {
-        return res.status(400).json({ error: 'Thiếu nội dung thông báo (text).' });
+      const { text, imageBase64, imageMimeType, packageName, autoSave } = req.body || {};
+      const cleanText = typeof text === 'string' ? text.trim() : '';
+      const cleanImage = typeof imageBase64 === 'string' ? imageBase64.trim() : '';
+      if (!cleanText && !cleanImage) {
+        return res.status(400).json({ error: 'Vui lòng dán nội dung thông báo hoặc tải ảnh biên lai.' });
       }
 
-      const parsed = parseBankingNotification(text, packageName);
-      if (!parsed) {
-        return res.status(422).json({ error: 'Không thể phân tích nội dung thông báo.' });
+      const result = await parseFinanceInputWithGemini({
+        text: cleanText,
+        imageBase64: cleanImage,
+        imageMimeType,
+        packageName
+      });
+      if (result.error || !result.parsed) {
+        return res.status(422).json({ error: result.error || 'Không thể phân tích nội dung thông báo hoặc biên lai.' });
       }
 
       let savedItem = null;
-      if (autoSave && parsed.amount > 0) {
-        savedItem = await store.createFinanceTransaction(req.user, parsed);
+      if (autoSave && result.parsed.amount > 0) {
+        savedItem = await store.createFinanceTransaction(req.user, result.parsed);
       }
 
-      res.json({
-        parsed,
+      return res.json({
+        parsed: result.parsed,
         savedItem
       });
     })

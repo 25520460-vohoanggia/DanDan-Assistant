@@ -53,6 +53,7 @@ export default function MorningBriefView() {
   const [edgeScores, setEdgeScores] = useState({});
   const [watchlistOpen, setWatchlistOpen] = useState(false);
   const watchlistRef = useRef(null);
+  const speechCancelledRef = useRef(false);
 
   const dateCaption = useMemo(() => formatVietnameseDateShort(), []);
 
@@ -96,6 +97,7 @@ export default function MorningBriefView() {
     bootBrief();
     return () => {
       cancelled = true;
+      speechCancelledRef.current = true;
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -146,38 +148,79 @@ export default function MorningBriefView() {
     return [...filtered].sort((a, b) => (edgeScores[b.id] || 0) - (edgeScores[a.id] || 0));
   }, [articles, categoryFilter, edgeScores]);
 
+  function buildSpeechChunks(lines = []) {
+    const rawText = ['Chào buổi sáng cùng DanDan.', ...lines].filter(Boolean).join('. ');
+    const sentences = rawText
+      .split(/(?<=[.!?;])\s+|\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const chunks = [];
+    for (const sentence of sentences) {
+      if (sentence.length <= 140) {
+        chunks.push(sentence);
+      } else {
+        for (let i = 0; i < sentence.length; i += 135) {
+          chunks.push(sentence.slice(i, i + 135).trim());
+        }
+      }
+    }
+    return chunks.filter(Boolean);
+  }
+
   function toggleAudioBrief() {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance === 'undefined') {
       playSound('warning');
-      showError('Trình duyệt hiện tại không hỗ trợ đọc giọng nói.');
+      showError('Thiết bị hiện tại chưa hỗ trợ đọc giọng nói.');
       return;
     }
     if (speaking) {
+      speechCancelledRef.current = true;
       window.speechSynthesis.cancel();
       setSpeaking(false);
       playSound('toggleOff');
       return;
     }
 
-    const script = [
-      'Chào buổi sáng cùng DanDan.',
-      ...digestBullets,
-      'Chúc bạn một ngày làm việc hiệu quả và an toàn tài chính.'
-    ].join(' ');
+    const chunks = buildSpeechChunks(digestBullets);
+    if (chunks.length === 0) {
+      playSound('warning');
+      showError('Chưa có nội dung bản tin để đọc.');
+      return;
+    }
 
-    if (!script.trim()) return;
+    // iOS Safari requires cancel() + first speak() synchronously inside the tap handler.
+    speechCancelledRef.current = false;
     window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(script);
-    utterance.lang = 'vi-VN';
-    utterance.rate = 1.02;
     const voices = window.speechSynthesis.getVoices?.() || [];
-    const viVoice = voices.find((v) => String(v.lang || '').toLowerCase().startsWith('vi'));
-    if (viVoice) utterance.voice = viVoice;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
+    const viVoice =
+      voices.find((v) => String(v.lang || '').toLowerCase() === 'vi-vn') ||
+      voices.find((v) => String(v.lang || '').toLowerCase().startsWith('vi')) ||
+      null;
+
+    const speakChunkAt = (index) => {
+      if (speechCancelledRef.current || index >= chunks.length) {
+        setSpeaking(false);
+        return;
+      }
+      const utterance = new window.SpeechSynthesisUtterance(chunks[index]);
+      utterance.lang = 'vi-VN';
+      utterance.rate = 1.0;
+      if (viVoice) utterance.voice = viVoice;
+      utterance.onend = () => {
+        if (!speechCancelledRef.current) {
+          speakChunkAt(index + 1);
+        }
+      };
+      utterance.onerror = () => {
+        speechCancelledRef.current = true;
+        setSpeaking(false);
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+
     playSound('toggleOn');
     setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    speakChunkAt(0);
   }
 
   async function handleToggleTopic(topicId) {
@@ -433,6 +476,16 @@ export default function MorningBriefView() {
       </div>
 
       {/* Magazine-grade 2-col article cards */}
+      {rankedArticles.length === 0 ? (
+        <div className="card" style={{ padding: '24px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span className="muted" style={{ fontSize: 13.5 }}>
+            Chưa tải được bài viết RSS mới phù hợp bộ lọc. Bấm Cập nhật để lấy nguồn tin trực tiếp.
+          </span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleResynthesize} disabled={synthesizing || loading}>
+            <RefreshCw size={14} className={synthesizing ? 'spin' : ''} /> Cập nhật
+          </button>
+        </div>
+      ) : (
       <StaggerGrid className="brief-grid" stagger={0.04} data-testid="morning-brief-grid">
         {rankedArticles.map((article, idx) => {
           const score = Number(edgeScores[article.id] || 0);
@@ -497,6 +550,7 @@ export default function MorningBriefView() {
           );
         })}
       </StaggerGrid>
+      )}
     </div>
   );
 }

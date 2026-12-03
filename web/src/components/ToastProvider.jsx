@@ -41,9 +41,9 @@ export function ToastProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      showSuccess: (msg) => pushToast(msg, 'success', 3500),
-      showError: (msg) => pushToast(msg, 'error', 4500),
-      showInfo: (msg) => pushToast(msg, 'info', 3500)
+      showSuccess: (msg) => pushToast(msg, 'success', 3000),
+      showError: (msg) => pushToast(msg, 'error', 3800),
+      showInfo: (msg) => pushToast(msg, 'info', 3000)
     }),
     [pushToast]
   );

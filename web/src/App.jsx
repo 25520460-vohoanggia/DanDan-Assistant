@@ -8,7 +8,6 @@ import {
   Wallet,
   Mail,
   Plus,
-  PlayCircle,
   Palette,
   LogOut,
   Volume2,
@@ -32,7 +31,6 @@ import AssistantStudio from './components/AssistantStudio';
 import ScheduleFocusView from './components/ScheduleFocusView';
 import FinanceView from './components/FinanceView';
 import InboxNotesView from './components/InboxNotesView';
-import DemoScenarioDrawer from './components/DemoScenarioDrawer';
 import AiCommandOverlay from './components/AiCommandOverlay';
 import EdgeAiStatusPill from './components/EdgeAiStatusPill';
 
@@ -71,7 +69,6 @@ function AppShell() {
     syncError,
     syncAfterCalendarImport,
     applyAiExecution,
-    resetDemoWorkspace,
     handleAuthSuccess,
     logout,
     retrySync
@@ -85,7 +82,6 @@ function AppShell() {
 
   const [orbOpen, setOrbOpen] = useState(false);
   const [orbOrigin, setOrbOrigin] = useState({ x: 0, y: 42 });
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [pwaSheetOpen, setPwaSheetOpen] = useState(false);
   const [externalPromptRequest, setExternalPromptRequest] = useState(null);
@@ -190,15 +186,6 @@ function AppShell() {
     if (opts.inboxSubTab) setInboxSubTab(opts.inboxSubTab);
     if (typeof opts.shieldSeedText === 'string') setShieldSeedText(opts.shieldSeedText);
     setActiveTab(nextTab);
-  }
-
-  function handleSpecialScenario(item) {
-    playSound('nav');
-    if (item?.action === 'open-email-autopilot') {
-      navigateTab('inbox', { inboxSubTab: 'email' });
-    } else if (item?.action === 'open-scam-shield') {
-      navigateTab('finance', { financeSubTab: 'shield', shieldSeedText: item.prompt || '' });
-    }
   }
 
   function selectTheme(nextThemeId) {
@@ -470,21 +457,6 @@ function AppShell() {
 
             <button
               type="button"
-              className="circle-icon-btn"
-              data-testid="open-demo-drawer-btn"
-              data-sound="none"
-              onClick={() => {
-                playSound('nav');
-                setDrawerOpen(true);
-              }}
-              title="Kịch bản mẫu"
-              aria-label="Kịch bản mẫu"
-            >
-              <PlayCircle size={17} />
-            </button>
-
-            <button
-              type="button"
               className={`circle-icon-btn sound-toggle-btn ${soundEnabled ? '' : 'is-muted'}`}
               data-testid="sound-toggle-btn"
               data-sound="none"
@@ -562,10 +534,6 @@ function AppShell() {
                   onClearExternalPrompt={() => setExternalPromptRequest(null)}
                   onExecuted={applyAiExecution}
                   onNavigate={navigateTab}
-                  onOpenDemoDrawer={() => {
-                    playSound('nav');
-                    setDrawerOpen(true);
-                  }}
                 />
               </PageTransition>
             )}
@@ -669,15 +637,6 @@ function AppShell() {
         transactions={transactions}
         onExecuted={applyAiExecution}
         onOpenFullChat={(prompt) => triggerAssistantPrompt(prompt, false)}
-      />
-
-      {/* Demo Scenario Slide-Over Drawer */}
-      <DemoScenarioDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onSelectScenario={(prompt, autoRun) => triggerAssistantPrompt(prompt, autoRun)}
-        onTriggerSpecialScenario={handleSpecialScenario}
-        onWorkspaceReset={resetDemoWorkspace}
       />
 
       <PwaInstallSheet open={pwaSheetOpen} onClose={() => setPwaSheetOpen(false)} />
