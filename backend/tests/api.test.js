@@ -1304,10 +1304,11 @@ describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications
       assert.equal(badCbRes.status, 302);
       assert.ok((badCbRes.headers.get('location') || '').includes('auth_error='));
 
-      // 4. Callback in mode='connect' saves encrypted tokens and redirects with google_workspace_connected=1
+      // 4. Callback in mode='connect' saves encrypted tokens, triggers initial Calendar/Gmail auto-sync, and redirects cleanly
       const origFetch = globalThis.fetch;
       globalThis.fetch = async (url, opts) => {
-        if (String(url).startsWith('https://oauth2.googleapis.com/token')) {
+        const u = String(url);
+        if (u.startsWith('https://oauth2.googleapis.com/token')) {
           return new Response(
             JSON.stringify({
               access_token: 'ya29.connect-flow-access',
@@ -1317,6 +1318,28 @@ describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           );
+        }
+        if (u.startsWith('https://www.googleapis.com/calendar/v3/calendars/')) {
+          return new Response(
+            JSON.stringify({
+              items: [
+                {
+                  id: 'gcal_auto_sync_evt_1',
+                  summary: 'Synced from Google OAuth Callback',
+                  description: 'Auto-pulled right after grant',
+                  start: { dateTime: '2026-12-12T08:00:00.000Z' },
+                  end: { dateTime: '2026-12-12T09:00:00.000Z' }
+                }
+              ]
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (u.startsWith('https://gmail.googleapis.com/gmail/v1/users/me/messages')) {
+          return new Response(JSON.stringify({ messages: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          });
         }
         return origFetch(url, opts);
       };
@@ -1328,12 +1351,21 @@ describe('Google OAuth 1-Step, External Event Deduplication & SMTP Notifications
         assert.equal(cbRes.status, 302);
         assert.equal(cbRes.headers.get('location'), 'https://dandanait.vercel.app/?google_workspace_connected=1');
 
-        const statusAfterConnect = await fetch(`${baseUrl}/api/auth/google/status`, {
-          headers: { Authorization: `Bearer ${userToken}` }
-        }).then((r) => r.json());
+        const [statusAfterConnect, syncedSchedules] = await Promise.all([
+          fetch(`${baseUrl}/api/auth/google/status`, {
+            headers: { Authorization: `Bearer ${userToken}` }
+          }).then((r) => r.json()),
+          fetch(`${baseUrl}/api/schedules`, {
+            headers: { Authorization: `Bearer ${userToken}` }
+          }).then((r) => r.json())
+        ]);
         assert.equal(statusAfterConnect.connected, true);
         assert.equal(statusAfterConnect.hasCalendarScope, true);
         assert.equal(statusAfterConnect.hasGmailScope, true);
+        assert.ok(
+          (syncedSchedules.schedules || []).some((s) => s.externalEventId === 'gcal_auto_sync_evt_1'),
+          'Expected initial Google Calendar auto-sync right inside OAuth callback'
+        );
       } finally {
         globalThis.fetch = origFetch;
       }

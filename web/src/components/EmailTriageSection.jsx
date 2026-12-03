@@ -235,6 +235,12 @@ export default function EmailTriageSection({
     loadImapSettings();
   }, [loadImapSettings]);
 
+  const gmailConnected = Boolean(workspace?.googleStatus?.connected && workspace?.googleStatus?.hasGmailScope);
+  useEffect(() => {
+    if (compact || !gmailConnected) return;
+    workspace?.autoSyncGoogleWorkspace?.({ force: false });
+  }, [compact, gmailConnected, workspace]);
+
   function handleProviderChange(nextProvider) {
     setImapProvider(nextProvider);
     const preset = PRESET_HOSTS[nextProvider];
@@ -770,7 +776,7 @@ export default function EmailTriageSection({
         <div className="card muted" style={{ textAlign: 'center', padding: '26px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           <span>
             {imapStatus?.gmailConnected || (workspace?.googleStatus?.connected && workspace?.googleStatus?.hasGmailScope)
-              ? 'Gmail đã kết nối. Bấm Quét Gmail để đồng bộ thư mới.'
+              ? 'Gmail được tự động đồng bộ nền. Hiện chưa có thư mới trong mục này.'
               : imapStatus?.configured
                 ? 'Không có thư nào trong mục này.'
                 : 'Chưa kết nối Gmail OAuth hoặc hộp thư IMAP. Kết nối Google hoặc thêm App Password IMAP để đồng bộ thư tự động.'}

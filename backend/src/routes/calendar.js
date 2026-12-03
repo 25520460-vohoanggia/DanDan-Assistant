@@ -13,10 +13,9 @@ import {
 import {
   exchangeCodeForTokens,
   exportSchedulesToIcs,
-  fetchGoogleCalendarEvents,
   isGoogleOAuthConfigured,
   parseIcsEvents,
-  pushScheduleToGoogleCalendar
+  syncGoogleCalendarForUser
 } from '../services/googleCalendarService.js';
 
 export function createCalendarRouter(store, jwtSecret, requireAuth) {
@@ -114,50 +113,15 @@ export function createCalendarRouter(store, jwtSecret, requireAuth) {
       try {
         const accessToken = tokenState.accessToken;
         const calendarId = user?.google_calendar_id || 'primary';
-        const remoteEvents = await fetchGoogleCalendarEvents(accessToken, calendarId);
-        let pulledCount = 0;
-
-        for (const ev of remoteEvents) {
-          const startRaw = ev.start?.dateTime || (ev.start?.date ? `${ev.start.date}T09:00:00Z` : null);
-          if (!startRaw || !ev.summary || !ev.id) continue;
-          const endRaw = ev.end?.dateTime || (ev.end?.date ? `${ev.end.date}T10:00:00Z` : null);
-          await store.upsertExternalSchedule(req.user, {
-            title: ev.summary,
-            description: ev.description || '',
-            startTime: new Date(startRaw).toISOString(),
-            endTime: endRaw ? new Date(endRaw).toISOString() : null,
-            category: 'work',
-            externalId: ev.id,
-            externalEventId: ev.id
-          });
-          pulledCount += 1;
-        }
-
-        const localOnly = await store.listLocalUnsyncedSchedules(req.user);
-        let pushedCount = 0;
-
-        for (const item of localOnly) {
-          const created = await pushScheduleToGoogleCalendar(accessToken, item, calendarId);
-          if (created?.id) {
-            await store.markScheduleExternalId(req.user, item.id, created.id);
-            pushedCount += 1;
-          }
-        }
-
-        await store.addSyncLog(req.user, {
-          provider: 'google_calendar',
-          status: 'success',
-          syncedCount: pulledCount + pushedCount,
-          message: `Kéo về ${pulledCount} lịch, đẩy lên ${pushedCount} lịch.`
-        });
+        const syncRes = await syncGoogleCalendarForUser(store, req.user, { accessToken, calendarId });
 
         const scheduleRows = await store.listSchedules(req.user);
         const schedules = (scheduleRows || []).map(mapSchedule);
 
         return res.json({
-          pulledCount,
-          importedCount: pulledCount,
-          pushedCount,
+          pulledCount: syncRes.pulledCount,
+          importedCount: syncRes.importedCount,
+          pushedCount: syncRes.pushedCount,
           schedules
         });
       } catch (err) {

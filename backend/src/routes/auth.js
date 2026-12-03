@@ -13,11 +13,39 @@ import {
   exchangeGoogleCode,
   fetchGoogleUserInfo,
   getValidGoogleAccessToken,
+  hasCalendarScope,
+  hasGmailReadScope,
   isGoogleAuthConfigured,
   persistGoogleOAuthTokens,
   resolveAppBaseUrl,
   resolveGoogleAuthRedirectUri
 } from '../services/googleAuthService.js';
+import { syncGoogleCalendarForUser } from '../services/googleCalendarService.js';
+import { syncGmailInboxForUser } from '../services/emailSyncService.js';
+
+async function runInitialWorkspaceSyncWithTimeout(store, userCtx, { accessToken, grantedScopes, calendarId = 'primary', email = '' }) {
+  const canCal = hasCalendarScope(grantedScopes);
+  const canGmail = hasGmailReadScope(grantedScopes);
+  if ((!canCal && !canGmail) || !accessToken) return;
+
+  const jobs = [];
+  if (canCal) {
+    jobs.push(syncGoogleCalendarForUser(store, userCtx, { accessToken, calendarId }).catch(() => null));
+  }
+  if (canGmail) {
+    jobs.push(syncGmailInboxForUser(store, userCtx, { accessToken, email, limit: 15 }).catch(() => null));
+  }
+  if (jobs.length === 0) return;
+
+  try {
+    await Promise.race([
+      Promise.allSettled(jobs),
+      new Promise((resolve) => setTimeout(resolve, 4500))
+    ]);
+  } catch {
+    // Never fail or block OAuth redirect on background sync error
+  }
+}
 import { resolveAuthUserFromToken } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { sanitizeUser } from '../store.js';
@@ -164,11 +192,19 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
               ? { id: user.id, authUid: user.auth_uid, email: user.email, sb: adminSb }
               : { id: user.id, email: user.email };
 
+          const grantedScopes = tokens.scope || GOOGLE_WORKSPACE_SCOPES.join(' ');
           await persistGoogleOAuthTokens(store, userCtx, {
             accessToken: tokens.access_token,
             refreshToken: tokens.refresh_token || '',
             expiryMs,
-            scopes: tokens.scope || GOOGLE_WORKSPACE_SCOPES.join(' ')
+            scopes: grantedScopes
+          });
+
+          await runInitialWorkspaceSyncWithTimeout(store, userCtx, {
+            accessToken: tokens.access_token,
+            grantedScopes,
+            calendarId: user.google_calendar_id || 'primary',
+            email: user.email
           });
 
           return res.redirect(`${frontendUrl}/?google_workspace_connected=1`);
@@ -192,11 +228,19 @@ export function createAuthRouter(store, jwtSecret, requireAuth) {
             ? { id: user.id, authUid: user.auth_uid, email: user.email, sb: store.getAdminClient?.() }
             : { id: user.id, email: user.email };
 
+        const loginGrantedScopes = tokens.scope || GOOGLE_LOGIN_SCOPES.join(' ');
         await persistGoogleOAuthTokens(store, userCtx, {
           accessToken: tokens.access_token,
           refreshToken: tokens.refresh_token || '',
           expiryMs,
-          scopes: tokens.scope || GOOGLE_LOGIN_SCOPES.join(' ')
+          scopes: loginGrantedScopes
+        });
+
+        await runInitialWorkspaceSyncWithTimeout(store, userCtx, {
+          accessToken: tokens.access_token,
+          grantedScopes: loginGrantedScopes,
+          calendarId: user.google_calendar_id || 'primary',
+          email: user.email
         });
 
         const appToken = jwt.sign(

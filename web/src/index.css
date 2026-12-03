@@ -3154,60 +3154,21 @@ p {
 }
 
 /* Schedule Bento Card Box Grid & Search Toolbar */
-.schedule-sync-header-card {
-  padding: 0;
-  overflow: hidden;
-}
-
-.schedule-sync-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 16px 20px;
-  flex-wrap: wrap;
-}
-
-.schedule-sync-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  flex: 1 1 280px;
-}
-
-.schedule-sync-title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.schedule-sync-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.schedule-sync-time {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.schedule-sync-subtitle {
-  margin: 0;
+.schedule-connect-inline-link {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  color: var(--primary-ink);
   font-size: 13px;
-  line-height: 1.45;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-.schedule-sync-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+.schedule-connect-inline-link:hover {
+  opacity: 0.78;
 }
 
 .schedule-section-head {

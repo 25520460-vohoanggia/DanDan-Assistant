@@ -8,6 +8,25 @@ import { useSound } from '../components/SoundProvider';
 const WorkspaceContext = createContext(null);
 
 const REVALIDATE_STALE_MS = 30_000;
+const AUTO_SYNC_STORAGE_KEY = 'dandan_gws_autosync_at';
+const AUTO_SYNC_COOLDOWN_MS = 180_000;
+
+function readAutoSyncStamp() {
+  try {
+    return Number(sessionStorage.getItem(AUTO_SYNC_STORAGE_KEY) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function writeAutoSyncStamp(ts) {
+  try {
+    if (ts > 0) sessionStorage.setItem(AUTO_SYNC_STORAGE_KEY, String(ts));
+    else sessionStorage.removeItem(AUTO_SYNC_STORAGE_KEY);
+  } catch {
+    // Ignore storage restriction in private mode
+  }
+}
 
 function matchesKey(row, targetKey) {
   if (!row) return false;
@@ -54,10 +73,16 @@ export function WorkspaceProvider({ children }) {
   const transactionsRef = useRef([]);
   const timersRef = useRef([]);
   const emailsRef = useRef([]);
+  const googleStatusRef = useRef(googleStatus);
+  const autoSyncInFlightRef = useRef(null);
 
   const tempPromisesRef = useRef(new Map());
   const cancelledTempsRef = useRef(new Set());
   const itemOpVersionRef = useRef(new Map());
+
+  useEffect(() => {
+    googleStatusRef.current = googleStatus;
+  }, [googleStatus]);
 
   useEffect(() => {
     briefingRef.current = briefing;
@@ -156,6 +181,8 @@ export function WorkspaceProvider({ children }) {
     itemOpVersionRef.current.clear();
     pendingMutationsRef.current = 0;
     lastSyncedAtRef.current = 0;
+    autoSyncInFlightRef.current = null;
+    writeAutoSyncStamp(0);
     setPendingCount(0);
     setSyncError('');
     setUser(null);
@@ -382,6 +409,16 @@ export function WorkspaceProvider({ children }) {
           );
           lastSyncedAtRef.current = Date.now();
           endMutation();
+          if (googleStatusRef.current?.connected && googleStatusRef.current?.hasCalendarScope) {
+            api
+              .syncGoogleCalendar()
+              .then((syncRes) => {
+                if (Array.isArray(syncRes?.schedules) && pendingMutationsRef.current === 0) {
+                  setSchedules(syncRes.schedules);
+                }
+              })
+              .catch(() => {});
+          }
           return created;
         })
         .catch((err) => {
@@ -472,6 +509,16 @@ export function WorkspaceProvider({ children }) {
         await api.deleteSchedule(targetId);
         lastSyncedAtRef.current = Date.now();
         endMutation();
+        if (googleStatusRef.current?.connected && googleStatusRef.current?.hasCalendarScope) {
+          api
+            .syncGoogleCalendar()
+            .then((syncRes) => {
+              if (Array.isArray(syncRes?.schedules) && pendingMutationsRef.current === 0) {
+                setSchedules(syncRes.schedules);
+              }
+            })
+            .catch(() => {});
+        }
         return true;
       } catch (err) {
         if (syncVer === syncVersionRef.current && snapshotItem && !String(err?.message || '').includes('404')) {
@@ -1081,6 +1128,58 @@ export function WorkspaceProvider({ children }) {
     }
   }, [beginMutation, bootstrapWorkspace, endMutation]);
 
+  const autoSyncGoogleWorkspace = useCallback(
+    async ({ force = false, statusOverride = null } = {}) => {
+      if (!getToken()) return { synced: false };
+      if (autoSyncInFlightRef.current && !force) return autoSyncInFlightRef.current;
+
+      const run = (async () => {
+        const status = statusOverride || googleStatusRef.current || (await refreshGoogleStatus());
+        const hasCal = Boolean(status?.connected && status?.hasCalendarScope);
+        const hasGmail = Boolean(status?.connected && status?.hasGmailScope);
+        if (!hasCal && !hasGmail) return { synced: false };
+
+        if (!force && Date.now() - readAutoSyncStamp() < AUTO_SYNC_COOLDOWN_MS) {
+          return { synced: false, throttled: true };
+        }
+
+        writeAutoSyncStamp(Date.now());
+        const [calSettled, emailSettled] = await Promise.allSettled([
+          hasCal ? api.syncGoogleCalendar() : Promise.resolve(null),
+          hasGmail ? api.syncEmails({ limit: 15 }) : Promise.resolve(null)
+        ]);
+
+        const calRes = calSettled.status === 'fulfilled' ? calSettled.value : null;
+        const emailRes = emailSettled.status === 'fulfilled' ? emailSettled.value : null;
+
+        if (Array.isArray(calRes?.schedules) && pendingMutationsRef.current === 0) {
+          setSchedules(calRes.schedules);
+        }
+        if (Array.isArray(emailRes?.emails) && emailRes.emails.length > 0) {
+          mergeEmails(emailRes.emails);
+        }
+        lastSyncedAtRef.current = Date.now();
+        return {
+          synced: true,
+          pulledCount: calRes?.pulledCount ?? 0,
+          addedEmails: emailRes?.addedCount ?? 0
+        };
+      })().finally(() => {
+        autoSyncInFlightRef.current = null;
+      });
+
+      autoSyncInFlightRef.current = run;
+      return run;
+    },
+    [mergeEmails, refreshGoogleStatus]
+  );
+
+  useEffect(() => {
+    if (!token || booting) return;
+    if (!googleStatus.connected || (!googleStatus.hasCalendarScope && !googleStatus.hasGmailScope)) return;
+    autoSyncGoogleWorkspace({ force: false, statusOverride: googleStatus });
+  }, [token, booting, googleStatus, autoSyncGoogleWorkspace]);
+
   const retrySync = useCallback(() => {
     setSyncError('');
     return bootstrapWorkspace({ silent: true, forceBriefing: false });
@@ -1159,7 +1258,8 @@ export function WorkspaceProvider({ children }) {
       updateWeeklyBudget,
       googleStatus,
       refreshGoogleStatus,
-      syncGoogleCalendarLive
+      syncGoogleCalendarLive,
+      autoSyncGoogleWorkspace
     }),
     [
       token,
@@ -1204,7 +1304,8 @@ export function WorkspaceProvider({ children }) {
       updateWeeklyBudget,
       googleStatus,
       refreshGoogleStatus,
-      syncGoogleCalendarLive
+      syncGoogleCalendarLive,
+      autoSyncGoogleWorkspace
     ]
   );
 

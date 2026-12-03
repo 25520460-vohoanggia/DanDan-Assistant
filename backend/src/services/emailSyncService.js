@@ -1,4 +1,5 @@
-import { normalizeIncomingEmail } from './emailTriageService.js';
+import { normalizeIncomingEmail, triageEmail } from './emailTriageService.js';
+import { mapEmailMessage } from '../store.js';
 
 function decodeBase64Url(encoded = '') {
   const clean = String(encoded || '').replace(/-/g, '+').replace(/_/g, '/');
@@ -125,4 +126,59 @@ export async function fetchEmailsFromGmailApi(accessToken, { maxResults = 15, fe
   }
 
   return { available: true, emails };
+}
+
+function buildEmailDedupeKey(item) {
+  if (item.externalId) return `ext:${String(item.externalId).trim().toLowerCase()}`;
+  return `ss:${String(item.sender || '').trim().toLowerCase()}|${String(item.subject || '').trim().toLowerCase()}`;
+}
+
+export async function syncGmailInboxForUser(store, userCtx, { accessToken, email = '', limit = 15 } = {}) {
+  const gmailResult = await fetchEmailsFromGmailApi(accessToken, { maxResults: limit });
+  const rawFeed = gmailResult.emails || [];
+
+  if (typeof store.upsertUserPreferences === 'function') {
+    await store.upsertUserPreferences(userCtx, {
+      imapLastSyncAt: new Date().toISOString(),
+      imapLastError: ''
+    });
+  }
+
+  const existingRows = await store.listEmailMessages(userCtx, { archived: 'all' });
+  const existingKeys = new Set(
+    existingRows.map((row) => {
+      const dto = row && 'proposalStatus' in row && !('proposal_status' in row) ? row : mapEmailMessage(row);
+      return buildEmailDedupeKey(dto);
+    })
+  );
+
+  const freshFeed = rawFeed.filter((item) => !existingKeys.has(buildEmailDedupeKey(item)));
+  const notice =
+    rawFeed.length > 0
+      ? `Đã đồng bộ ${rawFeed.length} email mới nhất từ Gmail (${email || 'Google'}).`
+      : `Hộp thư Gmail (${email || 'Google'}) hiện chưa có thư mới.`;
+
+  if (freshFeed.length === 0) {
+    return { addedCount: 0, source: 'gmail-api', notice, emails: [] };
+  }
+
+  const prepared = await Promise.all(freshFeed.map((item) => triageEmail(item)));
+  const createdResult = await store.createEmailMessages(userCtx, prepared);
+  const rows = Array.isArray(createdResult)
+    ? createdResult
+    : Array.isArray(createdResult?.emails)
+      ? createdResult.emails
+      : Array.isArray(createdResult?.rows)
+        ? createdResult.rows
+        : [];
+  const emails = rows.map((row) =>
+    row && 'proposalStatus' in row && !('proposal_status' in row) ? row : mapEmailMessage(row)
+  );
+
+  return {
+    addedCount: emails.length,
+    source: 'gmail-api',
+    notice,
+    emails
+  };
 }

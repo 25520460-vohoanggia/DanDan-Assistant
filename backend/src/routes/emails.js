@@ -4,7 +4,7 @@ import { mapEmailMessage, mapPersonalNote, mapSchedule } from '../store.js';
 import { decryptSecret, encryptSecret } from '../services/cryptoService.js';
 import { detectScheduleConflict } from '../services/aiAgentService.js';
 import { getValidGoogleAccessToken, isGoogleAuthConfigured } from '../services/googleAuthService.js';
-import { fetchEmailsFromGmailApi } from '../services/emailSyncService.js';
+import { syncGmailInboxForUser } from '../services/emailSyncService.js';
 import {
   EMAIL_CATEGORIES,
   IMAP_PROVIDER_PRESETS,
@@ -356,19 +356,12 @@ export function createEmailsRouter(store, requireAuth) {
         googleState?.hasGmailScope &&
         googleState?.accessToken
       ) {
-        const gmailResult = await fetchEmailsFromGmailApi(googleState.accessToken, { maxResults: limit });
-        source = 'gmail-api';
-        rawFeed = gmailResult.emails || [];
-        if (typeof store.upsertUserPreferences === 'function') {
-          await store.upsertUserPreferences(req.user, {
-            imapLastSyncAt: new Date().toISOString(),
-            imapLastError: ''
-          });
-        }
-        notice =
-          rawFeed.length > 0
-            ? `Đã đồng bộ ${rawFeed.length} email mới nhất từ Gmail (${googleState.email}).`
-            : `Hộp thư Gmail (${googleState.email}) hiện chưa có thư mới.`;
+        const synced = await syncGmailInboxForUser(store, req.user, {
+          accessToken: googleState.accessToken,
+          email: googleState.email,
+          limit
+        });
+        return res.json(synced);
       } else if (imapResolved.config) {
         const imapResult = await fetchEmailsFromImap({ ...imapResolved.config, limit });
         if (imapResult.available) {

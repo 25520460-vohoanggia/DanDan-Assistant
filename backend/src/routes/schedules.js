@@ -2,6 +2,8 @@ import express from 'express';
 import { getWeatherForLocation } from '../services/weatherService.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { mapSchedule } from '../store.js';
+import { getValidGoogleAccessToken } from '../services/googleAuthService.js';
+import { deleteGoogleCalendarEvent } from '../services/googleCalendarService.js';
 
 const VALID_CATEGORIES = new Set(['work', 'personal', 'health', 'reminder']);
 const VALID_PRIORITIES = new Set(['important_urgent', 'not_important_urgent', 'other']);
@@ -175,9 +177,24 @@ export function createSchedulesRouter(store, requireAuth) {
     requireAuth,
     asyncHandler(async (req, res) => {
       const id = Number(req.params.id);
+      const existing = typeof store.getScheduleById === 'function' ? await store.getScheduleById(req.user, id) : null;
       const deleted = await store.deleteSchedule(req.user, id);
       if (!deleted) {
         return res.status(404).json({ error: 'Không tìm thấy lịch hẹn.' });
+      }
+      const remoteEventId = existing?.external_event_id || existing?.external_id;
+      if (remoteEventId && existing?.source === 'google_calendar') {
+        try {
+          const [tokenState, user] = await Promise.all([
+            getValidGoogleAccessToken(store, req.user),
+            store.getUserById(req.user)
+          ]);
+          if (tokenState?.connected && tokenState.hasCalendarScope && tokenState.accessToken) {
+            await deleteGoogleCalendarEvent(tokenState.accessToken, remoteEventId, user?.google_calendar_id || 'primary');
+          }
+        } catch {
+          // Local deletion succeeds even if remote Google delete fails or offline
+        }
       }
       return res.json({ deleted: true, id });
     })

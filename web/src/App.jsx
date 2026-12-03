@@ -70,6 +70,7 @@ function AppShell() {
     applyAiExecution,
     handleAuthSuccess,
     refreshGoogleStatus,
+    autoSyncGoogleWorkspace,
     logout,
     retrySync
   } = useWorkspace();
@@ -108,25 +109,32 @@ function AppShell() {
     const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
     window.history.replaceState({}, '', cleanUrl);
 
-    if (authToken) {
-      handleAuthSuccess({ token: authToken });
-      playSound('orbOpen');
-      showSuccess('Đã đăng nhập bằng Google.');
-      return;
-    }
-
-    if (googleWorkspaceConnected) {
-      refreshGoogleStatus?.();
-      playSound('success');
-      showSuccess('Đã kết nối Google Calendar & Gmail.');
-      return;
-    }
-
     if (authError) {
       playSound('warning');
       showError(authError);
+      return;
     }
-  }, [handleAuthSuccess, playSound, refreshGoogleStatus, showError, showSuccess]);
+
+    (async () => {
+      if (authToken) {
+        handleAuthSuccess({ token: authToken });
+      }
+
+      const status = await refreshGoogleStatus();
+      const hasWorkspaceScopes = Boolean(status?.hasCalendarScope || status?.hasGmailScope);
+      if (googleWorkspaceConnected || (googleConnected && hasWorkspaceScopes)) {
+        autoSyncGoogleWorkspace({ force: true, statusOverride: status }).catch(() => {});
+        playSound('success');
+        showSuccess('Đã liên kết & tự động đồng bộ lịch, hộp thư Google.');
+        return;
+      }
+
+      if (authToken) {
+        playSound('orbOpen');
+        showSuccess('Đã đăng nhập bằng Google.');
+      }
+    })();
+  }, [autoSyncGoogleWorkspace, handleAuthSuccess, playSound, refreshGoogleStatus, showError, showSuccess]);
 
   useEffect(() => {
     if (!token || shortcutHandledRef.current || typeof window === 'undefined') return;

@@ -114,6 +114,64 @@ export async function pushScheduleToGoogleCalendar(accessToken, schedule, calend
   return res.json();
 }
 
+export async function deleteGoogleCalendarEvent(accessToken, externalEventId, calendarId = 'primary') {
+  const cleanId = String(externalEventId || '').trim();
+  if (!accessToken || !cleanId) return false;
+  const res = await fetch(
+    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(cleanId)}`,
+    {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` }
+    }
+  );
+  if (res.status === 404 || res.status === 410 || res.ok) return true;
+  const errText = await res.text().catch(() => '');
+  throw new Error(`Google Calendar delete failed (${res.status}): ${errText}`);
+}
+
+export async function syncGoogleCalendarForUser(store, userCtx, { accessToken, calendarId = 'primary' } = {}) {
+  const remoteEvents = await fetchGoogleCalendarEvents(accessToken, calendarId);
+  let pulledCount = 0;
+
+  for (const ev of remoteEvents) {
+    const startRaw = ev.start?.dateTime || (ev.start?.date ? `${ev.start.date}T09:00:00Z` : null);
+    if (!startRaw || !ev.summary || !ev.id) continue;
+    const endRaw = ev.end?.dateTime || (ev.end?.date ? `${ev.end.date}T10:00:00Z` : null);
+    await store.upsertExternalSchedule(userCtx, {
+      title: ev.summary,
+      description: ev.description || '',
+      startTime: new Date(startRaw).toISOString(),
+      endTime: endRaw ? new Date(endRaw).toISOString() : null,
+      category: 'work',
+      externalId: ev.id,
+      externalEventId: ev.id
+    });
+    pulledCount += 1;
+  }
+
+  const localOnly = await store.listLocalUnsyncedSchedules(userCtx);
+  let pushedCount = 0;
+
+  for (const item of localOnly) {
+    const created = await pushScheduleToGoogleCalendar(accessToken, item, calendarId);
+    if (created?.id) {
+      await store.markScheduleExternalId(userCtx, item.id, created.id);
+      pushedCount += 1;
+    }
+  }
+
+  if (typeof store.addSyncLog === 'function') {
+    await store.addSyncLog(userCtx, {
+      provider: 'google_calendar',
+      status: 'success',
+      syncedCount: pulledCount + pushedCount,
+      message: `Kéo về ${pulledCount} lịch, đẩy lên ${pushedCount} lịch.`
+    });
+  }
+
+  return { pulledCount, importedCount: pulledCount, pushedCount };
+}
+
 function formatIcsDate(isoString) {
   const d = new Date(isoString);
   return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');

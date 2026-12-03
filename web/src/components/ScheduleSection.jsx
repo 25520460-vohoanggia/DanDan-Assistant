@@ -14,7 +14,7 @@ import {
   List,
   ChevronDown
 } from 'lucide-react';
-import { api } from '../api';
+import { api, getGoogleConnectRedirectUrl } from '../api';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useToast } from './ToastProvider';
 import { useSound } from './SoundProvider';
@@ -92,6 +92,8 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
   const [activeFilter, setActiveFilter] = useState('all');
   const [layoutMode, setLayoutMode] = useState('grid');
   const [pastExpanded, setPastExpanded] = useState(false);
+
+  const googleConnected = Boolean(workspace?.googleStatus?.connected && workspace?.googleStatus?.hasCalendarScope);
 
   const { todayKey, todayLabel, tomorrowKey, tomorrowLabel } = useMemo(() => {
     const now = new Date();
@@ -298,6 +300,21 @@ export default function ScheduleSection({ schedules: propSchedules, compact = fa
                 <span>Danh sách gọn</span>
               </button>
             </div>
+
+            {!googleConnected && (
+              <button
+                type="button"
+                className="schedule-connect-inline-link"
+                data-testid="connect-google-calendar-link"
+                data-sound="none"
+                onClick={() => {
+                  playSound('tap');
+                  window.location.href = getGoogleConnectRedirectUrl();
+                }}
+              >
+                Kết nối Google Calendar
+              </button>
+            )}
 
             <button
               type="button"
